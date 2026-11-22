@@ -133,7 +133,7 @@ for tpl in "$SKILL"/templates/*.html; do
 done
 
 # examples must pass the same gates (filled pages, real content)
-for e in pele-gallery workflow-animated auditflow-animated; do
+for e in pele-gallery workflow-animated auditflow-animated rodney-lifecycle-animated; do
     check "lint example $e.html → exit 0" 0 "$SCRIPT" lint "$SKILL/examples/$e.html"
     check "validate example $e.html → exit 0" 0 "$SCRIPT" validate "$SKILL/examples/$e.html"
     check "jscheck example $e.html → exit 0" 0 "$SCRIPT" jscheck "$SKILL/examples/$e.html"

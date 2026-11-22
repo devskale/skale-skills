@@ -1,0 +1,383 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>rodney session lifecycle — step-wave</title>
+<!--
+  visualize house skin v3 · flavor: blueprint · data-anim="flow" step-wave engine
+  ECHTES BEISPIEL: der rodney-Session-Lifecycle (start → open → waitstable →
+  work → stop) — eine Welle pro Phase, Parallel-Session als eigene Lane,
+  Orphan-Sweep als Loop. Gebaut nach references/animation.md:
+  Knoten g.n + data-step, Kanten data-step = Welle des ZIELS, Loop data-step="end".
+-->
+<style>
+  :root{
+    --paper:#f1f3f2; --card:#fbfcfc; --soft:#e6eae8;
+    --ink:#1e2b28;   --muted:#5f7370; --line:#c9d4d0;
+    --cat-1:#0e7490; --cat-2:#155e75; --cat-3:#b45309;
+    --ok:#1a7f4b; --warn:#b45309; --bad:#c0262d;
+    --radius:2px;  --shadow:none;
+    --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+    --ease-flow: cubic-bezier(0.65, 0, 0.35, 1);
+    --t-node: 420ms; --t-edge: 550ms; --wave: 460ms; --stag: 70ms;
+  }
+  *{ box-sizing:border-box }
+  body{
+    margin:0; background:var(--paper); color:var(--ink);
+    font:15px/1.65 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    padding:56px 24px 80px;
+  }
+  .wrap{ max-width:1020px; margin:0 auto }
+  h1{ font-size:clamp(28px, 5vw, 38px); line-height:1.08; letter-spacing:-.025em;
+      font-weight:800; margin:10px 0 10px }
+  h2{ font-size:13px; font-weight:700; margin:52px 0 6px; display:flex; gap:10px;
+      border-top:2px solid var(--ink); padding-top:12px }
+  h2 .idx{ font-family:ui-monospace, Menlo, monospace; font-size:12px; color:var(--cat-1) }
+  .sub{ color:var(--muted); font-size:16px; line-height:1.5; max-width:64ch; margin:0 }
+  .kicker{ font-family:ui-monospace, Menlo, monospace; font-size:11.5px; font-weight:700;
+           letter-spacing:.14em; text-transform:uppercase; color:var(--cat-1) }
+  .meta{ display:flex; gap:18px; flex-wrap:wrap; font-size:12.5px; color:var(--muted); margin-top:12px }
+  header{ margin-bottom:8px }
+  header::after{ content:""; display:block; height:3px; background:var(--ink); margin-top:20px }
+  footer{ margin-top:56px; padding-top:14px; border-top:2px solid var(--ink);
+          display:flex; justify-content:space-between; gap:12px; flex-wrap:wrap;
+          font-size:12.5px; color:var(--muted) }
+  .small{ font-size:12.5px } .muted{ color:var(--muted) }
+  .legend{ display:flex; gap:18px; flex-wrap:wrap; font-size:12.5px; color:var(--muted);
+           align-items:center; margin:18px 0 8px }
+  .legend .it{ display:inline-flex; align-items:center; gap:7px }
+  .dot{ width:9px; height:9px; border-radius:50%; display:inline-block; flex:none }
+  .dashline{ width:26px; height:0; border-top:2px dashed var(--warn); display:inline-block }
+  figure{ margin:14px 0 0 }
+  figcaption{ font-size:12.5px; color:var(--muted); margin-top:10px }
+  svg{ width:100%; height:auto; display:block }
+
+  .controls{ display:flex; align-items:center; gap:14px; margin-top:16px }
+  .btn{
+    font:700 11px/1 ui-monospace, Menlo, monospace; letter-spacing:.12em;
+    text-transform:uppercase; color:var(--ink);
+    background:var(--card); border:1px solid var(--line); border-radius:var(--radius);
+    padding:8px 14px; cursor:pointer;
+    transition: background .15s var(--ease-out), transform .15s var(--ease-out);
+  }
+  .btn:hover{ background:var(--soft); transform:translateY(-1px) }
+  .btn:active{ transform:none }
+
+  /* ── diagram primitives (blueprint) ── */
+  .blk{ fill:var(--card); stroke:#b7c6c0; stroke-width:1.2; stroke-dasharray:5 3 }
+  .blk-solid{ fill:var(--card); stroke:#b7c6c0; stroke-width:1.2 }
+  .grp{ fill:none; stroke:#9fb4ac; stroke-width:1; stroke-dasharray:3 4 }
+  .lab{ font-family:ui-monospace, Menlo, monospace; font-size:12px; font-weight:700;
+        letter-spacing:.04em; fill:var(--ink) }
+  .sm{ font-family:ui-monospace, Menlo, monospace; font-size:10.5px; fill:var(--muted) }
+  .edge{ fill:none; stroke:#5f7370; stroke-width:1.6 }
+  .edge.loop{ stroke-dasharray:6 4; stroke:var(--warn) }
+
+  /* ── step-wave engine (pre = synchron vor erstem Paint, JS setzt .play) ── */
+  [data-anim="flow"].pre .n{ opacity:0; transform-box:fill-box; transform-origin:center }
+  [data-anim="flow"].pre.play .n{
+    animation: node-in var(--t-node) var(--ease-out) both;
+    animation-delay: var(--d, 0ms);
+  }
+  @keyframes node-in{
+    from{ opacity:0; transform:translateY(8px) scale(.97) }
+    to  { opacity:1; transform:none }
+  }
+  [data-anim="flow"].pre .edge:not(.loop){ stroke-dasharray:1; stroke-dashoffset:1 }
+  [data-anim="flow"].pre.play .edge:not(.loop){
+    animation: draw var(--t-edge) var(--ease-flow) both;
+    animation-delay: var(--d, 0ms);
+  }
+  @keyframes draw{ to{ stroke-dashoffset:0 } }
+  [data-anim="flow"].pre .edge.loop{ clip-path:inset(-12px 100% -12px -2px) }
+  [data-anim="flow"].pre.play .edge.loop{
+    animation: wipe var(--t-edge) var(--ease-flow) both;
+    animation-delay: var(--d, 0ms);
+  }
+  @keyframes wipe{ to{ clip-path:inset(-12px -2px -12px -2px) } }
+  [data-anim="flow"].pre .ah{ opacity:0; transform-box:fill-box; transform-origin:center }
+  [data-anim="flow"].pre.play .ah{
+    animation: ah-in 160ms var(--ease-out) both;
+    animation-delay: var(--d, 0ms);
+  }
+  @keyframes ah-in{
+    from{ opacity:0; transform:scale(.6) }
+    to  { opacity:1; transform:none }
+  }
+
+  /* der Vertrag: reduced motion / print → vollständiges Standbild */
+  @media (prefers-reduced-motion: reduce){
+    [data-anim="flow"] .n{ opacity:1; animation:none !important; transform:none !important }
+    [data-anim="flow"] .edge{ clip-path:none; animation:none !important;
+      stroke-dasharray:inherit; stroke-dashoffset:0 !important }
+    [data-anim="flow"] .edge.loop{ stroke-dasharray:6 4 }
+    [data-anim="flow"] .ah{ opacity:1; animation:none !important; transform:none !important }
+    .btn{ display:none }
+  }
+  @media print{
+    .controls{ display:none }
+    [data-anim="flow"] .n{ opacity:1 !important; transform:none !important }
+    [data-anim="flow"] .edge{ stroke-dasharray:inherit; stroke-dashoffset:0 !important;
+      clip-path:none !important }
+    [data-anim="flow"] .ah{ opacity:1 !important }
+  }
+</style>
+</head>
+<body data-skin="blueprint">
+<div class="wrap">
+
+  <header>
+    <div class="kicker">rodney · browser automation</div>
+    <h1>One session, five phases</h1>
+    <p class="sub">How a rodney run lives: launch Chrome, navigate, wait for the DOM to settle, do the work, shut down — and what sweeps up when a run forgets to stop.</p>
+    <div class="meta">
+      <span>engine: data-anim="flow"</span><span>2026-11-20</span>
+      <span>source: devskale/rodney v0.13.0 · skills/rodney</span>
+    </div>
+  </header>
+
+  <div class="legend">
+    <span class="it"><span class="dot" style="background:#0e7490"></span>lifecycle phase</span>
+    <span class="it"><span class="dot" style="background:#155e75"></span>fork feature</span>
+    <span class="it"><span class="dashline"></span>orphan sweep (24h TTL)</span>
+    <span class="it"><span class="dot" style="background:#1a7f4b"></span>terminal</span>
+  </div>
+
+  <section class="flowblock">
+    <h2><span class="idx">1</span>The happy path</h2>
+    <p class="sub small">Every command is a short-lived Go process; they rendezvous through <code>state.json</code> at one persistent headless Chrome. The wave is the execution order.</p>
+
+    <div class="controls">
+      <button class="btn" type="button" data-replay>↻ replay</button>
+      <span class="small muted">honors prefers-reduced-motion</span>
+    </div>
+
+    <figure>
+      <svg viewBox="0 0 960 260" data-anim="flow" role="img"
+           aria-label="Session lifecycle: start launches Chrome, open navigates, waitstable waits for the DOM, work commands interact and extract, stop shuts Chrome down">
+      <!-- wave 1: START -->
+      <g class="n" data-step="1">
+        <rect class="blk" x="8" y="94" width="150" height="72"/>
+        <circle cx="20" cy="114" r="4" fill="#0e7490"/>
+        <text class="lab" x="30" y="118" fill="#0e7490">START</text>
+        <text class="sm" x="20" y="140">launch headless</text>
+        <text class="sm" x="20" y="156">write state.json</text>
+      </g>
+
+      <!-- wave 2: OPEN -->
+      <g class="n" data-step="2">
+        <rect class="blk" x="212" y="94" width="150" height="72"/>
+        <circle cx="224" cy="114" r="4" fill="#0e7490"/>
+        <text class="lab" x="234" y="118" fill="#0e7490">OPEN</text>
+        <text class="sm" x="224" y="140">navigate to url</text>
+        <text class="sm" x="224" y="156">auto-adds http://</text>
+      </g>
+
+      <!-- wave 3: WAITSTABLE -->
+      <g class="n" data-step="3">
+        <rect class="blk" x="416" y="94" width="158" height="72"/>
+        <circle cx="428" cy="114" r="4" fill="#0e7490"/>
+        <text class="lab" x="438" y="118" fill="#0e7490">WAITSTABLE</text>
+        <text class="sm" x="428" y="140">DOM stops changing</text>
+        <text class="sm" x="428" y="156">SPAs: not waitload</text>
+      </g>
+
+      <!-- wave 4: WORK (grouped: extract + interact) -->
+      <g class="n" data-step="4">
+        <rect class="blk" x="628" y="94" width="150" height="72"/>
+        <circle cx="640" cy="114" r="4" fill="#0e7490"/>
+        <text class="lab" x="650" y="118" fill="#0e7490">WORK</text>
+        <text class="sm" x="640" y="140">click · input · js</text>
+        <text class="sm" x="640" y="156">text · screenshot</text>
+      </g>
+
+      <!-- wave 5: STOP (terminal, solid) -->
+      <g class="n" data-step="5">
+        <rect class="blk-solid" x="832" y="94" width="120" height="72"/>
+        <circle cx="844" cy="114" r="4" fill="#1a7f4b"/>
+        <text class="lab" x="854" y="118" fill="#1a7f4b">STOP</text>
+        <text class="sm" x="844" y="140">shut Chrome</text>
+        <text class="sm" x="844" y="156">clean exit</text>
+      </g>
+
+      <!-- edges: data-step = wave of the TARGET -->
+      <path class="edge" data-step="2" pathLength="1" d="M158 130 H208"/>
+      <path class="edge" data-step="3" pathLength="1" d="M362 130 H412"/>
+      <path class="edge" data-step="4" pathLength="1" d="M574 130 H624"/>
+      <path class="edge" data-step="5" pathLength="1" d="M778 130 H828"/>
+      </svg>
+      <figcaption>Fig. 1 — The five phases of every rodney session. Solid terminal = clean shutdown; the hard rule is <em>always stop what you start</em>.</figcaption>
+    </figure>
+  </section>
+
+  <section class="flowblock">
+    <h2><span class="idx">2</span>Parallel sessions &amp; the orphan sweep</h2>
+    <p class="sub small">Named sessions isolate agents from each other; the next <code>start</code> sweeps orphans — sessions no state file references, or older than the 24h TTL.</p>
+
+    <div class="controls">
+      <button class="btn" type="button" data-replay>↻ replay</button>
+      <span class="small muted">honors prefers-reduced-motion</span>
+    </div>
+
+    <figure>
+      <svg viewBox="0 0 960 330" data-anim="flow" role="img"
+           aria-label="Two parallel named sessions converge on pages with open --reuse and page t:id; a dashed orphan sweep loop runs from a forgotten session back to the next start">
+      <!-- wave 1: two parallel sessions (staggered fan-out) -->
+      <g class="n" data-step="1">
+        <rect class="blk" x="8" y="30" width="168" height="64"/>
+        <circle cx="20" cy="50" r="4" fill="#155e75"/>
+        <text class="lab" x="30" y="54" fill="#155e75">SESSION agent-a</text>
+        <text class="sm" x="20" y="76">--session agent-a</text>
+      </g>
+      <g class="n" data-step="1">
+        <rect class="blk" x="8" y="130" width="168" height="64"/>
+        <circle cx="20" cy="150" r="4" fill="#155e75"/>
+        <text class="lab" x="30" y="154" fill="#155e75">SESSION agent-b</text>
+        <text class="sm" x="20" y="176">own state + Chrome</text>
+      </g>
+
+      <!-- wave 2: converge on ONE page -->
+      <g class="n" data-step="2">
+        <rect class="blk" x="248" y="80" width="182" height="64"/>
+        <circle cx="260" cy="100" r="4" fill="#0e7490"/>
+        <text class="lab" x="270" y="104" fill="#0e7490">ONE PAGE</text>
+        <text class="sm" x="260" y="126">open --reuse · t:&lt;id&gt;</text>
+      </g>
+
+      <!-- wave 3: forgotten session (orphan) -->
+      <g class="n" data-step="3">
+        <rect class="blk" x="490" y="30" width="168" height="64"/>
+        <circle cx="502" cy="50" r="4" fill="#b45309"/>
+        <text class="lab" x="512" y="54" fill="#b45309">ORPHAN</text>
+        <text class="sm" x="502" y="76">no stop · Chrome lives</text>
+      </g>
+
+      <!-- wave 4: next START sweeps (terminal) -->
+      <g class="n" data-step="4">
+        <rect class="blk-solid" x="730" y="80" width="180" height="64"/>
+        <circle cx="742" cy="100" r="4" fill="#1a7f4b"/>
+        <text class="lab" x="752" y="104" fill="#1a7f4b">NEXT START</text>
+        <text class="sm" x="742" y="126">sweeps orphans + TTL</text>
+      </g>
+
+      <!-- edges -->
+      <path class="edge" data-step="2" pathLength="1" d="M176 62 L244 100"/>
+      <path class="edge" data-step="2" pathLength="1" d="M176 162 L244 124"/>
+      <path class="edge" data-step="3" pathLength="1" d="M418 112 L486 62"/>
+      <path class="edge" data-step="4" pathLength="1" d="M658 62 L726 100"/>
+
+      <!-- orphan sweep loop: from NEXT START back over the orphan — drawn last -->
+      <path class="edge loop" data-step="end" d="M820 144 C 800 220, 620 240, 560 98"/>
+      <text class="sm n" data-step="end" x="640" y="238" fill="#b45309">sweep: TTL 24h · RODNEY_ORPHAN_TTL_HOURS</text>
+      </svg>
+      <figcaption>Fig. 2 — Named sessions converge on pages instead of duplicating them; the dashed loop is the safety net — the next <code>start</code> collects what a run forgot to stop.</figcaption>
+    </figure>
+  </section>
+
+  <footer>
+    <span>generated 2026-11-20 · rodney v0.13.0 · MIT</span>
+    <span>house skin v3 · data-skin="blueprint"</span>
+  </footer>
+</div>
+
+<script>
+/* ── step-wave orchestrator (multi-svg: eine Engine pro [data-anim="flow"]) ── */
+(function () {
+  var NS = 'http://www.w3.org/2000/svg';
+  var WAVE = 460, STAG = 70, EDGE = 550, NODE = 420, LEAD = 300, TAIL = 260;
+
+  function prep(svg) {
+    var steps = {}, maxN = 0, hasEnd = false;
+    Array.prototype.forEach.call(svg.querySelectorAll('[data-step]'), function (el) {
+      var s = el.getAttribute('data-step');
+      if (s === 'end') { hasEnd = true; return; }
+      var n = parseInt(s, 10);
+      if (n > 0) {
+        steps[n] = (steps[n] || 0) + 1;
+        if (n > maxN) maxN = n;
+      }
+    });
+    /* Stagger pro Welle: docs-order innerhalb der Welle (Fan-outs fächern) */
+    var seen = {};
+    Array.prototype.forEach.call(svg.querySelectorAll('[data-step]'), function (el) {
+      var s = el.getAttribute('data-step');
+      var isEdge = el.classList.contains('edge');
+      if (s === 'end') return;
+      var n = parseInt(s, 10);
+      if (!(n > 0)) return;
+      seen[n] = seen[n] || 0;
+      var idx = seen[n]++;
+      var base = (n - 1) * WAVE;
+      var delay = isEdge ? base + idx * STAG : base + LEAD + idx * STAG;
+      el.style.setProperty('--d', delay + 'ms');
+    });
+    /* Loop (end) nach der letzten Welle */
+    if (hasEnd) {
+      var endBase = maxN * WAVE + TAIL;
+      var endSeen = 0;
+      Array.prototype.forEach.call(svg.querySelectorAll('[data-step="end"]'), function (el) {
+        el.style.setProperty('--d', (endBase + endSeen * STAG) + 'ms');
+        endSeen++;
+      });
+    }
+    return maxN;
+  }
+
+  /* Pfeilspitzen injizieren (marker-end erscheint sofort — Pfeil ohne Linie) */
+  function arrows(svg) {
+    Array.prototype.forEach.call(svg.querySelectorAll('path.edge:not(.loop)'), function (p) {
+      var d = p.getAttribute('d') || '';
+      var m = d.match(/([MLCZ][^MLCZ]*)$/);
+      if (!m) return;
+      var seg = m[1].trim();
+      var pts = seg.match(/-?[\d.]+/g);
+      if (!pts || pts.length < 2) return;
+      var x = parseFloat(pts[pts.length - 2]), y = parseFloat(pts[pts.length - 1]);
+      /* Tangente: vorheriger Punkt */
+      var prev = d.slice(0, d.length - m[1].length).match(/-?[\d.]+/g);
+      var px = prev && prev.length >= 2 ? parseFloat(prev[prev.length - 2]) : x - 10;
+      var py = prev && prev.length >= 2 ? parseFloat(prev[prev.length - 1]) : y;
+      var ang = Math.atan2(y - py, x - px) * 180 / Math.PI;
+      var g = document.createElementNS(NS, 'g');
+      g.setAttribute('class', 'ah');
+      g.setAttribute('transform', 'translate(' + x + ' ' + y + ') rotate(' + ang + ')');
+      g.style.setProperty('--d', p.style.getPropertyValue('--d'));
+      var a = document.createElementNS(NS, 'path');
+      a.setAttribute('class', 'ah');
+      a.setAttribute('d', 'M0 0 L-9 -4 L-6.5 0 L-9 4 Z');
+      a.setAttribute('fill', '#5f7370');
+      g.appendChild(a);
+      p.parentNode.appendChild(g);
+    });
+  }
+
+  function play(svg) {
+    svg.classList.add('pre');
+    void svg.getBoundingClientRect(); /* reflow — dann Klasse, startet CSS-Animationen */
+    svg.classList.add('play');
+  }
+
+  Array.prototype.forEach.call(document.querySelectorAll('[data-anim="flow"]'), function (svg) {
+    prep(svg);
+    arrows(svg);
+    play(svg);
+  });
+
+  Array.prototype.forEach.call(document.querySelectorAll('[data-replay]'), function (btn) {
+    btn.addEventListener('click', function () {
+      var block = btn.closest('.flowblock');
+      if (!block) return;
+      Array.prototype.forEach.call(block.querySelectorAll('[data-anim="flow"]'), function (svg) {
+        svg.classList.remove('pre', 'play');
+        void svg.getBoundingClientRect();
+        svg.classList.add('pre');
+        void svg.getBoundingClientRect();
+        svg.classList.add('play');
+      });
+    });
+  });
+})();
+</script>
+</body>
+</html>
