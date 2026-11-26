@@ -38,7 +38,8 @@ case "${1:-}" in
             echo "✗ git pull failed — staying on current code, stamp NOT updated" >&2
             exit 1
         fi
-        (cd "$SKILL_DIR" && uv sync --quiet 2>&1)
+        # git-Dep anheben: uv.lock ist gitignored — ein Cache, kein Pin (CODING_RULES „Update & Locks").
+        (cd "$SKILL_DIR" && uv lock --upgrade-package credgoo && uv sync 2>&1)
         date +%s > "$STAMP_FILE"
         echo "✓ Updated $(date)"
         exit 0
@@ -74,7 +75,10 @@ if [ -d "$GIT_ROOT/.git" ]; then
                 echo "pdf2mark: auto-update git pull failed — staying on current code, will retry next run" >&2
                 ok=false
             fi
-            if $ok && ! (cd "$SKILL_DIR" && uv sync --quiet); then
+# credgoo gezielt anheben (wie web-search, Retro 2026-11-16/26): uv.lock ist
+            # gitignored — ein Cache, kein Pin. `uv sync` allein bleibt unbegrenzt auf dem
+            # ersten Stand (0.1.14 kannte das Backend cfworker nicht und lieferte leer).
+            if $ok && ! (cd "$SKILL_DIR" && uv lock --upgrade-package credgoo -q && uv sync --quiet); then
                 echo "pdf2mark: auto-update uv sync failed — staying on current code, will retry next run" >&2
                 ok=false
             fi

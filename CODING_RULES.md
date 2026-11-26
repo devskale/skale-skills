@@ -217,6 +217,7 @@ STAMP_FILE="$SKILL_DIR/.last-update"
 
 case "${1:-}" in
     --update)    # git pull + uv sync + timestamp — failures LOUD: warn on stderr, exit 1, NO stamp on failure ;;
+                # mit eigener git-Dep: davor `uv lock --upgrade-package <paket>` — s. „Update & Locks“
     --selfcheck) # show version + last update ;;
 esac
 
@@ -227,6 +228,21 @@ esac
 
 cd "$SKILL_DIR" && exec uv run scripts/main.py "$@"
 ```
+
+**Update & Locks:** `uv.lock` ist gitignored — ein Cache, kein Pin. Ein bare
+`uv sync` bleibt deshalb unbegrenzt auf dem ersten Stand, auch im wöchentlichen
+Auto-Update. Hat ein Skill eine Abhängigkeit aus dem eigenen Git
+(`credgoo = { git = … }`), hebt der Launcher sie im `--update`- UND im
+Auto-Update-Pfad gezielt an:
+
+```bash
+uv lock --upgrade-package credgoo && uv sync      # nie `uv sync` allein
+```
+
+Fremd-Abhängigkeiten bleiben gepinnt (keine Drift ohne Code-Änderung —
+Entscheid 2026-11-16). Retro 2026-11-26: fetch-url und web-search trugen
+credgoo 0.1.14, das das Backend cfworker nicht kannte und leer lieferte —
+still, mit exit 0. Enforcement: `bash tests/stale-deps/test.sh`
 
 **Never use:** `readlink -f` (breaks on macOS), hardcoded absolute paths, `cd "/hardcoded/path"`.
 
