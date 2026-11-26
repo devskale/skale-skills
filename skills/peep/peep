@@ -40,7 +40,13 @@ _latest_version() {
 }
 
 _installed_version() {
-    [ -x "$BIN" ] && "$BIN" --version 2>/dev/null | awk '{print $1}' | tr -d 'v'
+    # Full fingerprint including commit hash: "0.9.0 (4f2c1543)". The hash
+    # matters because releases can be re-published under the SAME version
+    # number with a different commit (incident 2026-11-26: release re-built
+    # from 4f2c154 while installed binary was dae781c — version-only compare
+    # said "up to date" and kept the old binary). Callers that want only the
+    # numeric part pipe through awk themselves.
+    [ -x "$BIN" ] && "$BIN" --version 2>/dev/null | tr -d 'v'
 }
 
 _platform_asset() {
@@ -78,18 +84,21 @@ needs_update() {
 }
 
 update_now() {
-    local want have
+    local want have have_num
     want="$(_latest_version)"
     if [ -z "$want" ]; then
         echo "peep: could not reach GitHub (api) — keeping current binary, will retry" >&2
         return 1   # no stamp → retried next run
     fi
     have="$(_installed_version)"
+    # have carries the full fingerprint ("0.9.0 (hash)"); the numeric part
+    # drives the dev-build guard, the full string the re-publish detection.
+    have_num="$(printf '%s' "$have" | awk '{print $1}')"
     # Dev-build guard: a non-numeric version ("main", commit hash, …) is a
     # LOCAL build on purpose — auto-update must never downgrade it to an
     # older release (incident 2026-10-24: main-with-research → 0.9.0-without).
     # Only an explicit --update --force realigns to the release.
-    if [ -n "$have" ] && ! echo "$have" | grep -qE '^[0-9][0-9.]*$'; then
+    if [ -n "$have_num" ] && ! echo "$have_num" | grep -qE '^[0-9][0-9.]*$'; then
         if [ "${1:-}" = "--force-realign" ]; then
             echo "peep: dev build ($have) — realigning to release $want"
         else
@@ -97,7 +106,16 @@ update_now() {
             return 0
         fi
     fi
-    if [ -n "$have" ] && [ "$have" = "$want" ]; then
+    # Up-to-date check: version matches AND the installed fingerprint is the
+    # one we downloaded last (state file). A re-published release under the
+    # SAME version number changes the fingerprint → update runs again
+    # (incident 2026-11-26: release re-built from 4f2c154, installed was
+    # dae781c, version-only compare said "up to date").
+    local state_fp="$SKILL_DIR/.last-fingerprint"
+    local last_fp=""
+    [ -f "$state_fp" ] && last_fp="$(cat "$state_fp" 2>/dev/null)"
+    if [ -n "$have_num" ] && [ "$have_num" = "$want" ] \
+            && [ "$have" = "$last_fp" ]; then
         date +%s > "$STAMP_FILE"
         [ "${1:-}" = "--force" ] && echo "peep: up to date ($have)"
         return 0
@@ -105,6 +123,7 @@ update_now() {
     echo "peep: updating binary ${have:-<none>} → $want …"
     if download_binary; then
         date +%s > "$STAMP_FILE"
+        _installed_version > "$state_fp"   # remember what we shipped
         echo "✓ peep $want installed"
     else
         return 1   # loud failure already printed; no stamp → retry next run
