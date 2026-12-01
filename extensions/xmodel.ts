@@ -1231,11 +1231,8 @@ export default function xmodelExtension(pi: ExtensionAPI) {
 			);
 			return;
 		}
-		const fbModel = ctx.modelRegistry.find(fb.preset.provider, fb.preset.model);
-		if (!fbModel) {
-			ctx.ui.notify(`xmodel: fallback ${fb.preset.provider}/${fb.preset.model} not in registry`, "warning");
-			return;
-		}
+				const fbModel = ctx.modelRegistry.find(fb.preset.provider, fb.preset.model);
+		if (!fbModel) return;
 		if (fbModel.provider === ctx.model?.provider && fbModel.id === ctx.model?.id) {
 			ctx.ui.notify(`xmodel: ${was} rate-limited and already on the best fallback — try again later`, "warning");
 			return;
