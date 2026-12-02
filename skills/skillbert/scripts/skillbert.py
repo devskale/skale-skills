@@ -389,10 +389,22 @@ def cmd_pkg_toggle(name: str, enable: bool) -> None:
     print("restart pi (or /reload) to apply")
 
 
+def skill_exists_somewhere(name: str) -> bool:
+    """True if the skill exists in any scanned source (incl. package)."""
+    for _label, base in scan_skill_dirs():
+        settings_path = USER_SETTINGS if base in (USER_PI, USER_AGENTS) else base / "settings.json"
+        settings = load_settings(settings_path)
+        if name in discover_skills(base) or name in skills_from_plain_paths(settings_path, settings):
+            return True
+    return PKG_SKILLS_DIR.is_dir() and (PKG_SKILLS_DIR / name / "SKILL.md").is_file()
+
+
 def cmd_enable(name: str, project: bool) -> None:
     if name in MUST_HAVES and not project:
         info(f"{name} is a must-have — already enabled by default, nothing to do")
         return
+    if not skill_exists_somewhere(name):
+        die(f"unknown skill: {name} (not found in any scanned source — enable creates stale patterns)")
     path, scope = target_settings(project)
     data = load_settings(path)
     entries = filter_entries(data)
@@ -409,6 +421,8 @@ def cmd_enable(name: str, project: bool) -> None:
 def cmd_disable(name: str, project: bool) -> None:
     if name in MUST_HAVES:
         die(f"{name} is a must-have and cannot be disabled")
+    if not skill_exists_somewhere(name):
+        die(f"unknown skill: {name} (not found in any scanned source — disable creates stale patterns)")
     path, scope = target_settings(project)
     data = load_settings(path)
     entries = filter_entries(data)
