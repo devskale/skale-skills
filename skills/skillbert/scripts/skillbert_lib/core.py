@@ -13,8 +13,35 @@ USER_AGENTS = HOME / ".agents"                # baseDir for ~/.agents/skills
 USER_AGENTS_SKILLS = USER_AGENTS / "skills"   # the skills dir itself
 
 
-PKG_SOURCE = "git:github.com/devskale/skale-skills"
-PKG_SKILLS_DIR = HOME / ".pi" / "agent" / "git" / "github.com" / "devskale" / "skale-skills" / "skills"
+def scan_packages(settings: dict) -> list[dict]:
+    """All packages with a skills[] filter, from settings.json packages[].
+    Generic: works for any package source, not just skale-skills.
+    Returns [{source, skills_dir, patterns}] — the skills_dir is derived
+    from the source (pi installs git: packages under ~/.pi/agent/git/…)."""
+    out: list[dict] = []
+    for x in settings.get("packages", []):
+        if not isinstance(x, dict) or "skills" not in x:
+            continue
+        src = x.get("source", "")
+        skills_dir = package_skills_dir(src)
+        if skills_dir is not None:
+            out.append({"source": src, "skills_dir": skills_dir, "patterns": x["skills"]})
+    return out
+
+
+def package_skills_dir(source: str) -> "Path | None":
+    """Derive the local skills dir for a package source (mirrors pi install layout).
+    git:github.com/user/repo → ~/.pi/agent/git/github.com/user/repo/skills"""
+    if not source:
+        return None
+    spec = source[4:] if source.startswith("git:") else source
+    if spec.startswith("http") or spec.startswith("ssh:"):
+        spec = spec.split("://", 1)[-1].split(":", 1)[-1].lstrip("/")
+    spec = spec.removesuffix(".git")
+    if "/" not in spec:
+        return None  # npm:… and bare names carry no skills dir we know of
+    cand = USER_PI / "git" / Path(spec)
+    return cand / "skills" if (cand / "skills").is_dir() else None
 STATE_DIR = HOME / ".skillbert"                     # skillbert's own home (not pi's)
 STATE_FILE = STATE_DIR / "state.json"             # named groups, timed counters, usage, trials, recommendations
 PARKING_DIR = STATE_DIR / "parking"                # parked skills: physically away from pi's sight

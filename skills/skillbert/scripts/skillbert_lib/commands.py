@@ -40,8 +40,9 @@ def skill_exists_somewhere(name: str) -> bool:
     for _label, base in scan_skill_dirs():
         if name in discover_skills(base):
             return True
-    from .core import PKG_SKILLS_DIR
-    return (PKG_SKILLS_DIR / name / "SKILL.md").is_file()
+    from .core import scan_packages
+    return any((pkg["skills_dir"] / name / "SKILL.md").is_file()
+               for pkg in scan_packages(load_settings(USER_SETTINGS)))
 
 
 # ── list ────────────────────────────────────────────────────────────────────
@@ -430,12 +431,13 @@ def skill_source_info(name: str) -> dict:
     """Classify how a skill/group can be updated.
     Tier 1 (structure): symlinks and the package dir are deterministic;
     registered upstreams come from state.json or KNOWN_UPSTREAMS."""
-    from .core import PKG_SKILLS_DIR, PKG_SOURCE
+    from .core import scan_packages
     from .discovery import scan_skill_sources
-    # package skill? (exists in the package clone)
-    if (PKG_SKILLS_DIR / name / "SKILL.md").is_file():
-        return {"name": name, "source": "package", "update": "pi update --extensions",
-                "detail": PKG_SOURCE}
+    # package skill? (exists in any package clone with a skills[] filter)
+    for pkg in scan_packages(load_settings(USER_SETTINGS)):
+        if (pkg["skills_dir"] / name / "SKILL.md").is_file():
+            return {"name": name, "source": "package", "update": "pi update --extensions",
+                    "detail": pkg["source"]}
     # registered upstream (state.json 'upstreams' beats KNOWN_UPSTREAMS)
     state = load_state()
     ups = {**KNOWN_UPSTREAMS, **state.get("upstreams", {})}
@@ -454,7 +456,7 @@ def skill_source_info(name: str) -> dict:
 def cmd_sources() -> None:
     """List every skill/group with its update path."""
     from .discovery import scan_skill_sources, discover_groups
-    from .core import PKG_SKILLS_DIR
+    from .core import scan_packages
     seen: list[str] = []
     for _l, base, _sp in scan_skill_sources():
         for g in discover_groups(base):
@@ -465,8 +467,8 @@ def cmd_sources() -> None:
             for child in sorted(sd.iterdir()):
                 if child.is_dir() and child.name not in seen:
                     seen.append(child.name)
-    if PKG_SKILLS_DIR.is_dir():
-        for child in sorted(PKG_SKILLS_DIR.iterdir()):
+    for pkg in scan_packages(load_settings(USER_SETTINGS)):
+        for child in sorted(pkg["skills_dir"].iterdir()):
             if child.is_dir() and child.name not in seen:
                 seen.append(child.name)
     print(f"{'NAME':<28} {'SOURCE':<9} UPDATE")

@@ -2,11 +2,7 @@
 from __future__ import annotations
 
 from .core import (
-    PKG_SKILLS_DIR,
-    PKG_SOURCE,
-    USER_SETTINGS,
-    filter_entries,
-    load_settings,
+    USER_SETTINGS, filter_entries, load_settings, scan_packages,
 )
 from .discovery import (
     is_hidden,
@@ -56,10 +52,10 @@ def status_of(name: str, entries: list[str]) -> tuple[bool, str]:
     return enabled, reason
 
 
-def pkg_skills_filter(settings: dict) -> list[str] | None:
-    """The skale-skills package skills[] filter, or None if not configured."""
+def pkg_skills_filter(settings: dict, source: str) -> list[str] | None:
+    """The skills[] filter of one package, or None if not configured."""
     for x in settings.get("packages", []):
-        if isinstance(x, dict) and x.get("source") == PKG_SOURCE:
+        if isinstance(x, dict) and x.get("source") == source:
             v = x.get("skills")
             return v if isinstance(v, list) else None
     return None
@@ -113,14 +109,16 @@ def collect_rows() -> list[dict]:
                     "skill": name, "source": f"{label}:path", "scope": "global" if settings_path == USER_SETTINGS else "project",
                     "enabled": True, "hidden": is_hidden(md), "why": "loaded via plain path entry", "path": md,
                 })
-    # package skills (skale-skills)
-    pkg_patterns = pkg_skills_filter(load_settings(USER_SETTINGS))
-    if PKG_SKILLS_DIR.is_dir():
-        for child in sorted(PKG_SKILLS_DIR.iterdir()):
+    # package skills — generic: every package with a skills[] filter
+    settings = load_settings(USER_SETTINGS)
+    for pkg in scan_packages(settings):
+        patterns = pkg_skills_filter(settings, pkg["source"])
+        label = f"package:{pkg['source'].rsplit('/', 1)[-1]}"
+        for child in sorted(pkg["skills_dir"].iterdir()):
             if child.is_dir() and (child / "SKILL.md").is_file():
-                enabled, reason = pkg_status(child.name, pkg_patterns)
+                enabled, reason = pkg_status(child.name, patterns)
                 rows.append({
-                    "skill": child.name, "source": "package:skale-skills", "scope": "package",
+                    "skill": child.name, "source": label, "scope": "package",
                     "enabled": enabled, "hidden": is_hidden(child / "SKILL.md"), "why": reason, "path": child / "SKILL.md",
                 })
     return rows
