@@ -12,8 +12,6 @@ USER_PI_SKILLS = USER_PI / "skills"
 USER_AGENTS = HOME / ".agents"                # baseDir for ~/.agents/skills
 USER_AGENTS_SKILLS = USER_AGENTS / "skills"   # the skills dir itself
 
-# skills that must never be disabled (skillbert manages itself)
-MUST_HAVES = {"skillbert", "web-search", "fetch-url"}
 
 PKG_SOURCE = "git:github.com/devskale/skale-skills"
 PKG_SKILLS_DIR = HOME / ".pi" / "agent" / "git" / "github.com" / "devskale" / "skale-skills" / "skills"

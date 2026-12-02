@@ -6,7 +6,6 @@ from datetime import date
 from pathlib import Path
 
 from .core import (
-    MUST_HAVES,
     TRIAL_DIR,
     USER_SETTINGS,
     die,
@@ -92,8 +91,6 @@ def cmd_enable(name: str, project: bool = False) -> None:
 
 
 def cmd_disable(name: str, project: bool = False) -> None:
-    if name in MUST_HAVES and not project:
-        die(f"{name} is a must-have — protected from disabling")
     if not skill_exists_somewhere(name):
         die(f"unknown skill: {name}")
     path, scope = target_settings(project)
@@ -364,8 +361,6 @@ def cmd_park(rest: list[str]) -> None:
         src = _find_skill_dir(name)
         if src is None:
             die(f"unknown skill or group: {name}")
-        if name in MUST_HAVES:
-            die(f"{name} is a must-have — cannot park")
         PARKING_DIR.mkdir(parents=True, exist_ok=True)
         dest = PARKING_DIR / name
         if dest.exists():
