@@ -4,7 +4,7 @@ description: "Manage pi skill enablement — list, enable, disable skills across
 license: MIT
 compatibility: "Python 3.11+ (uv), pi settings.json"
 metadata:
-  version: "1.0.0"
+  version: "1.1.0"
 ---
 
 # Skillbert
@@ -23,6 +23,8 @@ uv run scripts/skillbert.py enable <name>     # global force-include (+skills/<n
 uv run scripts/skillbert.py disable <name>    # global glob-exclude (!skills/<name>/**)
 uv run scripts/skillbert.py enable <name> --project   # project scope (<projekt>/.pi/settings.json)
 uv run scripts/skillbert.py disable <name> --project
+uv run scripts/skillbert.py enable <name> --package   # skale-skills package filter
+uv run scripts/skillbert.py disable <name> --package
 uv run scripts/skillbert.py why <name>        # which filter entry causes the status
 uv run scripts/skillbert.py doctor            # stale filter patterns
 ```
@@ -36,12 +38,14 @@ uv run scripts/skillbert.py doctor            # stale filter patterns
 
 ## Must-haves
 
-`skillbert`, `web-search`, `fetch-url` are never disabled (script refuses). web-search/fetch-url are **package** skills — manage them with `scripts/skill-filter.sh` in the skale-skills repo, not skillbert.
+`skillbert`, `web-search`, `fetch-url` are never disabled (script refuses).
 
 ## Gotchas
 
 - **Apply after change:** restart pi or `/reload` — settings.json is read at startup.
-- **Package vs global skills:** skillbert manages loose skills (`~/.pi/agent/skills/`, `~/.agents/skills/`, project dirs). Package skills (skale-skills) have their own filter inside the `packages` entry — use `skill-filter.sh`.
+- **Three scopes:** global (`~/.pi/agent/settings.json` skills[]), project (`<projekt>/.pi/settings.json`), package (skale-skills `packages[].skills`). One command per scope: no flag, `--project`, `--package`.
+- **Package filter semantics differ:** plain patterns form an include-set (only listed skills load); global/project filters default to everything-on. skillbert writes the correct form per scope.
+- **Extensions & MCP servers** are NOT skills — those stay with `scripts/skill-filter.sh` in the skale-skills repo.
 - **`-` vs `!`:** `-path` matches exact paths only (no `**` globs); `!pattern` is the glob exclude. skillbert always writes the correct form.
 - **Project trust:** project skills load only when pi trusts the project (`.pi/` resources require trust confirmation on first start).
 

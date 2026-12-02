@@ -23,6 +23,8 @@ Commands:
   list [--json]              all skills, status, source, scope
   enable <name> [--project]   force-include (+) in global or project skills[]
   disable <name> [--project]  glob-exclude (!) in global or project skills[]
+  enable <name> --package     enable in the skale-skills package skills[] filter
+  disable <name> --package    disable in the skale-skills package skills[] filter
   why <name>                 which filter entry causes the current status
   doctor                     config sanity: stale patterns, empty scopes
 """
@@ -42,6 +44,9 @@ USER_AGENTS_SKILLS = USER_AGENTS / "skills"   # the skills dir itself
 
 # skills that must never be disabled (skillbert manages itself)
 MUST_HAVES = {"skillbert", "web-search", "fetch-url"}
+
+PKG_SOURCE = "git:github.com/devskale/skale-skills"
+PKG_SKILLS_DIR = HOME / ".pi" / "agent" / "git" / "github.com" / "devskale" / "skale-skills" / "skills"
 
 
 def die(msg: str) -> "None":
@@ -165,6 +170,43 @@ def status_of(name: str, entries: list[str]) -> tuple[bool, str]:
     return enabled, reason
 
 
+def pkg_skills_filter(settings: dict) -> list[str] | None:
+    """The skale-skills package skills[] filter, or None if not configured."""
+    for x in settings.get("packages", []):
+        if isinstance(x, dict) and x.get("source") == PKG_SOURCE:
+            v = x.get("skills")
+            return v if isinstance(v, list) else None
+    return None
+
+
+def pkg_status(name: str, patterns: list[str] | None) -> tuple[bool | None, str]:
+    """Package filter semantics (pi applyPatterns): plain = include set."""
+    if patterns is None:
+        return True, "default (no package filter — all enabled)"
+    includes = [p for p in patterns if not p.startswith(("!", "+", "-"))]
+    excl = [p[1:] for p in patterns if p.startswith("!")]
+    finc = [p[1:] for p in patterns if p.startswith("+")]
+    fexc = [p[1:] for p in patterns if p.startswith("-")]
+    enabled = True
+    reason = "default (no filter)"
+    if includes:
+        enabled = any(pattern_matches(name, p) for p in includes)
+        reason = f"include-set: {next((p for p in includes if pattern_matches(name, p)), 'not listed')}"
+    for p in excl:
+        if pattern_matches(name, p):
+            enabled = False
+            reason = f"! {p}"
+    for p in finc:
+        if pattern_matches(name, p):
+            enabled = True
+            reason = f"+ {p}"
+    for p in fexc:
+        if pattern_matches(name, p):
+            enabled = False
+            reason = f"- {p}"
+    return enabled, reason
+
+
 def cmd_list(as_json: bool) -> None:
     rows: list[dict] = []
     for label, base in scan_skill_dirs():
@@ -179,25 +221,27 @@ def cmd_list(as_json: bool) -> None:
                 "enabled": enabled,
                 "why": reason,
             })
-    # package skills (skale-skills) — read-only view
-    pkg = HOME / ".pi" / "agent" / "git" / "github.com" / "devskale" / "skale-skills" / "skills"
-    if pkg.is_dir():
-        for child in sorted(pkg.iterdir()):
+    # package skills (skale-skills) — live status via package skills[] filter
+    pkg_settings = load_settings(USER_SETTINGS)
+    pkg_patterns = pkg_skills_filter(pkg_settings)
+    if PKG_SKILLS_DIR.is_dir():
+        for child in sorted(PKG_SKILLS_DIR.iterdir()):
             if child.is_dir() and (child / "SKILL.md").is_file():
+                enabled, reason = pkg_status(child.name, pkg_patterns)
                 rows.append({
                     "skill": child.name,
                     "source": "package:skale-skills",
                     "scope": "package",
-                    "enabled": None,
-                    "why": "managed by scripts/skill-filter.sh",
+                    "enabled": enabled,
+                    "why": reason,
                 })
     if as_json:
         print(json.dumps(rows, indent=2))
         return
     # nice table: enabled first, then package, then disabled (collapsed count)
-    enabled = [r for r in rows if r["enabled"]]
-    disabled = [r for r in rows if r["enabled"] is False]
-    pkg_rows = [r for r in rows if r["enabled"] is None]
+    enabled = [r for r in rows if r["enabled"] and r["scope"] != "package"]
+    disabled = [r for r in rows if r["enabled"] is False and r["scope"] != "package"]
+    pkg_rows = [r for r in rows if r["scope"] == "package"]
     w_skill = max(len(r["skill"]) for r in rows) if rows else 10
     w_src = max(len(r["source"]) for r in rows) if rows else 10
     print(f"| {"SKILL":<{w_skill}} | {"STATUS":<8} | {"SOURCE":<{w_src}} | WHY")
@@ -205,10 +249,10 @@ def cmd_list(as_json: bool) -> None:
     for r in enabled:
         print(f"| {r['skill']:<{w_skill}} | {"ON":<8} | {r['source']:<{w_src}} | {r['why']}")
     for r in pkg_rows:
-        print(f"| {r['skill']:<{w_skill}} | {"PKG":<8} | {r['source']:<{w_src}} | skill-filter.sh")
+        print(f"| {r['skill']:<{w_skill}} | {"PKG":<8} | {r['source']:<{w_src}} | {r['why']}")
     for r in disabled:
         print(f"| {r['skill']:<{w_skill}} | {"off":<8} | {r['source']:<{w_src}} | {r['why']}")
-    print(f"\n{len(enabled)} on · {len(disabled)} off · {len(pkg_rows)} package (skill-filter.sh)")
+    print(f"\n{len(enabled)} on · {len(disabled)} off · {len(pkg_rows)} package ({sum(1 for r in pkg_rows if r['enabled'])} of them on)")
 
 
 def target_settings(project: bool) -> tuple[Path, str]:
@@ -218,6 +262,34 @@ def target_settings(project: bool) -> tuple[Path, str]:
             die("no .pi directory found from cwd to repo root — create <projekt>/.pi/ first")
         return ppi / "settings.json", "project"
     return USER_SETTINGS, "global"
+
+
+def cmd_pkg_toggle(name: str, enable: bool) -> None:
+    """Enable/disable a skill in the skale-skills package skills[] filter."""
+    if not enable and name in MUST_HAVES:
+        die(f"{name} is a must-have and cannot be disabled")
+    if not PKG_SKILLS_DIR.is_dir() or not (PKG_SKILLS_DIR / name / "SKILL.md").is_file():
+        die(f"unknown package skill: {name} (not in {PKG_SKILLS_DIR})")
+    data = load_settings(USER_SETTINGS)
+    pkg = next((x for x in data.get("packages", [])
+                if isinstance(x, dict) and x.get("source") == PKG_SOURCE), None)
+    if pkg is None:
+        die(f"skale-skills package not found in {USER_SETTINGS}")
+    entries = pkg.get("skills", [])
+    # canonical forms (same as skill-filter.sh): +skills/<name>/SKILL.md / !skills/<name>/**
+    inc_form, exc_form = f"skills/{name}/SKILL.md", f"skills/{name}/**"
+    def strip(e: str) -> str:
+        return e[1:] if e[:1] in "+-!" else e
+    kept = [e for e in entries if strip(e) not in (inc_form, exc_form, name)]
+    if enable:
+        kept.append(f"+{inc_form}")
+    else:
+        kept.append(f"!{exc_form}")
+    pkg["skills"] = kept
+    save_settings(USER_SETTINGS, data)
+    verb = "enabled" if enable else "disabled"
+    print(f"{verb} {name} (package, {USER_SETTINGS}): {'+' if enable else '!'}{inc_form if enable else exc_form}")
+    print("restart pi (or /reload) to apply")
 
 
 def cmd_enable(name: str, project: bool) -> None:
@@ -263,6 +335,14 @@ def cmd_why(name: str) -> None:
             enabled, reason = status_of(name, entries)
             print(f"{name} [{label}] -> {'ENABLED' if enabled else 'DISABLED'} because: {reason}")
             print(f"  filter source: {settings_path}")
+    # package skills — always shown when the skill exists there
+    pkg_settings = load_settings(USER_SETTINGS)
+    pkg_patterns = pkg_skills_filter(pkg_settings)
+    if PKG_SKILLS_DIR.is_dir() and (PKG_SKILLS_DIR / name / "SKILL.md").is_file():
+        found = True
+        enabled, reason = pkg_status(name, pkg_patterns)
+        print(f"{name} [package:skale-skills] -> {'ENABLED' if enabled else 'DISABLED'} because: {reason}")
+        print(f"  filter source: {USER_SETTINGS} (packages[].skills)")
     if not found:
         print(f"{name}: not found in any scanned skill source")
 
@@ -296,9 +376,15 @@ def main() -> None:
     if cmd == "list":
         cmd_list("--json" in rest)
     elif cmd == "enable" and len(rest) >= 1:
-        cmd_enable(rest[0], "--project" in rest)
+        if "--package" in rest:
+            cmd_pkg_toggle(rest[0], True)
+        else:
+            cmd_enable(rest[0], "--project" in rest)
     elif cmd == "disable" and len(rest) >= 1:
-        cmd_disable(rest[0], "--project" in rest)
+        if "--package" in rest:
+            cmd_pkg_toggle(rest[0], False)
+        else:
+            cmd_disable(rest[0], "--project" in rest)
     elif cmd == "why" and len(rest) >= 1:
         cmd_why(rest[0])
     elif cmd == "doctor":
