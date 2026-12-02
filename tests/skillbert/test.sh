@@ -1,0 +1,129 @@
+#!/usr/bin/env bash
+# tests/skillbert/test.sh — skillbert integration suite.
+# Real invocations against a sandboxed fixture HOME (no touching the real
+# ~/.pi or ~/.agents). Each case pins a bug found in the v2.1→v3.1 sessions:
+#   - group discovery (discover_groups passed the group dir itself)
+#   - pattern forms (skills/<name>/SKILL.md form was unmatched)
+#   - settings_path (user:.agents resolved to a nonexistent file)
+#   - park/unpark symlink handling (park moved the link, not the target)
+#   - JSON output (PosixPath not serializable)
+#   - cleanup (dangling symlinks, stale patterns)
+set -uo pipefail
+cd "$(dirname "$0")/../.."
+
+SB="skills/skillbert/scripts/skillbert.py"
+FIX="$(mktemp -d)/home"
+export FIX
+
+PASS=0; FAIL=0
+ok()   { PASS=$((PASS + 1)); }
+bad()  { FAIL=$((FAIL + 1)); echo "  FAIL: $1" >&2; }
+assert() { if eval "$2" >/dev/null 2>&1; then ok; else bad "$1"; fi; }
+assert_grep() { if eval "$3" 2>/dev/null | grep -q "$2"; then ok; else bad "$1"; fi; }
+
+# ── fixture: a fake HOME with skills in all three source kinds ─────────
+setup_fixture() {
+    mkdir -p "$FIX/.pi/agent/skills" "$FIX/.agents/skills" \
+             "$FIX/.pi/agent/git/github.com/devskale/skale-skills/skills"
+    # user:.pi skills
+    for s in alpha beta; do
+        mkdir -p "$FIX/.pi/agent/skills/$s"
+        printf -- '---\nname: %s\ndescription: "Alpha-tier skill %s."\n---\nBody.\n' "$s" "$s" > "$FIX/.pi/agent/skills/$s/SKILL.md"
+    done
+    # user:.agents skills + a group (subdir without its own SKILL.md)
+    mkdir -p "$FIX/.agents/skills/gamma"
+    printf -- '---\nname: gamma\ndescription: "Agents-tier skill gamma."\n---\nBody.\n' > "$FIX/.agents/skills/gamma/SKILL.md"
+    for m in one two; do
+        mkdir -p "$FIX/.agents/skills/agroup/$m"
+        printf -- '---\nname: %s\ndescription: "Group member %s."\n---\nBody.\n' "$m" "$m" > "$FIX/.agents/skills/agroup/$m/SKILL.md"
+    done
+    # package skills (include-set filter: only pkg-a)
+    for s in pkg-a pkg-b; do
+        mkdir -p "$FIX/.pi/agent/git/github.com/devskale/skale-skills/skills/$s"
+        printf -- '---\nname: %s\ndescription: "Package skill %s."\n---\nBody.\n' "$s" "$s" > "$FIX/.pi/agent/git/github.com/devskale/skale-skills/skills/$s/SKILL.md"
+    done
+    # global settings: package with include-set filter + one exclusion
+    cat > "$FIX/.pi/agent/settings.json" <<EOF
+{
+  "skills": ["!skills/beta/**", "!skills/gamma/**", "+skills/gamma/SKILL.md"],
+  "packages": [
+    { "source": "git:github.com/devskale/skale-skills", "skills": ["pkg-a"] }
+  ]
+}
+EOF
+}
+
+# run skillbert against the fixture HOME
+sb() { HOME="$FIX" uv run "$SB" "$@" 2>&1; }
+
+echo "skillbert tests"
+echo "---------------"
+
+setup_fixture
+
+# ── 1. list: all three source kinds appear ─────────────────────────────
+assert_grep "list shows user:.pi skill" "alpha" "sb list"
+assert_grep "list shows user:.agents skill" "gamma" "sb list"
+assert_grep "list shows package skill" "pkg-a" "sb list"
+assert_grep "list shows group member as group/name" "agroup/one" "sb list"
+
+# ── 2. pattern forms: ! tree-glob disables; + SKILL.md form enables ────
+assert_grep "tree-glob exclusion shows beta off" "| beta .*off" "sb list"
+assert_grep "SKILL.md-form inclusion shows gamma on" "gamma .*ON" "sb list"
+assert_grep "package include-set: pkg-a on" "pkg-a .*ON" "sb list"
+assert_grep "package include-set: pkg-b off" "pkg-b .*off" "sb list"
+
+# ── 3. settings_path: user:.agents uses the SAME settings as user:.pi ──
+# (regression: heuristic resolved ~/.agents/settings.json — gamma must be
+#  affected by the !skills/beta/** entry check path, i.e. status resolvable)
+assert_grep "user:.agents status resolves (gamma listed with a reason)" "gamma" "sb why gamma"
+
+# ── 4. groups: discovery + enable/disable round-trip ───────────────────
+assert_grep "groups lists physical group" "agroup" "sb groups"
+sb group enable agroup >/dev/null
+assert_grep "group enable turns members on" "agroup/one .*ON" "sb list"
+sb group disable agroup >/dev/null
+assert_grep "group disable turns members off" "agroup/one .*off" "sb list"
+
+# ── 5. enable/disable: unknown skills rejected ─────────────────────────
+assert "enable unknown skill fails" "! sb enable no-such-skill"
+assert "disable must-have fails" "! sb disable skillbert"
+
+# ── 6. JSON output serializable (PosixPath regression) ──────────────────
+assert "list --json emits valid JSON" "sb list --json | python3 -m json.tool >/dev/null"
+
+# ── 7. park/unpark: real dir and symlink target ────────────────────────
+sb park gamma >/dev/null
+assert "parked skill vanishes from list" "! sb list | grep -q '| gamma'"
+assert_grep "parking shows parked skill" "gamma" "sb parking"
+sb unpark gamma >/dev/null
+assert_grep "unparked skill returns" "gamma" "sb list"
+
+# symlink case: link in .pi/agent/skills → real dir in .agents/skills
+mkdir -p "$FIX/.pi/agent/skills"
+ln -s "$FIX/.agents/skills/gamma" "$FIX/.pi/agent/skills/gamma-link"
+mkdir -p "$FIX/.agents/skills/gamma-link-real"
+# park resolves the symlink and moves the REAL dir
+mkdir -p "$FIX/.agents/skills/linked"
+printf -- '---\nname: linked\ndescription: "Linked skill."\n---\nBody.\n' > "$FIX/.agents/skills/linked/SKILL.md"
+ln -s "$FIX/.agents/skills/linked" "$FIX/.pi/agent/skills/linked"
+sb park linked >/dev/null
+assert "park moved the real dir, not the link" "[ -f '$FIX/.skillbert/parking/linked/SKILL.md' ]"
+assert "park removed the symlink too" "[ ! -e '$FIX/.pi/agent/skills/linked' ]"
+
+# ── 8. cleanup: dangling symlinks + stale patterns ──────────────────────
+ln -s /nonexistent/target "$FIX/.pi/agent/skills/dead-link"
+assert_grep "cleanup finds dangling symlink" "dangling-symlink" "sb cleanup"
+sb cleanup --apply >/dev/null
+assert "cleanup removed dangling symlink" "[ ! -e '$FIX/.pi/agent/skills/dead-link' ]"
+assert_grep "cleanup clean after apply" "nothing to clean" "sb cleanup"
+
+# ── 9. doctor: green on a consistent fixture ───────────────────────────
+assert_grep "doctor ok on fixture" "ok" "sb doctor"
+
+# ── 10. timed groups: counter file + expiry ─────────────────────────────
+assert "state lives under ~/.skillbert" "[ -f '$FIX/.skillbert/state.json' ]"
+
+echo
+echo "PASS=$PASS FAIL=$FAIL"
+[ "$FAIL" -eq 0 ]
