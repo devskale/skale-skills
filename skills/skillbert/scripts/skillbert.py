@@ -103,14 +103,30 @@ def scan_skill_dirs() -> list[tuple[str, Path]]:
 
 
 def discover_skills(base_dir: Path) -> dict[str, Path]:
-    """name -> SKILL.md path for skills directly under base_dir/skills/."""
+    """name -> SKILL.md path, recursive (pi discovers dirs containing SKILL.md recursively).
+    Nested skills (groups) get a dotted name: group-dir/skill-name."""
     skills_dir = base_dir / "skills"
     if not skills_dir.is_dir():
         return {}
     out: dict[str, Path] = {}
+    for md in sorted(skills_dir.rglob("SKILL.md")):
+        rel = md.parent.relative_to(skills_dir)
+        out[str(rel)] = md  # "name" or "group/name"
+    return out
+
+
+def discover_groups(base_dir: Path) -> dict[str, list[str]]:
+    """group name -> member skill names. A group is a subdir of skills/ without its own SKILL.md."""
+    skills_dir = base_dir / "skills"
+    if not skills_dir.is_dir():
+        return {}
+    out: dict[str, list[str]] = {}
     for child in sorted(skills_dir.iterdir()):
-        if child.is_dir() and (child / "SKILL.md").is_file():
-            out[child.name] = child / "SKILL.md"
+        if child.is_dir() and not (child / "SKILL.md").exists():
+            members = [f"{child.name}/{m.name}" for m in sorted(child.iterdir())
+                       if m.is_dir() and (m / "SKILL.md").is_file()]
+            if members:
+                out[child.name] = members
     return out
 
 
@@ -214,14 +230,20 @@ def filter_entries(settings: dict) -> list[str]:
 # skillbert writes patterns as `skills/<name>/**` (glob) and `skills/<name>` (exact).
 
 def pattern_matches(name: str, pattern: str) -> bool:
-    """True if a !pattern pi-style glob would exclude skill <name>."""
+    """True if a !pattern pi-style glob would exclude skill <name> (name may be 'group/skill')."""
     p = pattern.strip("/")
     cands = [
         p == f"skills/{name}",           # parent dir rel path
         p == f"skills/{name}/**",        # tree glob
-        p == name,                       # bare name (pi matches parent-dir name)
+        p == name,                       # bare path (pi matches parent-dir path)
+        p == name.rsplit("/", 1)[-1],    # bare dir name
         p == f"skills/{name}/SKILL.md",  # file rel path
     ]
+    # tree glob over a prefix of the path (group glob): skills/<group>/** covers <group>/<skill>
+    if p.endswith("/**"):
+        prefix = p[:-3]
+        if name.startswith(prefix.rstrip("/") + "/") or f"skills/{name}".startswith(prefix.rstrip("/") + "/"):
+            return True
     return any(cands)
 
 
@@ -390,13 +412,63 @@ def cmd_pkg_toggle(name: str, enable: bool) -> None:
 
 
 def skill_exists_somewhere(name: str) -> bool:
-    """True if the skill exists in any scanned source (incl. package)."""
+    """True if the skill exists in any scanned source (incl. package). Accepts group/skill."""
     for _label, base in scan_skill_dirs():
         settings_path = USER_SETTINGS if base in (USER_PI, USER_AGENTS) else base / "settings.json"
         settings = load_settings(settings_path)
         if name in discover_skills(base) or name in skills_from_plain_paths(settings_path, settings):
             return True
     return PKG_SKILLS_DIR.is_dir() and (PKG_SKILLS_DIR / name / "SKILL.md").is_file()
+
+
+def is_group(name: str) -> str | None:
+    """Return the group name if <name> is a group (a skills/ subdir without own SKILL.md)."""
+    for _label, base in scan_skill_dirs():
+        groups = discover_groups(base)
+        if name in groups:
+            return name
+    return None
+
+
+def cmd_group(name: str, enable: bool, project: bool) -> None:
+    """Enable/disable a whole skill group with one tree-glob pattern."""
+    grp = is_group(name)
+    if grp is None:
+        die(f"unknown group: {name} (a group is a subdir of skills/ without its own SKILL.md)")
+    path, scope = target_settings(project)
+    data = load_settings(path)
+    entries = filter_entries(data)
+    tree = f"skills/{grp}/**"
+    # strip existing patterns touching this group
+    def strip(e: str) -> str:
+        return e[1:] if e[:1] in "+-!" else e
+    kept = [e for e in entries if strip(e) not in (tree, f"skills/{grp}")]
+    kept.append(f"!{tree}" if not enable else f"+{tree}")
+    data["skills"] = kept
+    save_settings(path, data)
+    verb = "enabled" if enable else "disabled"
+    print(f"{verb} group {grp} ({scope}, {path}): {'+' if enable else '!'}{tree}")
+    print("restart pi (or /reload) to apply")
+
+
+def cmd_groups() -> None:
+    """List all skill groups with member counts and status."""
+    found = False
+    for label, base in scan_skill_dirs():
+        settings_path = USER_SETTINGS if base in (USER_PI, USER_AGENTS) else base / "settings.json"
+        settings = load_settings(settings_path)
+        entries = filter_entries(settings)
+        for gname, members in discover_groups(base).items():
+            found = True
+            on = sum(1 for m in members if status_of(m, entries)[0])
+            print(f"{gname}: {len(members)} skills, {on} enabled  [{label}]")
+            if on and on < len(members):
+                for m in members:
+                    e, why = status_of(m, entries)
+                    if e:
+                        print(f"  + {m}  ({why})")
+    if not found:
+        print("no groups found (a group is a skills/ subdir without its own SKILL.md, containing skills)")
 
 
 def cmd_enable(name: str, project: bool) -> None:
@@ -510,7 +582,10 @@ def collect_rows() -> list[dict]:
 def cmd_doctor() -> None:
     problems = 0
     rows = collect_rows()
-    # 1. stale patterns
+    # 1. stale patterns (groups count as known: their tree glob is valid)
+    known_groups: set[str] = set()
+    for _label, base in scan_skill_dirs():
+        known_groups.update(discover_groups(base))
     by_settings: dict[Path, set[str]] = {}
     for r in rows:
         sp = USER_SETTINGS if r["scope"] in ("global", "package") else Path(r["md"]).parent.parent / "settings.json"
@@ -519,7 +594,7 @@ def cmd_doctor() -> None:
         for e in filter_entries(load_settings(sp)):
             if e.startswith(("!", "+", "-")):
                 m = re.sub(r"^[/!+-]", "", e).removeprefix("skills/").removesuffix("/**").removesuffix("/SKILL.md")
-                if m and m not in known:
+                if m and m not in known and m not in known_groups:
                     print(f"stale pattern in {sp}: {e} (no such skill: {m})")
                     problems += 1
     # 2. broken frontmatter (enabled skills only — pi skips broken ones silently)
@@ -627,6 +702,13 @@ def main() -> None:
             cmd_disable(rest[0], "--project" in rest)
     elif cmd == "why" and len(rest) >= 1:
         cmd_why(rest[0])
+    elif cmd == "group" and len(rest) >= 2:
+        # group enable|disable <name> [--project]
+        if rest[0] not in ("enable", "disable"):
+            die("usage: group enable|disable <name> [--project]")
+        cmd_group(rest[1], rest[0] == "enable", "--project" in rest)
+    elif cmd == "groups":
+        cmd_groups()
     elif cmd == "doctor":
         cmd_doctor()
     elif cmd == "audit":
