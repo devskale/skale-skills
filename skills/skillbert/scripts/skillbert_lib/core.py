@@ -17,8 +17,9 @@ MUST_HAVES = {"skillbert", "web-search", "fetch-url"}
 
 PKG_SOURCE = "git:github.com/devskale/skale-skills"
 PKG_SKILLS_DIR = HOME / ".pi" / "agent" / "git" / "github.com" / "devskale" / "skale-skills" / "skills"
-STATE_FILE = USER_PI / ".skillbert.json"      # named groups, timed counters, usage, trials
-TRIAL_DIR = USER_AGENTS / "skills" / ".trial"  # sandbox: expired trials are DELETED
+STATE_DIR = HOME / ".skillbert"                     # skillbert's own home (not pi's)
+STATE_FILE = STATE_DIR / "state.json"             # named groups, timed counters, usage, trials, recommendations
+TRIAL_DIR = HOME / ".agents" / "skills" / ".trial"  # sandbox: expired trials are DELETED
 
 
 def die(msg: str) -> None:
@@ -59,4 +60,5 @@ def load_state() -> dict:
 
 
 def save_state(state: dict) -> None:
+    STATE_DIR.mkdir(parents=True, exist_ok=True)
     STATE_FILE.write_text(json.dumps(state, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")

@@ -11,14 +11,25 @@ import sys
 sys.path.insert(0, str(__import__("pathlib").Path(__file__).resolve().parent))
 
 from skillbert_lib.commands import (
-    cmd_disable, cmd_enable, cmd_group, cmd_groups, cmd_list, cmd_named_enable,
-    cmd_named_group, cmd_named_remove, cmd_rank, cmd_trial, cmd_trial_keep,
-    cmd_why, track_usage,
+    cmd_cleanup,
+    cmd_disable,
+    cmd_enable,
+    cmd_group,
+    cmd_groups,
+    cmd_list,
+    cmd_named_enable,
+    cmd_named_group,
+    cmd_named_remove,
+    cmd_rank,
+    cmd_recommend,
+    cmd_trial,
+    cmd_trial_keep,
+    cmd_why,
+    track_usage,
 )
 from skillbert_lib.core import die, info
 from skillbert_lib.doctor import cmd_audit, cmd_doctor
 from skillbert_lib.groups import named_groups, tick_counters
-
 
 USAGE = """usage: skillbert <command> [args]
 
@@ -87,6 +98,10 @@ def main(argv: list[str]) -> None:
             cmd_trial_keep(rest[1])
         else:
             die("usage: trial install <path> [--days N] | trial keep <name>")
+    elif cmd == "cleanup":
+        cmd_cleanup("--apply" in rest)
+    elif cmd == "recommend":
+        cmd_recommend(rest)
     elif cmd == "rank":
         cmd_rank()
     elif cmd == "doctor":

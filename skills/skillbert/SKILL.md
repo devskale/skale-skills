@@ -4,7 +4,7 @@ description: "Manage pi skill enablement — list, enable, disable skills across
 license: MIT
 compatibility: "Python 3.11+ (uv), pi settings.json"
 metadata:
-  version: "2.2.0"
+  version: "3.1.0"
 ---
 
 # Skillbert
@@ -32,6 +32,11 @@ uv run scripts/skillbert.py groups           # list skill groups (member counts,
 uv run scripts/skillbert.py group enable <g>    # whole group on (one tree-glob)
 uv run scripts/skillbert.py group disable <g>   # whole group off
 uv run scripts/skillbert.py group enable <g> --uses N  # timed: auto-off after N days
+uv run scripts/skillbert.py rank               # usage ranking
+uv run scripts/skillbert.py cleanup [--apply]  # sweep: dangling symlinks, stale patterns/counters, empty dirs
+uv run scripts/skillbert.py recommend list    # curated interesting skills
+  recommend add <n> [--type s] [--cat c] [--why "..."]
+  recommend trial <n> [--days N]          # sandbox a recommendation
 uv run scripts/skillbert.py doctor            # full sanity: stale, duplicates, broken frontmatter, budget
 uv run scripts/skillbert.py audit             # one-page management summary
 ```
@@ -40,7 +45,9 @@ uv run scripts/skillbert.py audit             # one-page management summary
 
 A group is a **subdirectory of a skills dir without its own SKILL.md** (e.g. `~/.agents/skills/matt-pocock/` containing 34 skills). pi discovers nested skills recursively; one tree-glob pattern toggles the whole group (`!skills/matt-pocock/**`). Membership = filesystem, no config drift. Single opt-in from a group: `enable matt-pocock/tdd` (group/name).
 
-**Timed groups** (`--uses N`): for "ab und wann dazuschalten" sets. One calendar day = one use; every skillbert run ticks the counter (`~/.pi/agent/.skillbert.json`) and auto-disables the group at 0. No hook needed — self-healing on next run.
+**Timed groups** (`--uses N`): for "ab und wann dazuschalten" sets. One calendar day = one use; every skillbert run ticks the counter (`~/.skillbert/state.json`) and auto-disables the group at 0. No hook needed — self-healing on next run.
+
+**Trial sandbox** (`trial install <path> [--days N]`): newest hype skills land in `~/.agents/skills/.trial/`, enabled with auto-expiry. Expired trials are DELETED — no permanent clutter. `trial keep <name>` promotes a winner to permanent. `recommend` keeps a curated list of interesting skills/groups; `recommend trial <name>` sandboxes one.
 
 ## Workflow: slim defaults, project opt-in
 

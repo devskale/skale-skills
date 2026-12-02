@@ -252,6 +252,165 @@ def cmd_trial_keep(name: str) -> None:
     print("restart pi (or /reload) to apply")
 
 
+# ── cleanup ─────────────────────────────────────────────────────────────────
+
+def cmd_cleanup(apply: bool = False) -> None:
+    """Best-of-class cleanup sweep. Finds and (with --apply) fixes:
+    1. dangling symlinks in skill dirs (broken by moves/migrations) → remove
+    2. stale patterns in settings.json skills[] (cover nothing) → remove
+    3. stale counters in state file (group/skill gone) → remove
+    4. empty skill dirs (no SKILL.md, no members, not a group) → remove
+    5. duplicate skills across sources (same name, both reachable) → report
+    6. broken frontmatter (missing description) → report
+    Safety: never touches ON/MANUAL skills; removals only with --apply."""
+    from .core import USER_AGENTS_SKILLS, USER_PI_SKILLS
+    from .discovery import parse_frontmatter
+    from .status import collect_rows
+    findings: list[tuple[str, str, bool]] = []  # (kind, detail, fixable)
+    # 1. dangling symlinks
+    for d in (USER_PI_SKILLS, USER_AGENTS_SKILLS):
+        if not d.is_dir():
+            continue
+        for child in sorted(d.iterdir()):
+            if child.is_symlink() and not child.exists():
+                findings.append(("dangling-symlink", str(child), True))
+    # 2. stale patterns
+    data = load_settings(USER_SETTINGS)
+    entries = filter_entries(data)
+    rows = collect_rows()
+    known = {r["skill"] for r in rows}
+    from .status import pattern_matches
+    stale = [e for e in entries if e.startswith(("+", "-", "!")) and not any(pattern_matches(k, e) for k in known)]
+    for e in stale:
+        findings.append(("stale-pattern", e, True))
+    # 3. stale counters
+    state = load_state()
+    for g in list(state.get("counters", {})):
+        if g not in known and not g.startswith(".trial/"):
+            findings.append(("stale-counter", g, True))
+    # 4. empty skill dirs (not groups, no SKILL.md, no members)
+    for d in (USER_PI_SKILLS, USER_AGENTS_SKILLS):
+        if not d.is_dir():
+            continue
+        for child in sorted(d.iterdir()):
+            if child.is_dir() and not child.is_symlink() and not child.name.startswith(".") and not (child / "SKILL.md").exists() and not list(child.rglob("SKILL.md")):
+                findings.append(("empty-dir", str(child), True))
+    # 5. duplicates (report only)
+    by_base: dict[str, list[str]] = {}
+    for r in rows:
+        if r["enabled"]:
+            by_base.setdefault(r["skill"].split("/")[-1], []).append(r["source"])
+    for base, srcs in by_base.items():
+        if len(srcs) > 1:
+            findings.append(("duplicate-active", f"{base} ({', '.join(srcs)})", False))
+    # 6. broken frontmatter (report only)
+    for r in rows:
+        fm = parse_frontmatter(r["path"])
+        if not fm.get("description", "").strip():
+            findings.append(("broken-frontmatter", r["skill"], False))
+    if not findings:
+        print("ok: nothing to clean")
+        return
+    for kind, detail, fixable in findings:
+        mark = "fix" if fixable else "info"
+        print(f"{mark:4} {kind:<20} {detail}")
+    fixable = [f for f in findings if f[2]]
+    if not apply:
+        print(f"\n{len(fixable)} fixable — rerun with --apply to fix")
+        return
+    # apply fixes
+    n = 0
+    for kind, detail, fixable in findings:
+        if not fixable:
+            continue
+        if kind == "dangling-symlink":
+            Path(detail).unlink()
+            n += 1
+        elif kind == "stale-pattern":
+            data["skills"] = [e for e in data["skills"] if e != detail]
+            n += 1
+        elif kind == "stale-counter":
+            state.get("counters", {}).pop(kind if False else detail, None)
+            n += 1
+        elif kind == "empty-dir":
+            import shutil
+            shutil.rmtree(detail)
+            n += 1
+    save_settings(USER_SETTINGS, data)
+    save_state(state)
+    print(f"\nfixed {n} finding(s)")
+
+
+# ── recommend (curated list) ─────────────────────────────────────────────────
+
+REC_SEED = [
+    {"name": "matt-pocock", "type": "group", "category": "developer",
+     "why": "34 TS/teaching/writing skills from Matt Pocock (tdd, teach, writing-*)."},
+    {"name": "ui-jakubkrehel", "type": "group", "category": "ui",
+     "why": "14 UI polish skills: accessibility, colors, typography, layout, variants."},
+    {"name": "kicad-pcb", "type": "skill", "category": "pcb",
+     "why": "KiCad PCB design via MCP server — schematics, routing, DRC, Gerber."},
+]
+
+
+def cmd_recommend(rest: list[str]) -> None:
+    """recommend list | add <name> --type <skill|group> --cat <cat> --why "..." |
+    remove <name> | trial <name> [--days N]"""
+    state = load_state()
+    recs: list[dict] = state.setdefault("recommended", [])
+    if not recs:
+        recs.extend(REC_SEED)
+        save_state(state)
+    sub = rest[0] if rest else "list"
+    if sub == "list":
+        print(f"{'NAME':<22} {'TYPE':<7} {'CAT':<10} WHY")
+        for r in sorted(recs, key=lambda x: x.get("category", "")):
+            print(f"{r['name']:<22} {r.get('type', 'skill'):<7} {r.get('category', ''):<10} {r.get('why', '')[:70]}")
+        print("\ntry: skillbert recommend trial <name>  — sandbox it for a few days")
+    elif sub == "add" and len(rest) >= 2:
+        name = rest[1]
+        typ, cat, why = "skill", "general", ""
+        i = 2
+        while i < len(rest):
+            if rest[i] == "--type" and i + 1 < len(rest):
+                typ = rest[i + 1]; i += 2
+            elif rest[i] == "--cat" and i + 1 < len(rest):
+                cat = rest[i + 1]; i += 2
+            elif rest[i] == "--why" and i + 1 < len(rest):
+                why = rest[i + 1]; i += 2
+            else:
+                i += 1
+        if any(r["name"] == name for r in recs):
+            die(f"already recommended: {name}")
+        recs.append({"name": name, "type": typ, "category": cat, "why": why})
+        save_state(state)
+        print(f"recommended added: {name} ({typ}, {cat})")
+    elif sub == "remove" and len(rest) >= 2:
+        before = len(recs)
+        state["recommended"] = [r for r in recs if r["name"] != rest[1]]
+        save_state(state)
+        print(f"removed {before - len(state['recommended'])} entr(y/ies)")
+    elif sub == "trial" and len(rest) >= 2:
+        name = rest[1]
+        days = 3
+        for i, a in enumerate(rest):
+            if a == "--days" and i + 1 < len(rest):
+                days = int(rest[i + 1])
+        rec = next((r for r in recs if r["name"] == name), None)
+        if rec is None:
+            die(f"not recommended: {name} (add it first: recommend add)")
+        if rec.get("type") == "group":
+            cmd_group(name, True, False, days)
+        else:
+            from .discovery import scan_skill_sources
+            src = next((base / "skills" / name for _l, base, _sp in scan_skill_sources() if (base / "skills" / name / "SKILL.md").is_file()), None)
+            if src is None:
+                die(f"recommended skill not found on disk: {name}")
+            cmd_trial(str(src), days)
+    else:
+        die('usage: recommend list | add <name> [--type s] [--cat c] [--why "..."] | remove <name> | trial <name> [--days N]')
+
+
 # ── rank (usage) ────────────────────────────────────────────────────────────
 
 def cmd_rank() -> None:
