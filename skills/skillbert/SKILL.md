@@ -33,6 +33,9 @@ uv run scripts/skillbert.py group enable <g>    # whole group on (one tree-glob)
 uv run scripts/skillbert.py group disable <g>   # whole group off
 uv run scripts/skillbert.py group enable <g> --uses N  # timed: auto-off after N days
 uv run scripts/skillbert.py rank               # usage ranking
+uv run scripts/skillbert.py sources            # per-skill update path (package/upstream/local)
+uv run scripts/skillbert.py update <name>      # update via the right path (pi update / npx skills)
+  source-register <name> <url>            # register an upstream for a skill/group
 uv run scripts/skillbert.py cleanup [--apply]  # sweep: dangling symlinks, stale patterns/counters, empty dirs
 uv run scripts/skillbert.py recommend list    # curated interesting skills
   recommend add <n> [--type s] [--cat c] [--why "..."]

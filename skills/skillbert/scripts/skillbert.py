@@ -23,8 +23,11 @@ from skillbert_lib.commands import (
     cmd_park,
     cmd_rank,
     cmd_recommend,
+    cmd_source_register,
+    cmd_sources,
     cmd_trial,
     cmd_trial_keep,
+    cmd_update,
     cmd_why,
     track_usage,
 )
@@ -107,6 +110,12 @@ def main(argv: list[str]) -> None:
         cmd_park(["unpark", *rest])
     elif cmd == "parking":
         cmd_park(["parking"])
+    elif cmd == "sources":
+        cmd_sources()
+    elif cmd == "update" and rest:
+        cmd_update(rest[0])
+    elif cmd == "source-register" and len(rest) >= 2:
+        cmd_source_register(rest[0], rest[1])
     elif cmd == "recommend":
         cmd_recommend(rest)
     elif cmd == "rank":
