@@ -48,6 +48,7 @@ MUST_HAVES = {"skillbert", "web-search", "fetch-url"}
 
 PKG_SOURCE = "git:github.com/devskale/skale-skills"
 PKG_SKILLS_DIR = HOME / ".pi" / "agent" / "git" / "github.com" / "devskale" / "skale-skills" / "skills"
+STATE_FILE = USER_PI / ".skillbert.json"   # timed-group counters ("ab und wann dazuschalten")
 
 
 def die(msg: str) -> "None":
@@ -421,6 +422,59 @@ def skill_exists_somewhere(name: str) -> bool:
     return PKG_SKILLS_DIR.is_dir() and (PKG_SKILLS_DIR / name / "SKILL.md").is_file()
 
 
+def load_state() -> dict:
+    if not STATE_FILE.exists():
+        return {"counters": {}}
+    try:
+        return json.loads(STATE_FILE.read_text(encoding="utf-8"))
+    except json.JSONDecodeError:
+        return {"counters": {}}
+
+
+def save_state(state: dict) -> None:
+    STATE_FILE.write_text(json.dumps(state, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+
+
+def apply_group_pattern(grp: str, enable: bool) -> None:
+    """Write the group tree-glob pattern into global settings (shared by group cmd + auto-expiry)."""
+    data = load_settings(USER_SETTINGS)
+    entries = filter_entries(data)
+    tree = f"skills/{grp}/**"
+    def strip(e: str) -> str:
+        return e[1:] if e[:1] in "+-!" else e
+    kept = [e for e in entries if strip(e) not in (tree, f"skills/{grp}")]
+    kept.append(f"+{tree}" if enable else f"!{tree}")
+    data["skills"] = kept
+    save_settings(USER_SETTINGS, data)
+
+
+def tick_counters() -> list[str]:
+    """Per-day countdown for timed groups; auto-disable at 0. One calendar day = one use.
+    Called at the start of every skillbert run — self-healing, no hook needed."""
+    from datetime import date
+    state = load_state()
+    counters: dict = state.setdefault("counters", {})
+    today = date.today().isoformat()
+    notices: list[str] = []
+    changed = False
+    for g in list(counters):
+        c = counters[g]
+        if c.get("last") != today:
+            c["remaining"] = int(c.get("remaining", 0)) - 1
+            c["last"] = today
+            changed = True
+        if c.get("remaining", 0) <= 0:
+            apply_group_pattern(g, False)
+            del counters[g]
+            changed = True
+            notices.append(f"timed group {g} expired — auto-disabled (was --uses)")
+        elif c.get("last") == today and changed:
+            pass
+    if changed:
+        save_state(state)
+    return notices
+
+
 def is_group(name: str) -> str | None:
     """Return the group name if <name> is a group (a skills/ subdir without own SKILL.md)."""
     for _label, base in scan_skill_dirs():
@@ -430,16 +484,33 @@ def is_group(name: str) -> str | None:
     return None
 
 
-def cmd_group(name: str, enable: bool, project: bool) -> None:
-    """Enable/disable a whole skill group with one tree-glob pattern."""
+def cmd_group(name: str, enable: bool, project: bool, uses: int | None = None) -> None:
+    """Enable/disable a whole skill group with one tree-glob pattern.
+    --uses N (enable only, global only): auto-disable after N calendar days (counted per day)."""
     grp = is_group(name)
     if grp is None:
         die(f"unknown group: {name} (a group is a subdir of skills/ without its own SKILL.md)")
+    if uses is not None:
+        if not enable:
+            die("--uses only makes sense with enable")
+        if project:
+            die("--uses only supports global scope")
     path, scope = target_settings(project)
+    if uses is not None:
+        from datetime import date
+        apply_group_pattern(grp, True)
+        state = load_state()
+        state.setdefault("counters", {})[grp] = {
+            "remaining": uses,
+            "last": date.today().isoformat(),
+        }
+        save_state(state)
+        print(f"enabled group {grp} (global, timed): +skills/{grp}/** — auto-off after {uses} more day(s)")
+        print("restart pi (or /reload) to apply")
+        return
     data = load_settings(path)
     entries = filter_entries(data)
     tree = f"skills/{grp}/**"
-    # strip existing patterns touching this group
     def strip(e: str) -> str:
         return e[1:] if e[:1] in "+-!" else e
     kept = [e for e in entries if strip(e) not in (tree, f"skills/{grp}")]
@@ -688,6 +759,9 @@ def main() -> None:
         print(__doc__)
         return
     cmd, rest = args[0], args[1:]
+    notices = tick_counters()
+    for n in notices:
+        info(n)
     if cmd == "list":
         cmd_list("--json" in rest)
     elif cmd == "enable" and len(rest) >= 1:
@@ -703,10 +777,14 @@ def main() -> None:
     elif cmd == "why" and len(rest) >= 1:
         cmd_why(rest[0])
     elif cmd == "group" and len(rest) >= 2:
-        # group enable|disable <name> [--project]
+        # group enable|disable <name> [--project] [--uses N]
         if rest[0] not in ("enable", "disable"):
-            die("usage: group enable|disable <name> [--project]")
-        cmd_group(rest[1], rest[0] == "enable", "--project" in rest)
+            die("usage: group enable|disable <name> [--project] [--uses N]")
+        uses = None
+        for i, a in enumerate(rest):
+            if a == "--uses" and i + 1 < len(rest):
+                uses = int(rest[i + 1])
+        cmd_group(rest[1], rest[0] == "enable", "--project" in rest, uses)
     elif cmd == "groups":
         cmd_groups()
     elif cmd == "doctor":
