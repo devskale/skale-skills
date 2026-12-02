@@ -309,6 +309,13 @@ See [`RECOMMENDED-SKILLS.md`](RECOMMENDED-SKILLS.md) for the full list of source
 | Text-to-Speech (sttts-Stack: speak.sh, API, Streaming) | [docs/tts.md](docs/tts.md) |
 | Coding guidelines grounding (Codex learnings) | [docs/codex-learnings.md](docs/codex-learnings.md) |
 | Authoring best practices | [agent-skills](docs/agent-skills-best-practices.md) · [AGENTS.md](docs/agents-md-best-practices.md) · [pi-extensions](docs/pi-extensions-best-practices.md) |
+| Extensions (statusline, heartbeat, imagegen, image-slim) | [extensions/heartbeat.md](extensions/heartbeat.md) · [extensions/statusline.md](extensions/statusline.md) · [extensions/imagegen.md](extensions/imagegen.md) · [extensions/image-slim.md](extensions/image-slim.md) |
+| Agent-agnostic plan + roadmap | [docs/agent-agnostic.md](docs/agent-agnostic.md) |
+| pi-web-access package (librarian skill) | [docs/pi-web-access.md](docs/pi-web-access.md) |
+| pi architecture background | [pi-architecture.md](pi-architecture.md) |
+| Release notes | [release-notes.md](release-notes.md) |
+| Rodney headless Chrome setup | [guides/rodney-setup.md](guides/rodney-setup.md) |
+| Impeccable setup notes | [guides/impeccable-setup.md](guides/impeccable-setup.md) |
 
 ### Repo layout
 

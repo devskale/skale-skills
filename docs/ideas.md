@@ -47,6 +47,7 @@ not an idea — see [CODING_RULES.md](../CODING_RULES.md).
 | [zcode-plugin.md](zcode-plugin.md) | skale-skills as a first-class zcode extension (plugin) — not implemented, but test-guarded |
 | [tldraw-offline.md](tldraw-offline.md) | tldraw Desktop as an agent-driven canvas — editable diagram state instead of one-shot artifacts |
 | [firecrawl-local.md](firecrawl-local.md) | Firecrawl Local as a local scrape/crawl engine for fetch-url + web-search — local JS rendering + site crawls |
+| [dynamic-toggling.md](dynamic-toggling.md) | `pi config` in-session + agentic add/off — cache-aware catalog, pending switches, `.pi/skills/` playground adds, web-skill lookup (SOTA-checked against Claude Code /plugin) |
 
 ## Related: deprecated, not deleted
 

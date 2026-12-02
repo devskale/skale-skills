@@ -20,6 +20,7 @@ from skillbert_lib.commands import (
     cmd_named_enable,
     cmd_named_group,
     cmd_named_remove,
+    cmd_park,
     cmd_rank,
     cmd_recommend,
     cmd_trial,
@@ -100,6 +101,12 @@ def main(argv: list[str]) -> None:
             die("usage: trial install <path> [--days N] | trial keep <name>")
     elif cmd == "cleanup":
         cmd_cleanup("--apply" in rest)
+    elif cmd == "park" and rest:
+        cmd_park(["park", *rest])
+    elif cmd == "unpark" and rest:
+        cmd_park(["unpark", *rest])
+    elif cmd == "parking":
+        cmd_park(["parking"])
     elif cmd == "recommend":
         cmd_recommend(rest)
     elif cmd == "rank":

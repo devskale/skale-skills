@@ -372,8 +372,14 @@ def cmd_park(rest: list[str]) -> None:
             die(f"already parked: {name}")
         # remove any filter patterns touching it, then move
         _strip_patterns(name)
-        shutil.move(str(src), str(dest))
-        print(f"parked {name}: {src} → {dest}")
+        # resolve symlinks: park the REAL dir, not the link (a moved symlink
+        # points back and the skill stays visible)
+        real = src.resolve()
+        shutil.move(str(real), str(dest))
+        # if the source was a symlink, remove the now-dangling link too
+        if real != src:
+            src.unlink(missing_ok=True)
+        print(f"parked {name}: {real} → {dest}")
         print("restart pi (or /reload) to apply")
         return
     if sub == "unpark" and len(rest) >= 2:

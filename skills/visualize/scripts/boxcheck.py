@@ -134,7 +134,7 @@ def parse_css(html: str) -> dict[str, Style]:
                     try:
                         size = float(v[:-2])
                     except ValueError:
-                        pass
+                        pass  # loud-ok: non-numeric font-size → size stays None, spacing falls back to 16px
                 elif k == "font-family":
                     mono = bool(MONO_HINT.search(v))
                 elif k == "letter-spacing":
