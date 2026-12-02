@@ -40,7 +40,8 @@ def skill_exists_somewhere(name: str) -> bool:
     for _label, base in scan_skill_dirs():
         if name in discover_skills(base):
             return True
-    return False
+    from .core import PKG_SKILLS_DIR
+    return (PKG_SKILLS_DIR / name / "SKILL.md").is_file()
 
 
 # ── list ────────────────────────────────────────────────────────────────────

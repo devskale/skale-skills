@@ -88,6 +88,7 @@ assert_grep "group disable turns members off" "agroup/one .*off" "sb list"
 # ── 5. enable/disable: unknown skills rejected ─────────────────────────
 assert "enable unknown skill fails" "! sb enable no-such-skill"
 assert "disable works for any skill (no protection)" "sb disable alpha >/dev/null"
+assert_grep "enable finds package skills too" "enabled pkg-a" "sb enable pkg-a"
 
 # ── 6. JSON output serializable (PosixPath regression) ──────────────────
 assert "list --json emits valid JSON" "sb list --json | python3 -m json.tool >/dev/null"
