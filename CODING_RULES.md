@@ -272,6 +272,30 @@ cd "$SKILL_DIR"
 Grounded in [Learnings from the Codex repo](docs/codex-learnings.md) — as
 implementation gets cheaper, tests, boundaries, and lint matter *more*, not less.
 
+### Decision Hierarchy: Structure > Model > Heuristic (User-Regel 2026-12-02)
+
+When code must decide something, pick the mechanism by the nature of the
+decision — never let path-guessing or string-matching stand in for either:
+
+1. **Structure** — if the decision follows from constructed data (paths,
+   config, ownership), decide it **at the source of truth** and carry the
+   result as part of the data structure. Example: `scan_skill_sources()`
+   returns `(label, baseDir, settingsPath)` as one unit — no downstream
+   consumer re-derives which settings file belongs to a source. Incident:
+   the `settings_path` heuristic in skillbert v3.0 resolved `user:.agents`
+   to a nonexistent file and silently reported every skill as ON.
+2. **Model** — if the decision is semantic/fuzzy (relevance, similarity,
+   "do these belong together?"), use a decision model via codemode
+   (`models.classify()` / decision-classifier extension) with explicit
+   inputs and a boolean outcome. Never a heuristic proxy for a judgment call.
+3. **Heuristic** — last resort only, and only for genuinely unstructured
+   best-effort hints. A heuristic that silently changes behavior (not just
+   annotates output) is a bug, not a heuristic.
+
+Rule of thumb: if you can write a test that pins the decision, it belongs
+in tier 1 or 2. If the test would need a fixture per environment, the
+heuristic is hiding a missing structure.
+
 ### Latenz & Fail-Verhalten (User-Regel 2026-10-24: „wenn failen, dann schnell und ehrlich")
 
 - Interactive Skills machen **nur rasche Fetches/Calls**. Ein Fallback mit

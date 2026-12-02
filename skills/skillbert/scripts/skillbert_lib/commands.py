@@ -49,7 +49,7 @@ def skill_exists_somewhere(name: str) -> bool:
 def cmd_list(as_json: bool = False) -> None:
     rows = collect_rows()
     if as_json:
-        print(json.dumps(rows, indent=2))
+        print(json.dumps([{**r, "path": str(r["path"])} for r in rows], indent=2))
         return
     enabled = [r for r in rows if r["enabled"] and r["scope"] != "package"]
     disabled = [r for r in rows if r["enabled"] is False and r["scope"] != "package"]
@@ -339,6 +339,78 @@ def cmd_cleanup(apply: bool = False) -> None:
     save_settings(USER_SETTINGS, data)
     save_state(state)
     print(f"\nfixed {n} finding(s)")
+
+
+# ── parking (physically away from pi's sight) ──────────────────────────────
+
+def cmd_park(rest: list[str]) -> None:
+    """park <name> [--group] | unpark <name> | parking
+    Parked skills move to ~/.skillbert/parking/ — completely invisible to pi
+    (not scanned, not filtered, zero noise). unpark brings them back."""
+    from .core import PARKING_DIR
+    sub = rest[0] if rest else "parking"
+    if sub == "parking":
+        if not PARKING_DIR.is_dir() or not any(PARKING_DIR.iterdir()):
+            print("parking is empty")
+            return
+        print("parked skills (~/.skillbert/parking/):")
+        for child in sorted(PARKING_DIR.iterdir()):
+            print(f"  {child.name}")
+        return
+    if sub == "park" and len(rest) >= 2:
+        import shutil
+        name = rest[1]
+        # find the skill (or group) dir in any source
+        src = _find_skill_dir(name)
+        if src is None:
+            die(f"unknown skill or group: {name}")
+        if name in MUST_HAVES:
+            die(f"{name} is a must-have — cannot park")
+        PARKING_DIR.mkdir(parents=True, exist_ok=True)
+        dest = PARKING_DIR / name
+        if dest.exists():
+            die(f"already parked: {name}")
+        # remove any filter patterns touching it, then move
+        _strip_patterns(name)
+        shutil.move(str(src), str(dest))
+        print(f"parked {name}: {src} → {dest}")
+        print("restart pi (or /reload) to apply")
+        return
+    if sub == "unpark" and len(rest) >= 2:
+        import shutil
+        name = rest[1]
+        src = PARKING_DIR / name
+        if not src.is_dir():
+            die(f"not parked: {name}")
+        from .core import HOME
+        dest = HOME / ".agents" / "skills" / name
+        if dest.exists():
+            die(f"target already exists: {dest}")
+        shutil.move(str(src), str(dest))
+        print(f"unparked {name} → {dest} (off — enable when needed)")
+        return
+    die("usage: park <name> | unpark <name> | parking")
+
+
+def _find_skill_dir(name: str) -> "Path | None":
+    """Find the dir of a skill (group/name or name) in any source."""
+    from .discovery import scan_skill_sources
+    for _l, base, _sp in scan_skill_sources():
+        cand = base / "skills" / name
+        if cand.is_dir():
+            return cand
+    return None
+
+
+def _strip_patterns(name: str) -> None:
+    """Remove filter patterns touching a skill/group before parking it."""
+    data = load_settings(USER_SETTINGS)
+    entries = filter_entries(data)
+    def strip(e: str) -> str:
+        return e[1:] if e[:1] in "+-!" else e
+    forms = {f"skills/{name}", f"skills/{name}/**"}
+    data["skills"] = [e for e in entries if strip(e) not in forms]
+    save_settings(USER_SETTINGS, data)
 
 
 # ── recommend (curated list) ─────────────────────────────────────────────────

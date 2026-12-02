@@ -19,6 +19,7 @@ PKG_SOURCE = "git:github.com/devskale/skale-skills"
 PKG_SKILLS_DIR = HOME / ".pi" / "agent" / "git" / "github.com" / "devskale" / "skale-skills" / "skills"
 STATE_DIR = HOME / ".skillbert"                     # skillbert's own home (not pi's)
 STATE_FILE = STATE_DIR / "state.json"             # named groups, timed counters, usage, trials, recommendations
+PARKING_DIR = STATE_DIR / "parking"                # parked skills: physically away from pi's sight
 TRIAL_DIR = HOME / ".agents" / "skills" / ".trial"  # sandbox: expired trials are DELETED
 
 
