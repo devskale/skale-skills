@@ -4,7 +4,7 @@ description: "Manage pi skill enablement — list, enable, disable skills across
 license: MIT
 compatibility: "Python 3.11+ (uv), pi settings.json"
 metadata:
-  version: "3.1.0"
+  version: "3.2.0"
 ---
 
 # Skillbert
