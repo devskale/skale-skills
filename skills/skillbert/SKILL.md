@@ -4,7 +4,7 @@ description: "Manage pi skill enablement — list, enable, disable skills across
 license: MIT
 compatibility: "Python 3.11+ (uv), pi settings.json"
 metadata:
-  version: "1.1.0"
+  version: "1.2.0"
 ---
 
 # Skillbert
@@ -44,16 +44,17 @@ uv run scripts/skillbert.py doctor            # stale filter patterns
 
 | State | loaded | in system prompt | agent auto-loads | `/skill:name` |
 |---|---|---|---|---|
-| enabled (no flag) | yes | yes (name+desc) | yes | yes |
-| enabled + `disable-model-invocation: true` in frontmatter | yes | **NO** (filtered out) | no | yes |
-| disabled (`!` filter) | **never loaded** | no | no | **NO — not callable** |
+| ON (enabled, no flag) | yes | yes (name+desc) | yes | yes |
+| MANUAL (enabled + `disable-model-invocation: true`) | yes | **NO** (filtered out) | no | yes |
+| off (disabled, `!` filter) | **never loaded** | no | no | **NO — not callable** |
 
-Key: `disable-model-invocation` hides a skill from the prompt but keeps it manually callable. A `!` filter removes it from pi entirely — `/skill:name` falls through as unknown.
+`list` shows all three states: ON / MANUAL / off. MANUAL = hidden from the prompt, still callable via `/skill:name`. Many CLI-wrapper skills (peep, rodney, surf) are MANUAL by design.
 
 ## Gotchas
 
 - **Apply after change:** restart pi or `/reload` — settings.json is read at startup.
 - **Three scopes:** global (`~/.pi/agent/settings.json` skills[]), project (`<projekt>/.pi/settings.json`), package (skale-skills `packages[].skills`). One command per scope: no flag, `--project`, `--package`.
+- **Plain-path entries:** `skills[]` entries without `!`/`+`/`-` are paths pi loads directly (e.g. `"../../.pi/skills"`), resolved relative to the settings file. `list` shows these as `:path` source.
 - **Package filter semantics differ:** plain patterns form an include-set (only listed skills load); global/project filters default to everything-on. skillbert writes the correct form per scope.
 - **Extensions & MCP servers** are NOT skills — those stay with `scripts/skill-filter.sh` in the skale-skills repo.
 - **`-` vs `!`:** `-path` matches exact paths only (no `**` globs); `!pattern` is the glob exclude. skillbert always writes the correct form.

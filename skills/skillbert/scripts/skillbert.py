@@ -84,9 +84,9 @@ def scan_skill_dirs() -> list[tuple[str, Path]]:
     out: list[tuple[str, Path]] = []
     cwd = Path.cwd().resolve()
     root = find_repo_root(cwd)
-    # project .pi/skills
+    # project .pi (skills/ subdir OR plain-path entries in its settings.json)
     ppi = project_pi_dir()
-    if ppi and (ppi / "skills").is_dir():
+    if ppi and ((ppi / "skills").is_dir() or (ppi / "settings.json").is_file()):
         out.append(("project:.pi", ppi))
     # project .agents/skills (cwd + ancestors, stop at repo root, skip user dir)
     for d in [cwd, *cwd.parents]:
@@ -110,6 +110,52 @@ def discover_skills(base_dir: Path) -> dict[str, Path]:
     for child in sorted(skills_dir.iterdir()):
         if child.is_dir() and (child / "SKILL.md").is_file():
             out[child.name] = child / "SKILL.md"
+    return out
+
+
+def is_hidden(skill_md: Path) -> bool:
+    """True if SKILL.md frontmatter has disable-model-invocation: true."""
+    try:
+        text = skill_md.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return False
+    if not text.startswith("---"):
+        return False
+    end = text.find("\n---", 3)
+    if end == -1:
+        return False
+    frontmatter = text[3:end]
+    for line in frontmatter.splitlines():
+        if line.strip().startswith("#"):
+            continue
+        if ":" not in line:
+            continue
+        key, _, val = line.partition(":")
+        if key.strip() == "disable-model-invocation" and val.strip().lower() == "true":
+            return True
+    return False
+
+
+def plain_paths(settings: dict) -> list[str]:
+    """Plain (non-override) skill paths from skills[] — pi loads these directly."""
+    return [e for e in filter_entries(settings) if not e.startswith(("!", "+", "-"))]
+
+
+def skills_from_plain_paths(settings_path: Path, settings: dict) -> dict[str, Path]:
+    """name -> SKILL.md for plain-path entries, resolved like pi does (relative to settings dir)."""
+    out: dict[str, Path] = {}
+    for raw in plain_paths(settings):
+        p = Path(raw)
+        if not p.is_absolute():
+            p = settings_path.parent / p
+        p = p.resolve()
+        if p.is_dir():
+            # a skills directory: take its direct children with SKILL.md
+            for child in sorted(p.iterdir()):
+                if child.is_dir() and (child / "SKILL.md").is_file():
+                    out[child.name] = child / "SKILL.md"
+        elif p.is_file() and p.name == "SKILL.md":
+            out[p.parent.name] = p
     return out
 
 
@@ -211,16 +257,29 @@ def cmd_list(as_json: bool) -> None:
     rows: list[dict] = []
     for label, base in scan_skill_dirs():
         settings_path = USER_SETTINGS if base in (USER_PI, USER_AGENTS) else base / "settings.json"
-        entries = filter_entries(load_settings(settings_path))
-        for name in discover_skills(base):
+        settings = load_settings(settings_path)
+        entries = filter_entries(settings)
+        for name, md in discover_skills(base).items():
             enabled, reason = status_of(name, entries)
             rows.append({
                 "skill": name,
                 "source": label,
                 "scope": "global" if settings_path == USER_SETTINGS else "project",
                 "enabled": enabled,
+                "hidden": is_hidden(md),
                 "why": reason,
             })
+        # plain-path entries: pi loads these directly (like --skill)
+        for name, md in skills_from_plain_paths(settings_path, settings).items():
+            if not any(r["skill"] == name and r["source"] == label for r in rows):
+                rows.append({
+                    "skill": name,
+                    "source": f"{label}:path",
+                    "scope": "global" if settings_path == USER_SETTINGS else "project",
+                    "enabled": True,
+                    "hidden": is_hidden(md),
+                    "why": "loaded via plain path entry",
+                })
     # package skills (skale-skills) — live status via package skills[] filter
     pkg_settings = load_settings(USER_SETTINGS)
     pkg_patterns = pkg_skills_filter(pkg_settings)
@@ -233,6 +292,7 @@ def cmd_list(as_json: bool) -> None:
                     "source": "package:skale-skills",
                     "scope": "package",
                     "enabled": enabled,
+                    "hidden": is_hidden(child / "SKILL.md"),
                     "why": reason,
                 })
     if as_json:
@@ -244,15 +304,21 @@ def cmd_list(as_json: bool) -> None:
     pkg_rows = [r for r in rows if r["scope"] == "package"]
     w_skill = max(len(r["skill"]) for r in rows) if rows else 10
     w_src = max(len(r["source"]) for r in rows) if rows else 10
+    def state(r: dict) -> str:
+        if not r["enabled"]:
+            return "off"
+        return "MANUAL" if r.get("hidden") else "ON"
     print(f"| {"SKILL":<{w_skill}} | {"STATUS":<8} | {"SOURCE":<{w_src}} | WHY")
     print(f"|{"-" * (w_skill + 2)}|{"-" * 10}|{"-" * (w_src + 2)}|{"-" * 30}")
     for r in enabled:
-        print(f"| {r['skill']:<{w_skill}} | {"ON":<8} | {r['source']:<{w_src}} | {r['why']}")
+        print(f"| {r['skill']:<{w_skill}} | {state(r):<8} | {r['source']:<{w_src}} | {r['why']}")
     for r in pkg_rows:
-        print(f"| {r['skill']:<{w_skill}} | {"PKG":<8} | {r['source']:<{w_src}} | {r['why']}")
+        print(f"| {r['skill']:<{w_skill}} | {state(r):<8} | {r['source']:<{w_src}} | {r['why']}")
     for r in disabled:
-        print(f"| {r['skill']:<{w_skill}} | {"off":<8} | {r['source']:<{w_src}} | {r['why']}")
-    print(f"\n{len(enabled)} on · {len(disabled)} off · {len(pkg_rows)} package ({sum(1 for r in pkg_rows if r['enabled'])} of them on)")
+        print(f"| {r['skill']:<{w_skill}} | {state(r):<8} | {r['source']:<{w_src}} | {r['why']}")
+    n_on = sum(1 for r in rows if r["enabled"] and not r.get("hidden"))
+    n_manual = sum(1 for r in rows if r["enabled"] and r.get("hidden"))
+    print(f"\n{n_on} on · {n_manual} manual-only (hidden) · {len(disabled)} off · {len(pkg_rows)} package ({sum(1 for r in pkg_rows if r['enabled'])} of them on)")
 
 
 def target_settings(project: bool) -> tuple[Path, str]:
@@ -329,19 +395,32 @@ def cmd_why(name: str) -> None:
     found = False
     for label, base in scan_skill_dirs():
         settings_path = USER_SETTINGS if base in (USER_PI, USER_AGENTS) else base / "settings.json"
-        entries = filter_entries(load_settings(settings_path))
-        if name in discover_skills(base):
+        settings = load_settings(settings_path)
+        entries = filter_entries(settings)
+        discovered = discover_skills(base)
+        if name in discovered:
             found = True
             enabled, reason = status_of(name, entries)
-            print(f"{name} [{label}] -> {'ENABLED' if enabled else 'DISABLED'} because: {reason}")
+            hidden = is_hidden(discovered[name])
+            state = "off" if not enabled else ("HIDDEN (manual-only)" if hidden else "ENABLED")
+            print(f"{name} [{label}] -> {state} because: {reason}")
             print(f"  filter source: {settings_path}")
+        for pname, md in skills_from_plain_paths(settings_path, settings).items():
+            if pname == name and pname not in discovered:
+                found = True
+                hidden = is_hidden(md)
+                state = "HIDDEN (manual-only)" if hidden else "ENABLED"
+                print(f"{name} [{label}:path] -> {state} because: loaded via plain path entry")
+                print(f"  filter source: {settings_path}")
     # package skills — always shown when the skill exists there
     pkg_settings = load_settings(USER_SETTINGS)
     pkg_patterns = pkg_skills_filter(pkg_settings)
     if PKG_SKILLS_DIR.is_dir() and (PKG_SKILLS_DIR / name / "SKILL.md").is_file():
         found = True
         enabled, reason = pkg_status(name, pkg_patterns)
-        print(f"{name} [package:skale-skills] -> {'ENABLED' if enabled else 'DISABLED'} because: {reason}")
+        hidden = is_hidden(PKG_SKILLS_DIR / name / "SKILL.md")
+        state = "off" if not enabled else ("HIDDEN (manual-only)" if hidden else "ENABLED")
+        print(f"{name} [package:skale-skills] -> {state} because: {reason}")
         print(f"  filter source: {USER_SETTINGS} (packages[].skills)")
     if not found:
         print(f"{name}: not found in any scanned skill source")
