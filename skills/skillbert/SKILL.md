@@ -40,6 +40,16 @@ uv run scripts/skillbert.py doctor            # stale filter patterns
 
 `skillbert`, `web-search`, `fetch-url` are never disabled (script refuses).
 
+## The three skill states (verified against pi source)
+
+| State | loaded | in system prompt | agent auto-loads | `/skill:name` |
+|---|---|---|---|---|
+| enabled (no flag) | yes | yes (name+desc) | yes | yes |
+| enabled + `disable-model-invocation: true` in frontmatter | yes | **NO** (filtered out) | no | yes |
+| disabled (`!` filter) | **never loaded** | no | no | **NO — not callable** |
+
+Key: `disable-model-invocation` hides a skill from the prompt but keeps it manually callable. A `!` filter removes it from pi entirely — `/skill:name` falls through as unknown.
+
 ## Gotchas
 
 - **Apply after change:** restart pi or `/reload` — settings.json is read at startup.
@@ -48,6 +58,7 @@ uv run scripts/skillbert.py doctor            # stale filter patterns
 - **Extensions & MCP servers** are NOT skills — those stay with `scripts/skill-filter.sh` in the skale-skills repo.
 - **`-` vs `!`:** `-path` matches exact paths only (no `**` globs); `!pattern` is the glob exclude. skillbert always writes the correct form.
 - **Project trust:** project skills load only when pi trusts the project (`.pi/` resources require trust confirmation on first start).
+- **Three states, not two:** `disable-model-invocation: true` (frontmatter) ≠ disabled. The flag hides the skill from the system prompt but `/skill:name` still works; a `!` filter unloads it completely. See the state table above.
 
 ## References
 

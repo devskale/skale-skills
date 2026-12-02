@@ -2,6 +2,28 @@
 
 pi scans these locations (order matters for name-collision precedence: earlier = wins, loser skipped with a diagnostic).
 
+## The three skill states (verified against pi source)
+
+A skill exists in one of three states. The distinction matters: two of them look
+"off" but behave completely differently.
+
+| State | How | loaded by pi | in system prompt (`<available_skills>`) | agent auto-loads | `/skill:name` manual |
+|---|---|---|---|---|---|
+| enabled | no filter, no flag | yes | yes — name + description | yes | yes |
+| hidden | frontmatter `disable-model-invocation: true` | yes | **no** — filtered out (`formatSkillsForPrompt`: `visibleSkills = skills.filter(s => !s.disableModelInvocation)`) | no | **yes** |
+| disabled | `!`/`-` filter in settings.json | **no — never loaded** | no | no | **no — command falls through as unknown** |
+
+Source evidence:
+- `skills.js` `formatSkillsForPrompt` — hidden skills are excluded from the prompt block
+- `agent-session.js` `_expandSkillCommand` — `/skill:name` looks up loaded skills; a filtered skill is not among them
+- `resource-loader.js` — only `enabled` skill paths reach `loadSkills()`
+
+Use `disable-model-invocation: true` for skills that should enter context only on explicit
+request (CLI wrappers, side-effect skills). Use the `!` filter (skillbert disable) for skills
+that should not exist for pi at all.
+
+## Source scan order
+
 | # | Source | baseDir | Gate |
 |---|---|---|---|
 | 1 | `<projekt>/.pi/skills/` | `<projekt>/.pi` | project trusted |
