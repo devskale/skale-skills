@@ -194,18 +194,21 @@ def cmd_list(as_json: bool) -> None:
     if as_json:
         print(json.dumps(rows, indent=2))
         return
+    # nice table: enabled first, then package, then disabled (collapsed count)
     enabled = [r for r in rows if r["enabled"]]
     disabled = [r for r in rows if r["enabled"] is False]
     pkg_rows = [r for r in rows if r["enabled"] is None]
-    print(f"ENABLED ({len(enabled)}):")
+    w_skill = max(len(r["skill"]) for r in rows) if rows else 10
+    w_src = max(len(r["source"]) for r in rows) if rows else 10
+    print(f"| {"SKILL":<{w_skill}} | {"STATUS":<8} | {"SOURCE":<{w_src}} | WHY")
+    print(f"|{"-" * (w_skill + 2)}|{"-" * 10}|{"-" * (w_src + 2)}|{"-" * 30}")
     for r in enabled:
-        print(f"  {r['skill']:<28} {r['source']}")
-    print(f"DISABLED ({len(disabled)}):")
-    for r in disabled:
-        print(f"  {r['skill']:<28} {r['source']}  ({r['why']})")
-    print(f"PACKAGE ({len(pkg_rows)}) — manage via skill-filter.sh:")
+        print(f"| {r['skill']:<{w_skill}} | {"ON":<8} | {r['source']:<{w_src}} | {r['why']}")
     for r in pkg_rows:
-        print(f"  {r['skill']:<28} {r['source']}")
+        print(f"| {r['skill']:<{w_skill}} | {"PKG":<8} | {r['source']:<{w_src}} | skill-filter.sh")
+    for r in disabled:
+        print(f"| {r['skill']:<{w_skill}} | {"off":<8} | {r['source']:<{w_src}} | {r['why']}")
+    print(f"\n{len(enabled)} on · {len(disabled)} off · {len(pkg_rows)} package (skill-filter.sh)")
 
 
 def target_settings(project: bool) -> tuple[Path, str]:
