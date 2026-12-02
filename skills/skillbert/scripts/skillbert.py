@@ -26,7 +26,8 @@ Commands:
   enable <name> --package     enable in the skale-skills package skills[] filter
   disable <name> --package    disable in the skale-skills package skills[] filter
   why <name>                 which filter entry causes the current status
-  doctor                     config sanity: stale patterns, empty scopes
+  doctor                     full sanity: stale, duplicates, broken frontmatter, budget
+  audit                      one-page management summary (state, budget, risks)
 """
 from __future__ import annotations
 
@@ -115,25 +116,55 @@ def discover_skills(base_dir: Path) -> dict[str, Path]:
 
 def is_hidden(skill_md: Path) -> bool:
     """True if SKILL.md frontmatter has disable-model-invocation: true."""
+    return parse_frontmatter(skill_md).get("disable-model-invocation", "").strip().lower() == "true"
+
+
+def parse_frontmatter(skill_md: Path) -> dict[str, str]:
+    """Parse simple YAML frontmatter (key: value lines) from a SKILL.md."""
     try:
         text = skill_md.read_text(encoding="utf-8", errors="replace")
     except OSError:
-        return False
+        return {}
     if not text.startswith("---"):
-        return False
+        return {}
     end = text.find("\n---", 3)
     if end == -1:
-        return False
-    frontmatter = text[3:end]
-    for line in frontmatter.splitlines():
-        if line.strip().startswith("#"):
-            continue
+        return {}
+    out: dict[str, str] = {}
+    for line in text[3:end].splitlines():
+        if line.strip().startswith("#") or line.startswith((" ", "\t")):
+            continue  # comments and nested keys (lists like metadata:)
         if ":" not in line:
             continue
         key, _, val = line.partition(":")
-        if key.strip() == "disable-model-invocation" and val.strip().lower() == "true":
-            return True
-    return False
+        out[key.strip()] = val.strip().strip('"').strip("'")
+    return out
+
+
+def validate_skill(skill_md: Path) -> list[str]:
+    """Frontmatter problems pi would warn about (spec: name, description)."""
+    problems: list[str] = []
+    fm = parse_frontmatter(skill_md)
+    name = fm.get("name", "")
+    desc = fm.get("description", "")
+    if not name:
+        problems.append("missing name")
+    elif name != skill_md.parent.name:
+        problems.append(f"name '{name}' != dir '{skill_md.parent.name}'")
+    if not desc:
+        problems.append("missing description (pi will not load it)")
+    elif len(desc) > 1024:
+        problems.append(f"description {len(desc)} chars > 1024 limit")
+    if name and (len(name) > 64 or not all(c.isalnum() or c == "-" for c in name)
+                or "--" in name or name.startswith("-") or name.endswith("-")):
+        problems.append(f"invalid name syntax: '{name}'")
+    return problems
+
+
+def skill_tokens(skill_md: Path) -> int:
+    """Rough Level-1 catalog cost: name + description, ~4 chars/token."""
+    fm = parse_frontmatter(skill_md)
+    return (len(fm.get("name", "")) + len(fm.get("description", ""))) // 4 + 30
 
 
 def plain_paths(settings: dict) -> list[str]:
@@ -426,24 +457,140 @@ def cmd_why(name: str) -> None:
         print(f"{name}: not found in any scanned skill source")
 
 
+def collect_rows() -> list[dict]:
+    """All skill rows (same logic as cmd_list) — shared by doctor/audit."""
+    rows: list[dict] = []
+    for label, base in scan_skill_dirs():
+        settings_path = USER_SETTINGS if base in (USER_PI, USER_AGENTS) else base / "settings.json"
+        settings = load_settings(settings_path)
+        entries = filter_entries(settings)
+        for name, md in discover_skills(base).items():
+            enabled, reason = status_of(name, entries)
+            rows.append({
+                "skill": name, "source": label, "md": md,
+                "scope": "global" if settings_path == USER_SETTINGS else "project",
+                "enabled": enabled, "hidden": is_hidden(md), "why": reason,
+            })
+        for name, md in skills_from_plain_paths(settings_path, settings).items():
+            if not any(r["skill"] == name and r["source"] == label for r in rows):
+                rows.append({
+                    "skill": name, "source": f"{label}:path", "md": md,
+                    "scope": "global" if settings_path == USER_SETTINGS else "project",
+                    "enabled": True, "hidden": is_hidden(md),
+                    "why": "loaded via plain path entry",
+                })
+    pkg_settings = load_settings(USER_SETTINGS)
+    pkg_patterns = pkg_skills_filter(pkg_settings)
+    if PKG_SKILLS_DIR.is_dir():
+        for child in sorted(PKG_SKILLS_DIR.iterdir()):
+            if child.is_dir() and (child / "SKILL.md").is_file():
+                enabled, reason = pkg_status(child.name, pkg_patterns)
+                rows.append({
+                    "skill": child.name, "source": "package:skale-skills", "md": child / "SKILL.md",
+                    "scope": "package", "enabled": enabled, "hidden": is_hidden(child / "SKILL.md"),
+                    "why": reason,
+                })
+    return rows
+
+
 def cmd_doctor() -> None:
     problems = 0
-    # aggregate: settings file -> union of known skills across ALL sources using it
+    rows = collect_rows()
+    # 1. stale patterns
     by_settings: dict[Path, set[str]] = {}
-    for _label, base in scan_skill_dirs():
-        settings_path = USER_SETTINGS if base in (USER_PI, USER_AGENTS) else base / "settings.json"
-        by_settings.setdefault(settings_path, set()).update(discover_skills(base))
-    for settings_path, known in by_settings.items():
-        for e in filter_entries(load_settings(settings_path)):
+    for r in rows:
+        sp = USER_SETTINGS if r["scope"] in ("global", "package") else Path(r["md"]).parent.parent / "settings.json"
+        by_settings.setdefault(sp, set()).add(r["skill"])
+    for sp, known in by_settings.items():
+        for e in filter_entries(load_settings(sp)):
             if e.startswith(("!", "+", "-")):
                 m = re.sub(r"^[/!+-]", "", e).removeprefix("skills/").removesuffix("/**").removesuffix("/SKILL.md")
                 if m and m not in known:
-                    print(f"stale pattern in {settings_path}: {e} (no such skill: {m})")
+                    print(f"stale pattern in {sp}: {e} (no such skill: {m})")
                     problems += 1
-    if problems == 0:
-        print("ok: no stale filter patterns")
+    # 2. broken frontmatter (enabled skills only — pi skips broken ones silently)
+    for r in rows:
+        if not r["enabled"]:
+            continue
+        for p in validate_skill(r["md"]):
+            print(f"broken frontmatter: {r['skill']} [{r['source']}]: {p}")
+            problems += 1
+    # 3. duplicate skills across sources (name collisions: first source wins)
+    by_name: dict[str, list[dict]] = {}
+    for r in rows:
+        by_name.setdefault(r["skill"], []).append(r)
+    dup_active: list[str] = []
+    dup_inactive = 0
+    for name, rs in sorted(by_name.items()):
+        on_sources = [r["source"] for r in rs if r["enabled"]]
+        if len(on_sources) > 1:
+            dup_active.append(f"{name} ({', '.join(on_sources)}) — first wins, rest dead weight")
+        elif len(rs) > 1:
+            dup_inactive += 1
+    for d in dup_active:
+        print(f"duplicate (ACTIVE): {d}")
+        problems += 1
+    if dup_inactive:
+        print(f"duplicate (inactive): {dup_inactive} skill name(s) exist in multiple sources — consolidate to one (cosmetic, all copies off)")
+        problems += 1
+    # 4. context budget of the active catalog
+    active = [r for r in rows if r["enabled"] and not r["hidden"]]
+    tokens = sum(skill_tokens(r["md"]) for r in active)
+    budget_note = f"context budget: {len(active)} visible skills ≈ {tokens} tokens in system prompt"
+    if len(active) > 15:
+        print(f"{budget_note} — over the recommended 4-8 per task domain (context rot risk)")
+        problems += 1
     else:
-        print(f"{problems} stale pattern(s) — remove them to keep the filter clean")
+        print(budget_note)
+    if problems == 0:
+        print("ok: no problems found")
+    else:
+        print(f"{problems} problem(s)")
+
+
+def cmd_audit() -> None:
+    """One-page management summary."""
+    rows = collect_rows()
+    active = [r for r in rows if r["enabled"] and not r["hidden"]]
+    manual = [r for r in rows if r["enabled"] and r["hidden"]]
+    off = [r for r in rows if not r["enabled"]]
+    tokens = sum(skill_tokens(r["md"]) for r in active)
+    print("═" * 62)
+    print("SKILLBERT AUDIT")
+    print("═" * 62)
+    print(f"visible (in prompt):  {len(active):>3}  ≈ {tokens} tokens")
+    print(f"manual-only (hidden): {len(manual):>3}")
+    print(f"off (not loaded):    {len(off):>3}")
+    print(f"package total:       {len([r for r in rows if r['scope'] == 'package']):>3}")
+    print("─" * 62)
+    print("ACTIVE LOAD:")
+    for r in sorted(active, key=lambda x: (x["scope"], x["skill"])):
+        print(f"  {r['skill']:<28} {r['source']}")
+    if manual:
+        print("MANUAL-ONLY (/skill:name):")
+        for r in sorted(manual, key=lambda x: x["skill"]):
+            print(f"  {r['skill']:<28} {r['source']}")
+    print("─" * 62)
+    # risks
+    risks: list[str] = []
+    by_name: dict[str, list[dict]] = {}
+    for r in rows:
+        by_name.setdefault(r["skill"], []).append(r)
+    dups = {n: rs for n, rs in by_name.items() if len(rs) > 1}
+    if dups:
+        risks.append(f"{len(dups)} duplicate skill name(s) across sources — run doctor for detail")
+    broken = [r for r in rows if r["enabled"] and validate_skill(r["md"])]
+    if broken:
+        risks.append(f"{len(broken)} enabled skill(s) with broken frontmatter — run doctor for detail")
+    if len(active) > 15:
+        risks.append(f"{len(active)} visible skills — context rot risk (recommend 4-8 per domain)")
+    if risks:
+        print("RISKS:")
+        for r in risks:
+            print(f"  ⚠ {r}")
+    else:
+        print("RISKS: none")
+    print("═" * 62)
 
 
 def main() -> None:
@@ -468,6 +615,8 @@ def main() -> None:
         cmd_why(rest[0])
     elif cmd == "doctor":
         cmd_doctor()
+    elif cmd == "audit":
+        cmd_audit()
     else:
         die(f"unknown command or missing arg: {' '.join(args)} — see --help")
 

@@ -4,7 +4,7 @@ description: "Manage pi skill enablement — list, enable, disable skills across
 license: MIT
 compatibility: "Python 3.11+ (uv), pi settings.json"
 metadata:
-  version: "1.2.0"
+  version: "2.0.0"
 ---
 
 # Skillbert
@@ -17,6 +17,8 @@ Run scripts relative to this skill directory. All commands are non-interactive a
 
 ## Commands
 
+Start with `audit` — it shows the whole picture (active load, hidden skills, risks) and points to `doctor` or `list` for detail.
+
 ```bash
 uv run scripts/skillbert.py list              # all skills: enabled/disabled, source, package
 uv run scripts/skillbert.py enable <name>     # global force-include (+skills/<name>)
@@ -26,7 +28,8 @@ uv run scripts/skillbert.py disable <name> --project
 uv run scripts/skillbert.py enable <name> --package   # skale-skills package filter
 uv run scripts/skillbert.py disable <name> --package
 uv run scripts/skillbert.py why <name>        # which filter entry causes the status
-uv run scripts/skillbert.py doctor            # stale filter patterns
+uv run scripts/skillbert.py doctor            # full sanity: stale, duplicates, broken frontmatter, budget
+uv run scripts/skillbert.py audit             # one-page management summary
 ```
 
 ## Workflow: slim defaults, project opt-in
