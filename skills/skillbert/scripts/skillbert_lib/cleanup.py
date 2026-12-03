@@ -4,6 +4,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from .core import (
+    CLAUDE_SKILLS,
     USER_AGENTS_SKILLS,
     USER_PI_SKILLS,
     USER_SETTINGS,
@@ -28,13 +29,14 @@ def cmd_cleanup(apply: bool = False) -> None:
     6. broken frontmatter (missing description) → report
     Safety: never touches ON/MANUAL skills; removals only with --apply."""
     findings: list[tuple[str, str, bool]] = []  # (kind, detail, fixable)
-    # 1. dangling symlinks
-    for d in (USER_PI_SKILLS, USER_AGENTS_SKILLS):
+    # 1. dangling symlinks (pi skill dirs + claude shares)
+    for d in (USER_PI_SKILLS, USER_AGENTS_SKILLS, CLAUDE_SKILLS):
         if not d.is_dir():
             continue
         for child in sorted(d.iterdir()):
             if child.is_symlink() and not child.exists():
-                findings.append(("dangling-symlink", str(child), True))
+                kind = "dangling-claude-share" if d == CLAUDE_SKILLS else "dangling-symlink"
+                findings.append((kind, str(child), True))
     # 2. stale patterns
     data = load_settings(USER_SETTINGS)
     entries = filter_entries(data)
@@ -83,7 +85,7 @@ def cmd_cleanup(apply: bool = False) -> None:
     for kind, detail, fixable in findings:
         if not fixable:
             continue
-        if kind == "dangling-symlink":
+        if kind in ("dangling-symlink", "dangling-claude-share"):
             Path(detail).unlink()
             n += 1
         elif kind == "stale-pattern":

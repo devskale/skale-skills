@@ -51,6 +51,7 @@ setup_fixture() {
   ]
 }
 EOF
+    mkdir -p "$FIX/.claude/skills"
 }
 
 # run skillbert against the fixture HOME
@@ -124,6 +125,33 @@ assert_grep "doctor ok on fixture" "ok" "sb doctor"
 
 # ── 10. timed groups: counter file + expiry ─────────────────────────────
 assert "state lives under ~/.skillbert" "[ -f '$FIX/.skillbert/state.json' ]"
+
+# ── 11. share: claude symlinks (flat skills + group members) ───────────
+sb share gamma >/dev/null
+assert "share creates claude symlink" "[ -L '$FIX/.claude/skills/gamma' ]"
+assert "share points at the real dir" "[ -f '$FIX/.claude/skills/gamma/SKILL.md' ]"
+assert_grep "shares lists the share" "gamma" "sb shares"
+sb share gamma >/dev/null
+assert_grep "re-share is idempotent" "already shared" "sb share gamma"
+sb unshare gamma >/dev/null
+assert "unshare removes the symlink" "[ ! -e '$FIX/.claude/skills/gamma' ]"
+assert "unshare keeps the real dir" "[ -f '$FIX/.agents/skills/gamma/SKILL.md' ]"
+# group: every member gets its own link (claude personal skills are flat)
+sb share agroup >/dev/null
+assert "group share links each member" "[ -f '$FIX/.claude/skills/one/SKILL.md' ] && [ -f '$FIX/.claude/skills/two/SKILL.md' ]"
+sb unshare agroup >/dev/null
+assert "group unshare removes member links" "[ ! -e '$FIX/.claude/skills/one' ] && [ ! -e '$FIX/.claude/skills/two' ]"
+# foreign link: never touched
+mkdir -p "$FIX/.claude/skills/foreign"
+sb unshare agroup >/dev/null
+assert "foreign entries untouched" "[ -e '$FIX/.claude/skills/foreign' ]"
+assert "unshare unknown skill fails" "! sb unshare no-such-skill"
+
+# ── 12. cleanup: dangling claude shares ────────────────────────────────
+ln -s /nonexistent/target "$FIX/.claude/skills/dead-share"
+assert_grep "cleanup finds dangling claude share" "dangling-claude-share" "sb cleanup"
+sb cleanup --apply >/dev/null
+assert "cleanup removed dangling claude share" "[ ! -e '$FIX/.claude/skills/dead-share' ]"
 
 echo
 echo "PASS=$PASS FAIL=$FAIL"

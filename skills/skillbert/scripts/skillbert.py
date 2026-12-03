@@ -31,6 +31,7 @@ from skillbert_lib.doctor import cmd_audit, cmd_doctor
 from skillbert_lib.groups import named_groups, tick_counters
 from skillbert_lib.parking import cmd_park
 from skillbert_lib.recommend import cmd_recommend
+from skillbert_lib.share import cmd_share, cmd_shares, cmd_unshare
 from skillbert_lib.sources import cmd_source_register, cmd_sources, cmd_update
 
 USAGE = """usage: skillbert <command> [args]
@@ -47,6 +48,9 @@ USAGE = """usage: skillbert <command> [args]
   trial install <path> [--days N]   sandbox a skill, auto-removed at 0
   trial keep <name>                 promote trial → permanent
   rank                              usage ranking
+  share <name>                     expose a skill/group to Claude Code (symlink)
+  unshare <name>                   remove the share (symlink only)
+  shares                           list Claude Code shares
   doctor                            sanity: stale, duplicates, budget
   audit                             one-page management summary
 """
@@ -118,6 +122,12 @@ def main(argv: list[str]) -> None:
         cmd_recommend(rest)
     elif cmd == "rank":
         cmd_rank()
+    elif cmd == "share" and rest:
+        cmd_share(rest[0])
+    elif cmd == "unshare" and rest:
+        cmd_unshare(rest[0])
+    elif cmd == "shares":
+        cmd_shares()
     elif cmd == "doctor":
         cmd_doctor()
     elif cmd == "audit":

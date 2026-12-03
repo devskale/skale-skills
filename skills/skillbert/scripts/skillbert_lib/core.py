@@ -46,6 +46,7 @@ STATE_DIR = HOME / ".skillbert"                     # skillbert's own home (not 
 STATE_FILE = STATE_DIR / "state.json"             # named groups, timed counters, usage, trials, recommendations
 PARKING_DIR = STATE_DIR / "parking"                # parked skills: physically away from pi's sight
 TRIAL_DIR = HOME / ".agents" / "skills" / ".trial"  # sandbox: expired trials are DELETED
+CLAUDE_SKILLS = HOME / ".claude" / "skills"       # Claude Code personal skills (symlink shares)
 
 
 def die(msg: str) -> None:

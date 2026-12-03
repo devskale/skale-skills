@@ -4,7 +4,7 @@ description: "Manage pi skill enablement — list, enable, disable skills across
 license: MIT
 compatibility: "Python 3.11+ (uv), pi settings.json"
 metadata:
-  version: "0.4.0"
+  version: "0.5.0"
 ---
 
 # Skillbert
@@ -51,6 +51,10 @@ A group is a **subdirectory of a skills dir without its own SKILL.md** (e.g. `~/
 **Timed groups** (`--uses N`): for "ab und wann dazuschalten" sets. One calendar day = one use; every skillbert run ticks the counter (`~/.skillbert/state.json`) and auto-disables the group at 0. No hook needed — self-healing on next run.
 
 **Trial sandbox** (`trial install <path> [--days N]`): newest hype skills land in `~/.agents/skills/.trial/`, enabled with auto-expiry. Expired trials are DELETED — no permanent clutter. `trial keep <name>` promotes a winner to permanent. `recommend` keeps a curated list of interesting skills/groups; `recommend trial <name>` sandboxes one.
+
+## Claude Code shares
+
+`share <name>` exposes a skill (or a whole group) to **Claude Code** via a symlink in `~/.claude/skills/` — officially supported, filesystem as source of truth: the symlink IS the share state, no config drift. Both agents read the same files; `pi update --extensions` updates both. Groups link every member individually (Claude personal skills are flat). `unshare` only ever removes symlinks, never real skill dirs; it leaves foreign links untouched. `cleanup` sweeps dangling shares.
 
 ## Workflow: slim defaults, project opt-in
 
