@@ -23,8 +23,8 @@ jMacAir ~/code/my-project (main) • session-name
 ### Line 2 right — model + Z.ai/uniinfer quota
 - `zai {pct}% ({time-to-window-reset})` — **leads the cluster so it survives truncation**, color-coded: **accent <50%**, **warning ≥50%**, **error ≥80%**.
 - `uni {hour}:{day}% ({time-to-hour-reset})` — uniinfer usage, **pool-getrieben für den Provider des aktuellen Modells** (`tu@…` → TU-Pool, z. B. 2 TU-Keys = 100/3000/30000). Zwei Layer nebeneinander (Stunde:Tag, Config `UNII_DISPLAY_WINDOWS`, Minute bewusst raus — Burst-Guard, tickt nur); Countdown läuft auf die Stunde (nahe Grenze), Farbe nach dem bindenden Layer. Kein Provider-Suffix im Label — die Model-ID zeigt ihn eh. Provider ohne bekannte Limits → Fallback auf die aggregierten `windows` (Richtwert). Same color thresholds. Only polled on `unii` providers; `(unii)` prefix dropped while shown.
-- Model + thinking level. The redundant `(zai)`/`(unii)` provider prefix is dropped when its quota is shown.
-- Example: `zai 6% (4h09m) uni 1% (59m) glm-5.1 • low`
+- `claude {session}:{week}% ({time-to-reset})` — Claude Pro/Max-Abonnement-Quota via undokumentiertem OAuth-Endpoint `api.anthropic.com/api/oauth/usage` (community-discovered, anthropics/claude-code#13585). Zwei Layer: 5-Stunden-Session (fehlt, solange kein Fenster offen ist) : 7-Tage-Woche. Countdown auf die Session-Reset-Zeit (bzw. Woche, wenn keine Session läuft). Same color thresholds. Only polled on `anthropic` providers; `(anthropic)` prefix dropped while shown.
+- Example: `zai 6% (4h09m) uni 1% (59m) claude 12:34% (2h41m) glm-5.1 • low`
 
 ### Line 3 — extension statuses (via `ctx.ui.setStatus()`)
 
@@ -45,6 +45,8 @@ Two independent compaction layers keep the important things visible as the termi
 - 30 s cooldown between fetches; 8 s request timeout; on error the previous cached value is kept.
 
 > Only active when the current model's provider starts with `zai` (e.g. `glm-5.x`). Requires a `zai` API key in `auth.json` / credgoo.
+>
+> `claude` quota is active on `anthropic` providers with an OAuth login (Claude Pro/Max subscription, `pi login anthropic`) — no API key needed, the access token from auth.json is used.
 
 ## Install
 

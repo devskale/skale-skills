@@ -192,6 +192,78 @@ async function fetchZaiUsage(modelRegistry: {
 	return result;
 }
 
+// ── Claude usage (api.anthropic.com/api/oauth/usage — OAuth subscription quota) ──
+
+// Config — everything a future change should need, in one place.
+const CLAUDE_PROVIDER_KEY = "anthropic"; // pi provider prefix (auth + display gating)
+const CLAUDE_USAGE_API_URL = "https://api.anthropic.com/api/oauth/usage";
+const CLAUDE_FETCH_COOLDOWN_MS = 30_000;
+const CLAUDE_FETCH_TIMEOUT_MS = 8_000;
+const CLAUDE_LABEL = "claude"; // footer label names the SOURCE of the %
+
+/** Undocumented community-discovered endpoint (anthropics/claude-code#13585):
+ *  5-hour session + 7-day weekly quota as utilization (0–100) with ISO 8601
+ *  resets. five_hour is null while no session window is open. Works with the
+ *  OAuth access token pi stores for Claude Pro/Max subscriptions. */
+interface ClaudeQuota {
+	utilization: number;
+	resets_at?: string;
+}
+
+interface ClaudeUsage {
+	fiveHour?: ClaudeQuota;
+	week: ClaudeQuota;
+}
+
+function isAnthropicProvider(provider: string | undefined): boolean {
+	return provider?.toLowerCase().startsWith(CLAUDE_PROVIDER_KEY) ?? false;
+}
+
+/** Countdown string for an ISO 8601 reset moment, undefined when missing/past.
+ *  Day granularity for weekly windows ("3d4h"), h/m for session windows. */
+function formatTimeRemainingFromIso(iso: string | undefined): string | undefined {
+	if (!iso) return undefined;
+	const target = Date.parse(iso);
+	if (!Number.isFinite(target)) return undefined;
+	const totalSeconds = Math.round((target - Date.now()) / 1000);
+	if (totalSeconds <= 0) return undefined;
+	const days = Math.floor(totalSeconds / 86_400);
+	const hours = Math.floor((totalSeconds % 86_400) / 3600);
+	const minutes = Math.floor((totalSeconds % 3600) / 60);
+	if (days > 0) return `${days}d${String(hours).padStart(2, "0")}h`;
+	if (hours > 0) return `${hours}h${String(minutes).padStart(2, "0")}m`;
+	if (minutes > 0) return `${minutes}m`;
+	return `${totalSeconds}s`;
+}
+
+async function fetchClaudeUsage(modelRegistry: {
+	getApiKeyForProvider(p: string): Promise<string | undefined>;
+}): Promise<ClaudeUsage | undefined> {
+	const apiKey = await modelRegistry.getApiKeyForProvider(CLAUDE_PROVIDER_KEY);
+	if (!apiKey) return undefined;
+	const response = await fetch(CLAUDE_USAGE_API_URL, {
+		headers: {
+			Authorization: `Bearer ${apiKey}`,
+			"anthropic-version": "2023-06-01",
+		},
+		signal: AbortSignal.timeout(CLAUDE_FETCH_TIMEOUT_MS),
+	});
+	if (!response.ok) return undefined;
+	const data = (await response.json()) as {
+		five_hour: ClaudeQuota | null;
+		seven_day: ClaudeQuota | null;
+	};
+	// seven_day is the always-present layer; without it there is nothing to show.
+	if (!data.seven_day || typeof data.seven_day.utilization !== "number") {
+		return undefined;
+	}
+	const result: ClaudeUsage = { week: data.seven_day };
+	if (data.five_hour && typeof data.five_hour.utilization === "number") {
+		result.fiveHour = data.five_hour;
+	}
+	return result;
+}
+
 // ── uniinfer usage (uniinfer.skale.dev/v1/usage — proxy-counted Aqueduct windows) ──
 
 // Config — everything a future change should need, in one place.
@@ -336,6 +408,8 @@ export default function (pi: ExtensionAPI) {
 	let lastZaiFetchTime = 0;
 	let cachedUniUsage: UniUsage | undefined;
 	let lastUniFetchTime = 0;
+	let cachedClaudeUsage: ClaudeUsage | undefined;
+	let lastClaudeFetchTime = 0;
 	let periodicTimer: ReturnType<typeof setInterval> | undefined;
 	let tuiRef: TuiLike | undefined;
 
@@ -389,6 +463,31 @@ export default function (pi: ExtensionAPI) {
 		return cachedUniUsage;
 	}
 
+	async function refreshClaudeUsage(
+		ctx: {
+			model?: { provider: string } | undefined;
+			modelRegistry: { getApiKeyForProvider(p: string): Promise<string | undefined> };
+		},
+		force = false,
+	): Promise<ClaudeUsage | undefined> {
+		if (!isAnthropicProvider(ctx.model?.provider)) {
+			cachedClaudeUsage = undefined;
+			return undefined;
+		}
+		const now = Date.now();
+		if (!force && cachedClaudeUsage && now - lastClaudeFetchTime < CLAUDE_FETCH_COOLDOWN_MS) {
+			return cachedClaudeUsage;
+		}
+		try {
+			cachedClaudeUsage = await fetchClaudeUsage(ctx.modelRegistry);
+			lastClaudeFetchTime = now;
+			tuiRef?.requestRender();
+		} catch {
+			// keep previous cache on error
+		}
+		return cachedClaudeUsage;
+	}
+
 	function renderUniUsage(
 		usage: UniUsage | undefined,
 		theme: { fg(c: string, t: string): string },
@@ -420,6 +519,26 @@ export default function (pi: ExtensionAPI) {
 		return s;
 	}
 
+	function renderClaudeUsage(
+		usage: ClaudeUsage | undefined,
+		theme: { fg(c: string, t: string): string },
+	): string {
+		if (!usage) return "";
+		// Layers side by side, near → far ("claude 12:34%") — same shape as uni:
+		// session:week, one percent sign, color tracks the binding (nearest) layer.
+		const pcts = [usage.fiveHour?.utilization, usage.week.utilization].filter(
+			(p): p is number => typeof p === "number",
+		);
+		const parts = pcts.map((p) => (p > 0 ? Math.ceil(p) : 0)).join(":");
+		const binding = pcts[0] ?? usage.week.utilization;
+		let s = theme.fg(quotaColor(binding), `${CLAUDE_LABEL} ${parts}%`);
+		const resetIn = formatTimeRemainingFromIso(usage.fiveHour?.resets_at ?? usage.week.resets_at);
+		if (resetIn) {
+			s += theme.fg("dim", ` (${resetIn})`);
+		}
+		return s;
+	}
+
 	function startPeriodicRefresh(ctx: {
 		model?: { provider: string } | undefined;
 		modelRegistry: { getApiKeyForProvider(p: string): Promise<string | undefined> };
@@ -431,6 +550,9 @@ export default function (pi: ExtensionAPI) {
 			}
 			if (isUniiProvider(ctx.model?.provider)) {
 				void refreshUniUsage(ctx);
+			}
+			if (isAnthropicProvider(ctx.model?.provider)) {
+				void refreshClaudeUsage(ctx);
 			}
 		}, QUOTA_PERIODIC_REFRESH_MS);
 		// Don't keep the event loop alive just for quota polling.
@@ -526,6 +648,7 @@ export default function (pi: ExtensionAPI) {
 					// ── Right cluster (line 2): Z.ai usage leads so it survives truncation ──
 					const isZai = isZaiProvider(ctx.model?.provider);
 					const isUni = isUniiProvider(ctx.model?.provider);
+					const isClaude = isAnthropicProvider(ctx.model?.provider);
 					const modelName = ctx.model?.id || "no-model";
 
 					let modelCluster = modelName;
@@ -538,14 +661,15 @@ export default function (pi: ExtensionAPI) {
 					}
 					// Drop the redundant provider prefix when showing its usage.
 					let providerPrefix = "";
-					if (!isZai && !isUni && footerData.getAvailableProviderCount() > 1 && ctx.model) {
+					if (!isZai && !isUni && !isClaude && footerData.getAvailableProviderCount() > 1 && ctx.model) {
 						providerPrefix = `(${ctx.model.provider}) `;
 					}
 					const modelPart = providerPrefix + modelCluster;
 
 					const zaiPart = renderZaiUsage(cachedZaiUsage, theme);
 					const uniPart = renderUniUsage(cachedUniUsage, theme);
-					const quotaParts = [zaiPart, uniPart].filter(Boolean).join(" ");
+					const claudePart = renderClaudeUsage(cachedClaudeUsage, theme);
+					const quotaParts = [zaiPart, uniPart, claudePart].filter(Boolean).join(" ");
 					const rightSide = quotaParts ? `${quotaParts} ${modelPart}` : modelPart;
 					const rightSideWidth = visibleWidth(rightSide);
 
@@ -684,6 +808,9 @@ export default function (pi: ExtensionAPI) {
 		}
 		if (isUniiProvider(ctx.model?.provider)) {
 			await refreshUniUsage(ctx);
+		}
+		if (isAnthropicProvider(ctx.model?.provider)) {
+			await refreshClaudeUsage(ctx);
 		}
 	});
 
