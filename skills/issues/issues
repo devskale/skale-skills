@@ -298,7 +298,38 @@ issues_dir() {   # echoes <project>/issues, the kanban root
 }
 
 # getf <file> <field>  — read one frontmatter field
-getf() { sed -n '/^---$/,/^---$/p' "$1" 2>/dev/null | grep "^$2:" | head -1 | sed "s/^$2:[[:space:]]*//; s/[[:space:]]*$//; s/^\"//; s/\"$//"; }
+# getf <file> <key> — first `key:` value inside a ---…--- block (same ranges as
+# sed '/^---$/,/^---$/p'), trimmed, outer quotes stripped. ONE awk instead of a
+# sed|grep|head|sed chain: getf runs ~6× per card, board-html spawned ~100
+# processes per card (2026-12-03: 2 s per board-html on 35 issues).
+getf() {
+  awk -v k="$2:" '
+    { if (!r) { if ($0 == "---") r = 1; else next } else if ($0 == "---") r = 0 }
+    index($0, k) == 1 {
+      v = substr($0, length(k) + 1)
+      sub(/^[[:space:]]+/, "", v); sub(/[[:space:]]+$/, "", v)
+      sub(/^"/, "", v); sub(/"$/, "", v)
+      print v; exit
+    }' "$1" 2>/dev/null
+}
+
+# fm_fields <file> <key…> — like getf for several keys in ONE awk pass; values
+# joined by \037 (unit separator: never typed, keeps empty fields positional).
+fm_fields() {
+  local f="$1" IFS=' '; shift   # "$*" joins with IFS[0] — the script's IFS is not a space
+  awk -v keys="$*" '
+    BEGIN { n = split(keys, K, " ") }
+    { if (!r) { if ($0 == "---") r = 1; else next } else if ($0 == "---") r = 0 }
+    {
+      for (i = 1; i <= n; i++) if (!(i in V) && index($0, K[i] ":") == 1) {
+        v = substr($0, length(K[i]) + 2)
+        sub(/^[[:space:]]+/, "", v); sub(/[[:space:]]+$/, "", v)
+        sub(/^"/, "", v); sub(/"$/, "", v)
+        V[i] = v
+      }
+    }
+    END { for (i = 1; i <= n; i++) printf "%s%s", (i > 1 ? "\037" : ""), V[i]; print "" }' "$f" 2>/dev/null
+}
 
 machine_of() { local v="${1:-}"; echo "${v%%@*}"; }
 
@@ -582,8 +613,8 @@ iter_live() {
 row_of() {
   local f="$1" st="$2"
   local date module slug from to triage
-  date=$(getf "$f" date); module=$(getf "$f" module); slug=$(basename "$f" .md)
-  from=$(getf "$f" from); to=$(getf "$f" to); triage=$(getf "$f" triage)
+  IFS=$'\037' read -r date module from to triage < <(fm_fields "$f" date module from to triage)
+  slug=${f##*/}; slug=${slug%.md}
   # pipes are the row separator — free-text fields must not smuggle one in
   # (a `|` would shift every downstream field: table, tsv, json, board);
   # tabs would break the TSV columns — both sanitized here, one place
@@ -1103,7 +1134,15 @@ col_cards() {
 count_cards() { local n; n=$(grep -c '<article' <<<"${1:-}" || true); echo "${n:-0}"; }
 
 # html_esc — minimal HTML escaping (& first, then angle brackets and quotes).
-html_esc() { sed 's/&/\&amp;/g; s/</\&lt;/g; s/>/\&gt;/g; s/"/\&quot;/g' <<<"${1:-}"; }
+# html_esc — in-process (no sed fork per field); quoted replacements keep `&`
+# literal under bash 5.2 patsub_replacement and plain under bash 3.2.
+html_esc() {
+  local v="${1:-}"
+  v=${v//'&'/'&amp;'}; v=${v//'<'/'&lt;'}; v=${v//'>'/'&gt;'}; v=${v//'"'/'&quot;'}
+  printf '%s\n' "$v"
+}
+# html_esc_to <var> <text> — html_esc into a variable (no $(…) subshell per field).
+html_esc_to() { local v="${2:-}"; v=${v//'&'/'&amp;'}; v=${v//'<'/'&lt;'}; v=${v//'>'/'&gt;'}; v=${v//'"'/'&quot;'}; printf -v "$1" '%s' "$v"; }
 
 # render_kanban — emit the self-contained HTML (uses backlog_html/active_html/review_html globals).
 render_kanban() {
@@ -1240,14 +1279,18 @@ emit_card() {
   local date state module slug from to triage drift cls ago acls="" age_html="" to_html drift_cls="" drift_html="" details_html=""
   local title_html="" id_html=""
   IFS='|' read -r date state module slug from to triage drift <<<"$1"
+  local e_mod e_trg e_slug e_wish e_date e_from e_to e_state e_ctx
+  html_esc_to e_mod "$module"; html_esc_to e_trg "$triage"; html_esc_to e_slug "$slug"
+  html_esc_to e_wish "${3:-}"; html_esc_to e_date "$date"; html_esc_to e_from "$from"
+  html_esc_to e_to "$to"; html_esc_to e_state "$state"; html_esc_to e_ctx "${2:-}"
   case "$triage" in
     ready-for-agent) cls="ra" ;; needs-info) cls="ni" ;; ready-for-human) cls="rh" ;; wontfix) cls="wf" ;; *) cls="" ;;
   esac
   if [ -n "${3:-}" ]; then
-    title_html="$(html_esc "$3")"
-    id_html="<div class=\"id\">$(html_esc "$slug")</div>"
+    title_html="$e_wish"
+    id_html="<div class=\"id\">$e_slug</div>"
   else
-    title_html="$(html_esc "$slug")"
+    title_html="$e_slug"
   fi
   ago=$(days_ago "$date") && {
     if [ "$ago" -ge 60 ]; then acls="age-3"; elif [ "$ago" -ge 14 ]; then acls="age-2"; else acls="age-1"; fi
@@ -1256,23 +1299,23 @@ emit_card() {
   if [ -z "$to" ]; then
     to_html="→ <span class=\"tag un\">unassigned</span>"
   elif [ -n "${MINE:-}" ] && [ "$(machine_of "$to")" = "$MINE" ]; then
-    to_html="→ <span class=\"tag you\" title=\"$(html_esc "$to")\">you</span>"
+    to_html="→ <span class=\"tag you\" title=\"$e_to\">you</span>"
   else
-    to_html="→ $(html_esc "$to")"
+    to_html="→ $e_to"
   fi
   if [ "$drift" = "drift" ]; then
     drift_cls=" drift"
-    drift_html="<span class=\"tag dflag\">⚠ drift: $(html_esc "$state")</span>"
+    drift_html="<span class=\"tag dflag\">⚠ drift: $e_state</span>"
   fi
   if [ -n "$2" ]; then
-    details_html="<details><summary>Context</summary><p>$(html_esc "$2")</p></details>"
+    details_html="<details><summary>Context</summary><p>$e_ctx</p></details>"
   fi
   cat <<CARDEOF
-      <article class="card${drift_cls}" data-m="$(html_esc "$module")" data-t="$(html_esc "$triage")" data-s="$(html_esc "$slug")" data-w="$(html_esc "${3:-}")">
+      <article class="card${drift_cls}" data-m="$e_mod" data-t="$e_trg" data-s="$e_slug" data-w="$e_wish">
         <h3>${title_html}</h3>
         ${id_html}
-        <div class="meta"><span>$(html_esc "$module")</span><span>$(html_esc "$date")</span>${age_html}<span>$(html_esc "$from") ${to_html}</span></div>
-        <div class="meta"><span class="tag ${cls}">$(html_esc "$triage")</span><span class="tag">$(html_esc "$state")</span>${drift_html}</div>
+        <div class="meta"><span>$e_mod</span><span>$e_date</span>${age_html}<span>$e_from ${to_html}</span></div>
+        <div class="meta"><span class="tag ${cls}">$e_trg</span><span class="tag">$e_state</span>${drift_html}</div>
         ${details_html}
       </article>
 CARDEOF

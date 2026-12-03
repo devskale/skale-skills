@@ -85,16 +85,13 @@ issues start <slug> → work → issues review <slug> → issues done <slug>
   terminal columns — use `purge` to remove, or move back to a live column to
   reopen.
 - **`purge` deletes the live file everywhere — but snapshots each doomed file
-  first** (ONE manual git commit right before deletion, single-writer — the
-  2026-10-21 autocommit ban stays intact; that ban is about hourly TIMERS
-  racing the synced `.git`, not about hand-commits). Recovery:
-  `git -C ~/code/skaleshare/works log --grep=purge-snapshot` → `checkout <hash> -- <file>`.
-  No git repo above the board → purge warns and stays final. Background:
-  `~/configs/machines/skaleshare-works-no-autocommit.md`.
+  first** (one manual git commit, single-writer). Recovery + background:
+  `references/purge.md`.
 - **Project-specific values** (version, module, triage vocabulary) come from
   `<project>/.issues/config`, NOT from the code — see `issues --help` §CONFIG.
 
 ## References
 
+- Purge snapshots, recovery, autocommit background: `references/purge.md`
 - Full command list, config keys, troubleshooting: `issues --help`
 - Triage role labels (`needs-triage` … `wontfix`): config `triage` key, see `--help`
