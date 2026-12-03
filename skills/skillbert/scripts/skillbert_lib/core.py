@@ -29,13 +29,13 @@ def scan_packages(settings: dict) -> list[dict]:
     return out
 
 
-def package_skills_dir(source: str) -> "Path | None":
+def package_skills_dir(source: str) -> Path | None:
     """Derive the local skills dir for a package source (mirrors pi install layout).
     git:github.com/user/repo → ~/.pi/agent/git/github.com/user/repo/skills"""
     if not source:
         return None
-    spec = source[4:] if source.startswith("git:") else source
-    if spec.startswith("http") or spec.startswith("ssh:"):
+    spec = source.removeprefix("git:")
+    if spec.startswith(("http", "ssh:")):
         spec = spec.split("://", 1)[-1].split(":", 1)[-1].lstrip("/")
     spec = spec.removesuffix(".git")
     if "/" not in spec:
@@ -74,6 +74,20 @@ def save_settings(path: Path, data: dict) -> None:
 def filter_entries(settings: dict) -> list[str]:
     v = settings.get("skills", [])
     return v if isinstance(v, list) else []
+
+
+def set_pattern(path: Path, name: str, pattern: str) -> None:
+    """Replace all patterns touching <name> with exactly <pattern>.
+    The ONE place where pattern exchange happens (was 5x duplicated)."""
+    data = load_settings(path)
+    entries = filter_entries(data)
+    def strip(e: str) -> str:
+        return e[1:] if e[:1] in "+-!" else e
+    forms = {f"skills/{name}", f"skills/{name}/**"}
+    entries = [e for e in entries if strip(e) not in forms]
+    entries.append(pattern)
+    data["skills"] = entries
+    save_settings(path, data)
 
 
 def load_state() -> dict:

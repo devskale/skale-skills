@@ -2,7 +2,10 @@
 from __future__ import annotations
 
 from .core import (
-    USER_SETTINGS, filter_entries, load_settings, scan_packages,
+    USER_SETTINGS,
+    filter_entries,
+    load_settings,
+    scan_packages,
 )
 from .discovery import (
     is_hidden,

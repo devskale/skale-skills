@@ -10,8 +10,8 @@ import sys
 
 sys.path.insert(0, str(__import__("pathlib").Path(__file__).resolve().parent))
 
+from skillbert_lib.cleanup import cmd_cleanup
 from skillbert_lib.commands import (
-    cmd_cleanup,
     cmd_disable,
     cmd_enable,
     cmd_group,
@@ -20,26 +20,24 @@ from skillbert_lib.commands import (
     cmd_named_enable,
     cmd_named_group,
     cmd_named_remove,
-    cmd_park,
     cmd_rank,
-    cmd_recommend,
-    cmd_source_register,
-    cmd_sources,
     cmd_trial,
     cmd_trial_keep,
-    cmd_update,
     cmd_why,
     track_usage,
 )
 from skillbert_lib.core import die, info
 from skillbert_lib.doctor import cmd_audit, cmd_doctor
 from skillbert_lib.groups import named_groups, tick_counters
+from skillbert_lib.parking import cmd_park
+from skillbert_lib.recommend import cmd_recommend
+from skillbert_lib.sources import cmd_source_register, cmd_sources, cmd_update
 
 USAGE = """usage: skillbert <command> [args]
 
   list [--json]                     all skills with state + token estimate
   enable <name> [--project]         skill on (name may be group/name)
-  disable <name> [--project]        skill off (must-haves protected)
+  disable <name> [--project]        skill off
   why <name>                        why is this skill on/off/manual
   groups                            physical + named groups overview
   group add <name> <member...>      named group (members: skills or @group)
