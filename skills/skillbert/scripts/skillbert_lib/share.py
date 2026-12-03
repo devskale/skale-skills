@@ -1,21 +1,31 @@
-"""skillbert share: expose skills to Claude Code (~/.claude/skills symlinks).
+"""skillbert share: expose skills to other agents via symlink shares.
 
-Claude Code loads personal skills from ~/.claude/skills/<name>/SKILL.md and
-officially supports symlinked folders. The symlink IS the share state —
-filesystem as source of truth, no config drift. unshare only ever removes
-symlinks, never real skill dirs.
+pi is the DEFAULT agent and owner of all skills (settings, groups, trial).
+Other agents (claude-code, codex, gemini-cli, cursor, copilot — vercel-labs
+naming) only ever receive symlink shares into their personal skills dir.
+The symlink IS the share state — filesystem as source of truth, no config
+drift. unshare only ever removes symlinks that still point at our target,
+never real skill dirs, never foreign links.
 
-Groups: Claude personal skills are FLAT (no nested group/ loading), so
-sharing a group links every member individually. unshare removes exactly the
-links that are still ours (same target), leaving foreign links untouched."""
+Groups: most agents load personal skills FLAT (no nested group/ loading),
+so sharing a group links every member individually."""
 from __future__ import annotations
 
 import os
 from pathlib import Path
 
-from .core import CLAUDE_SKILLS, die
+from .core import AGENT_SKILLS, die
 from .discovery import discover_groups, scan_skill_sources
 from .status import collect_rows
+
+
+def agent_dir(agent: str) -> Path:
+    """Skills dir for an agent name; dies for unknown agents."""
+    d = AGENT_SKILLS.get(agent)
+    if d is None:
+        known = ", ".join(sorted(AGENT_SKILLS))
+        die(f"unknown agent: {agent} (known: {known})")
+    return d
 
 
 def _share_targets(name: str) -> list[tuple[str, Path]]:
@@ -27,8 +37,7 @@ def _share_targets(name: str) -> list[tuple[str, Path]]:
     for _label, base, _sp in scan_skill_sources():
         if name in discover_groups(base):
             group_dir = (base / "skills" / name).resolve()
-            # discover_skills expects a baseDir with a skills/ subdir; the group
-            # dir IS that subdir — rglob its SKILL.md files directly.
+            # the group dir holds the members directly — rglob its SKILL.md files
             members = sorted(group_dir.rglob("SKILL.md"))
             return [
                 (md.parent.relative_to(group_dir).parts[-1], md.parent.resolve())
@@ -37,54 +46,60 @@ def _share_targets(name: str) -> list[tuple[str, Path]]:
     die(f"unknown skill or group: {name}")
 
 
-def _link_one(leaf: str, target: Path) -> str:
+def _link_one(skills_dir: Path, leaf: str, target: Path) -> str:
     """Create one share link. Returns a status message; dies on conflicts."""
-    link = CLAUDE_SKILLS / leaf
+    link = skills_dir / leaf
     if link.is_symlink():
         if link.resolve() == target:
             return f"already shared: {leaf}"
         die(f"{link} is a symlink to {link.resolve()} — unshare it first")
     if link.exists():
         die(f"{link} already exists (not a symlink) — refusing to touch it")
-    CLAUDE_SKILLS.mkdir(parents=True, exist_ok=True)
+    skills_dir.mkdir(parents=True, exist_ok=True)
     link.symlink_to(target)
     return f"shared: {leaf} → {target}"
 
 
-def _unlink_one(leaf: str, target: Path) -> bool:
+def _unlink_one(skills_dir: Path, leaf: str, target: Path) -> bool:
     """Remove one share link if it still points at our target."""
-    link = CLAUDE_SKILLS / leaf
+    link = skills_dir / leaf
     if link.is_symlink() and link.resolve() == target:
         link.unlink()
         return True
     return False
 
 
-def cmd_share(name: str) -> None:
+def cmd_share(name: str, agent: str) -> None:
+    skills_dir = agent_dir(agent)
     for leaf, target in _share_targets(name):
-        print(_link_one(leaf, target))
+        print(_link_one(skills_dir, leaf, target))
 
 
-def cmd_unshare(name: str) -> None:
+def cmd_unshare(name: str, agent: str) -> None:
+    skills_dir = agent_dir(agent)
     removed = 0
     for leaf, target in _share_targets(name):
-        if _unlink_one(leaf, target):
+        if _unlink_one(skills_dir, leaf, target):
             print(f"unshared: {leaf}")
             removed += 1
     if not removed:
         print(f"nothing to unshare (no matching share links for {name})")
 
 
-def cmd_shares() -> None:
-    if not CLAUDE_SKILLS.is_dir():
-        print("no shares (~/.claude/skills does not exist)")
-        return
-    n = 0
-    for child in sorted(CLAUDE_SKILLS.iterdir()):
-        if not child.is_symlink():
+def cmd_shares(agent: str | None) -> None:
+    agents = [agent] if agent else sorted(AGENT_SKILLS)
+    found = False
+    for a in agents:
+        d = AGENT_SKILLS[a]
+        if not d.is_dir():
             continue
-        mark = "" if child.exists() else " (DANGLING)"
-        print(f"{child.name} → {os.readlink(child)}{mark}")
-        n += 1
-    if not n:
+        links = [c for c in sorted(d.iterdir()) if c.is_symlink()]
+        if agent is None and not links:
+            continue
+        print(f"[{a}]")
+        for child in links:
+            mark = "" if child.exists() else " (DANGLING)"
+            print(f"  {child.name} → {os.readlink(child)}{mark}")
+        found = True
+    if not found:
         print("no shared skills")

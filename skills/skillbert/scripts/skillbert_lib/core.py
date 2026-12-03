@@ -46,7 +46,18 @@ STATE_DIR = HOME / ".skillbert"                     # skillbert's own home (not 
 STATE_FILE = STATE_DIR / "state.json"             # named groups, timed counters, usage, trials, recommendations
 PARKING_DIR = STATE_DIR / "parking"                # parked skills: physically away from pi's sight
 TRIAL_DIR = HOME / ".agents" / "skills" / ".trial"  # sandbox: expired trials are DELETED
-CLAUDE_SKILLS = HOME / ".claude" / "skills"       # Claude Code personal skills (symlink shares)
+
+# Agent registry (vercel-labs/skills naming): canonical name → personal skills dir.
+# pi is NOT in here — pi is the DEFAULT agent (owner of settings/groups/trial);
+# every other agent only ever receives symlink shares.
+AGENT_SKILLS: dict[str, Path] = {
+    "claude-code": HOME / ".claude" / "skills",
+    "codex": HOME / ".codex" / "skills",
+    "gemini-cli": HOME / ".gemini" / "skills",
+    "cursor": HOME / ".cursor" / "skills",
+    "copilot": HOME / ".copilot" / "skills",
+}
+DEFAULT_SHARE_AGENT = "claude-code"  # the only actively used second agent here
 
 
 def die(msg: str) -> None:

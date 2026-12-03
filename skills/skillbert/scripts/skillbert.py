@@ -26,7 +26,7 @@ from skillbert_lib.commands import (
     cmd_why,
     track_usage,
 )
-from skillbert_lib.core import die, info
+from skillbert_lib.core import DEFAULT_SHARE_AGENT, die, info
 from skillbert_lib.doctor import cmd_audit, cmd_doctor
 from skillbert_lib.groups import named_groups, tick_counters
 from skillbert_lib.parking import cmd_park
@@ -63,6 +63,10 @@ def main(argv: list[str]) -> None:
         print(USAGE, end="")
         return
     cmd, rest = args[0], args[1:]
+    agent = DEFAULT_SHARE_AGENT
+    for i, a in enumerate(rest):
+        if a == "--agent" and i + 1 < len(rest):
+            agent = rest[i + 1]
     for n in tick_counters():
         info(n)
     if cmd == "list":
@@ -123,11 +127,11 @@ def main(argv: list[str]) -> None:
     elif cmd == "rank":
         cmd_rank()
     elif cmd == "share" and rest:
-        cmd_share(rest[0])
+        cmd_share(rest[0], agent)
     elif cmd == "unshare" and rest:
-        cmd_unshare(rest[0])
+        cmd_unshare(rest[0], agent)
     elif cmd == "shares":
-        cmd_shares()
+        cmd_shares(agent if any(a == "--agent" for a in rest) else None)
     elif cmd == "doctor":
         cmd_doctor()
     elif cmd == "audit":

@@ -149,9 +149,9 @@ assert "unshare unknown skill fails" "! sb unshare no-such-skill"
 
 # ── 12. cleanup: dangling claude shares ────────────────────────────────
 ln -s /nonexistent/target "$FIX/.claude/skills/dead-share"
-assert_grep "cleanup finds dangling claude share" "dangling-claude-share" "sb cleanup"
+assert_grep "cleanup finds dangling agent share" "dangling-share" "sb cleanup"
 sb cleanup --apply >/dev/null
-assert "cleanup removed dangling claude share" "[ ! -e '$FIX/.claude/skills/dead-share' ]"
+assert "cleanup removed dangling agent share" "[ ! -e '$FIX/.claude/skills/dead-share' ]"
 
 echo
 echo "PASS=$PASS FAIL=$FAIL"
