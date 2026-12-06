@@ -33,6 +33,20 @@ assert() {
     fi
 }
 
+
+# Two tiers, one suite. RODNEY_SUITE=pure runs the asserts that need no
+# browser (structure, docs, drift, registry) in ~1s — the gate's tier, and the
+# only tier that is safe on a machine someone is working on (a Chrome window,
+# even minimized, steals a frame of focus). Default = full (CI, or when you
+# explicitly want the live tests). Section numbers are stable.
+skip_if_pure() {  # skip_if_pure <n> <what>
+    if [ "${RODNEY_SUITE:-full}" = "pure" ]; then
+        echo "[$1] $2 — skipped (pure tier)"
+        return 0
+    fi
+    return 1
+}
+
 echo "=== Testing rodney ==="
 echo ""
 
@@ -123,77 +137,82 @@ echo ""
 
 # ── 8. Live test: start → open → title → stop ───────────────────────
 echo "[8] Live browser test..."
-# local fixture — no network, no content drift (example.com changed its markup
-# in the wild and broke these asserts once)
-FIXTURE="$TMPDIR/rodney-test-fixture.html"
-cat > "$FIXTURE" <<'HTML'
+if ! skip_if_pure 8 "Live test: start → open → title → stop"; then
+    # local fixture — no network, no content drift (example.com changed its markup
+    # in the wild and broke these asserts once)
+    FIXTURE="$TMPDIR/rodney-test-fixture.html"
+    cat > "$FIXTURE" <<'HTML'
 <!doctype html><html><head><title>Rodney Fixture</title></head>
 <body><h1>Fixture Head</h1><p>one</p></body></html>
 HTML
 
-# own session — the suite must not drive the shared global browser (the thing
-# the skill tells agents never to do). RODNEY_SESSION routes every call below.
-export RODNEY_SESSION="skill-suite-$$"
-rodney start 2>&1 | tail -1 || true
-sleep 1
+    # own session — the suite must not drive the shared global browser (the thing
+    # the skill tells agents never to do). RODNEY_SESSION routes every call below.
+    export RODNEY_SESSION="skill-suite-$$"
+    rodney start 2>&1 | tail -1 || true
+    sleep 1
 
-rodney open "file://$FIXTURE" 2>&1 | tail -1 || true
-rodney waitstable 2>&1 | tail -1 || true
+    rodney open "file://$FIXTURE" 2>&1 | tail -1 || true
+    rodney waitstable 2>&1 | tail -1 || true
 
-TITLE=$(rodney title 2>&1 || echo "")
-assert "title is 'Rodney Fixture'" "[ '$TITLE' = 'Rodney Fixture' ]"
+    TITLE=$(rodney title 2>&1 || echo "")
+    assert "title is 'Rodney Fixture'" "[ '$TITLE' = 'Rodney Fixture' ]"
 
-H1=$(rodney text "h1" 2>&1 || echo "")
-assert "h1 text found" "[ '$H1' = 'Fixture Head' ]"
+    H1=$(rodney text "h1" 2>&1 || echo "")
+    assert "h1 text found" "[ '$H1' = 'Fixture Head' ]"
 
-URL=$(rodney url 2>&1 || echo "")
-assert "url contains fixture" "echo '$URL' | grep -q 'rodney-test-fixture'"
+    URL=$(rodney url 2>&1 || echo "")
+    assert "url contains fixture" "echo '$URL' | grep -q 'rodney-test-fixture'"
 
-# Screenshot test
-SCREENSHOT_PATH="/tmp/rodney-test.png"
-rodney screenshot "$SCREENSHOT_PATH" 2>&1 | tail -1 || true
-assert "screenshot file exists" "[ -f \"$SCREENSHOT_PATH\" ]"
-assert "screenshot has content" "[ -f \"$SCREENSHOT_PATH\" ] && [ \$(wc -c < \"$SCREENSHOT_PATH\" 2>/dev/null || echo 0) -gt 1000 ]"
+    # Screenshot test
+    SCREENSHOT_PATH="/tmp/rodney-test.png"
+    rodney screenshot "$SCREENSHOT_PATH" 2>&1 | tail -1 || true
+    assert "screenshot file exists" "[ -f \"$SCREENSHOT_PATH\" ]"
+    assert "screenshot has content" "[ -f \"$SCREENSHOT_PATH\" ] && [ \$(wc -c < \"$SCREENSHOT_PATH\" 2>/dev/null || echo 0) -gt 1000 ]"
 
-# Stop + prune our own session dir (start does this for dead ones too)
-rodney stop 2>&1 | tail -1 || true
-rodney sessions prune >/dev/null 2>&1 || true
-unset RODNEY_SESSION
+    # Stop + prune our own session dir (start does this for dead ones too)
+    rodney stop 2>&1 | tail -1 || true
+    rodney sessions prune >/dev/null 2>&1 || true
+    unset RODNEY_SESSION
 
-# Cleanup
-rm -f "$SCREENSHOT_PATH"
+    # Cleanup
+    rm -f "$SCREENSHOT_PATH"
 
-echo ""
+    echo ""
+fi
 
 # ── 9. Parallel sessions (--session) ────────────────────────────────
 echo "[9] Parallel sessions..."
-assert "--session without name errors" "! rodney --session status >/dev/null 2>&1"
-SESS_DIR="$HOME/.rodney-sessions/rodney-test"
-rm -rf "$SESS_DIR"
-# named session: start, verify isolated state dir, stop (kills only its own)
-rodney --session rodney-test start >/dev/null 2>&1 || true
-assert "session state dir created"    "[ -f "$SESS_DIR/state.json" ]"
-assert "session has own chrome pid"  "python3 -c \"import json; d=json.load(open('$SESS_DIR/state.json')); exit(0 if d['chrome_pid']>0 else 1)\""
-assert "session status works"        "rodney --session rodney-test status 2>&1 | grep -q 'Browser running'"
-# stop can race the booting browser (devskale/rodney#3): verify with retry,
-# and treat a surviving chrome as FAIL only if it outlives the retry window.
-rodney --session rodney-test stop >/dev/null 2>&1 || true
-STOP_OK=0
-for i in 1 2 3 4 5; do
-    pgrep -f 'user-data-dir=.*rodney-sessions/rodney-test' >/dev/null 2>&1 || { STOP_OK=1; break; }
-    sleep 1
-done
-assert "session stop kills own chrome" "[ $STOP_OK -eq 1 ]"
-rm -rf "$SESS_DIR"
-echo ""
+if ! skip_if_pure 9 "Parallel sessions (--session)"; then
+    assert "--session without name errors" "! rodney --session status >/dev/null 2>&1"
+    SESS_DIR="$HOME/.rodney-sessions/rodney-test"
+    rm -rf "$SESS_DIR"
+    # named session: start, verify isolated state dir, stop (kills only its own)
+    rodney --session rodney-test start >/dev/null 2>&1 || true
+    assert "session state dir created"    "[ -f "$SESS_DIR/state.json" ]"
+    assert "session has own chrome pid"  "python3 -c \"import json; d=json.load(open('$SESS_DIR/state.json')); exit(0 if d['chrome_pid']>0 else 1)\""
+    assert "session status works"        "rodney --session rodney-test status 2>&1 | grep -q 'Browser running'"
+    # stop can race the booting browser (devskale/rodney#3): verify with retry,
+    # and treat a surviving chrome as FAIL only if it outlives the retry window.
+    rodney --session rodney-test stop >/dev/null 2>&1 || true
+    STOP_OK=0
+    for i in 1 2 3 4 5; do
+        pgrep -f 'user-data-dir=.*rodney-sessions/rodney-test' >/dev/null 2>&1 || { STOP_OK=1; break; }
+        sleep 1
+    done
+    assert "session stop kills own chrome" "[ $STOP_OK -eq 1 ]"
+    rm -rf "$SESS_DIR"
+    echo ""
+fi
 
 # ── 10. Fork-exclusive features (live) ────────────────────────────────
 echo "[10] Fork features (not in upstream simonw/rodney)..."
-# Exercises what the fork adds over upstream: real keyboard events, scroll,
-# console capture, network capture, cookie domains, emulation. All against a
-# local fixture — no network, no user-browser contact (headless session).
-FIXTURE2="$TMPDIR/rodney-fork-test.html"
-cat > "$FIXTURE2" <<'HTML'
+if ! skip_if_pure 10 "Fork-exclusive features (live)"; then
+    # Exercises what the fork adds over upstream: real keyboard events, scroll,
+    # console capture, network capture, cookie domains, emulation. All against a
+    # local fixture — no network, no user-browser contact (headless session).
+    FIXTURE2="$TMPDIR/rodney-fork-test.html"
+    cat > "$FIXTURE2" <<'HTML'
 <!doctype html><html><head><title>Fork Feature Test</title></head>
 <body style="height:3000px">
   <input id="q" placeholder="type here">
@@ -201,85 +220,88 @@ cat > "$FIXTURE2" <<'HTML'
   <script>console.log('fork-fixture-loaded');</script>
 </body></html>
 HTML
-S="--session fork-feature-test"
-rodney $S start >/dev/null 2>&1 || true
-rodney $S open "file://$FIXTURE2" >/dev/null 2>&1 || true
-rodney $S waitload >/dev/null 2>&1 || true
+    S="--session fork-feature-test"
+    rodney $S start >/dev/null 2>&1 || true
+    rodney $S open "file://$FIXTURE2" >/dev/null 2>&1 || true
+    rodney $S waitload >/dev/null 2>&1 || true
 
-# real keyboard events: type into focused element, press combos
-rodney $S js 'document.getElementById("q").focus()' >/dev/null 2>&1
-rodney $S type "hello fork" >/dev/null 2>&1
-TYPED=$(rodney $S js 'document.getElementById("q").value' 2>/dev/null)
-assert "type fires real input events"      "[ \"$TYPED\" = 'hello fork' ]"
-# press: single keys work; modifier combos are a known bug (devskale/rodney#1)
-rodney $S press backspace >/dev/null 2>&1
-TYPED=$(rodney $S js 'document.getElementById("q").value' 2>/dev/null)
-assert "press single key (backspace) deletes" "[ \"$TYPED\" = 'hello for' ]"
+    # real keyboard events: type into focused element, press combos
+    rodney $S js 'document.getElementById("q").focus()' >/dev/null 2>&1
+    rodney $S type "hello fork" >/dev/null 2>&1
+    TYPED=$(rodney $S js 'document.getElementById("q").value' 2>/dev/null)
+    assert "type fires real input events"      "[ \"$TYPED\" = 'hello fork' ]"
+    # press: single keys work; modifier combos are a known bug (devskale/rodney#1)
+    rodney $S press backspace >/dev/null 2>&1
+    TYPED=$(rodney $S js 'document.getElementById("q").value' 2>/dev/null)
+    assert "press single key (backspace) deletes" "[ \"$TYPED\" = 'hello for' ]"
 
-# scroll: page is 3000px tall, scroll down then check scrollY
-rodney $S scroll 0 1500 >/dev/null 2>&1 && sleep 0.3
-SY=$(rodney $S js 'window.scrollY' 2>/dev/null)
-assert "scroll moves the page"             "[ "${SY:-0}" -ge 1000 ] 2>/dev/null"
+    # scroll: page is 3000px tall, scroll down then check scrollY
+    rodney $S scroll 0 1500 >/dev/null 2>&1 && sleep 0.3
+    SY=$(rodney $S js 'window.scrollY' 2>/dev/null)
+    assert "scroll moves the page"             "[ "${SY:-0}" -ge 1000 ] 2>/dev/null"
 
-# console capture: collector + buffered read
-rodney $S console-start >/dev/null 2>&1
-rodney $S js 'console.log("captured-marker-42")' >/dev/null 2>&1
-# the collector is async (helper process + buffer file) — poll up to 5s instead
-# of a fixed sleep that flakes under load (seen 2026-12-06: 0.5s too short)
-CON_OUT=""
-for _ in 1 2 3 4 5 6 7 8 9 10; do
-  CON_OUT=$(rodney $S console 2>/dev/null)
-  echo "$CON_OUT" | grep -q 'captured-marker-42' && break
-  sleep 0.5
-done
-assert "console collector captures logs"   "echo '$CON_OUT' | grep -q 'captured-marker-42'"
-rodney $S console-stop >/dev/null 2>&1
+    # console capture: collector + buffered read
+    rodney $S console-start >/dev/null 2>&1
+    rodney $S js 'console.log("captured-marker-42")' >/dev/null 2>&1
+    # the collector is async (helper process + buffer file) — poll up to 5s instead
+    # of a fixed sleep that flakes under load (seen 2026-12-06: 0.5s too short)
+    CON_OUT=""
+    for _ in 1 2 3 4 5 6 7 8 9 10; do
+      CON_OUT=$(rodney $S console 2>/dev/null)
+      echo "$CON_OUT" | grep -q 'captured-marker-42' && break
+      sleep 0.5
+    done
+    assert "console collector captures logs"   "echo '$CON_OUT' | grep -q 'captured-marker-42'"
+    rodney $S console-stop >/dev/null 2>&1
 
-# network capture: collector catches the document request on reload
-rodney $S requests-start >/dev/null 2>&1
-rodney $S reload >/dev/null 2>&1 && sleep 0.8
-REQ_OUT=$(rodney $S requests 2>/dev/null)
-assert "request collector captures traffic" "echo '$REQ_OUT' | grep -q 'rodney-fork-test.html'"
-rodney $S requests-stop >/dev/null 2>&1
+    # network capture: collector catches the document request on reload
+    rodney $S requests-start >/dev/null 2>&1
+    rodney $S reload >/dev/null 2>&1 && sleep 0.8
+    REQ_OUT=$(rodney $S requests 2>/dev/null)
+    assert "request collector captures traffic" "echo '$REQ_OUT' | grep -q 'rodney-fork-test.html'"
+    rodney $S requests-stop >/dev/null 2>&1
 
-# cookie domain scoping (upstream has no cookie commands at all).
-# file:// pages cannot hold cookies — serve the fixture over http://localhost.
-HTTP_PORT=18923
-( cd "$TMPDIR" && python3 -m http.server $HTTP_PORT >/dev/null 2>&1 & echo $! > "$TMPDIR/http.pid" )
-sleep 0.5
-rodney $S open "http://localhost:$HTTP_PORT/rodney-fork-test.html" >/dev/null 2>&1
-rodney $S waitload >/dev/null 2>&1 || true
-rodney $S cookie-set skale yes --domain "localhost" >/dev/null 2>&1
-COOKIE_OUT=$(rodney $S cookie-get --json 2>/dev/null)
-assert "cookie-set with --domain works"     "echo '$COOKIE_OUT' | grep -q localhost"
-kill "$(cat "$TMPDIR/http.pid")" 2>/dev/null || true
-pkill -f "http.server $HTTP_PORT" 2>/dev/null || true
+    # cookie domain scoping (upstream has no cookie commands at all).
+    # file:// pages cannot hold cookies — serve the fixture over http://localhost.
+    HTTP_PORT=18923
+    ( cd "$TMPDIR" && python3 -m http.server $HTTP_PORT >/dev/null 2>&1 & echo $! > "$TMPDIR/http.pid" )
+    sleep 0.5
+    rodney $S open "http://localhost:$HTTP_PORT/rodney-fork-test.html" >/dev/null 2>&1
+    rodney $S waitload >/dev/null 2>&1 || true
+    rodney $S cookie-set skale yes --domain "localhost" >/dev/null 2>&1
+    COOKIE_OUT=$(rodney $S cookie-get --json 2>/dev/null)
+    assert "cookie-set with --domain works"     "echo '$COOKIE_OUT' | grep -q localhost"
+    kill "$(cat "$TMPDIR/http.pid")" 2>/dev/null || true
+    pkill -f "http.server $HTTP_PORT" 2>/dev/null || true
 
-# emulation: timezone override — KNOWN BUG devskale/rodney#2 (reports success,
-# page keeps host tz). WARN until fixed; assert would fail.
-rodney $S timezone "Asia/Tokyo" >/dev/null 2>&1
-TZ_OUT=$(rodney $S js 'Intl.DateTimeFormat().resolvedOptions().timeZone' 2>/dev/null)
-if [ -z "$TZ_OUT" ]; then
-    echo "  WARN: timezone js read failed"
-else
-    echo "  WARN: timezone override known-broken (devskale/rodney#2): page reports $TZ_OUT"
+    # emulation: timezone override — KNOWN BUG devskale/rodney#2 (reports success,
+    # page keeps host tz). WARN until fixed; assert would fail.
+    rodney $S timezone "Asia/Tokyo" >/dev/null 2>&1
+    TZ_OUT=$(rodney $S js 'Intl.DateTimeFormat().resolvedOptions().timeZone' 2>/dev/null)
+    if [ -z "$TZ_OUT" ]; then
+        echo "  WARN: timezone js read failed"
+    else
+        echo "  WARN: timezone override known-broken (devskale/rodney#2): page reports $TZ_OUT"
+    fi
+
+    rodney $S stop >/dev/null 2>&1 || true
+    sleep 1
+    rm -rf "$HOME/.rodney-sessions/fork-feature-test"
+    assert "fork session cleaned up"           "[ ! -d "$HOME/.rodney-sessions/fork-feature-test" ]"
+    echo ""
 fi
-
-rodney $S stop >/dev/null 2>&1 || true
-sleep 1
-rm -rf "$HOME/.rodney-sessions/fork-feature-test"
-assert "fork session cleaned up"           "[ ! -d "$HOME/.rodney-sessions/fork-feature-test" ]"
-echo ""
 
 # ── 11. No stale Chrome processes ─────────────────────────────────────
 echo "[11] Cleanup check..."
-# rodney stop should have killed Chrome. Check no orphan.
-# NB: rodney uses Chromium with --remote-debugging-port=0, so match on the
-# .rodney user-data-dir, not "chrome.*remote-debugging".
-sleep 1
-ORPHANS=$(pgrep -f "user-data-dir=.*\\.rodney" 2>/dev/null | wc -l || echo 0)
-assert "no orphan Chromium" "[ $ORPHANS -eq 0 ]"
-echo ""
+if ! skip_if_pure 11 "No stale Chrome processes"; then
+    # rodney stop should have killed Chrome. Check no orphan.
+    # NB: rodney uses Chromium with --remote-debugging-port=0, so match on the
+    # .rodney user-data-dir, not "chrome.*remote-debugging".
+    sleep 1
+    ORPHANS=$(pgrep -f "user-data-dir=.*\\.rodney" 2>/dev/null | wc -l || echo 0)
+    assert "no orphan Chromium" "[ $ORPHANS -eq 0 ]"
+    echo ""
+fi
 
 # ── 14. Process utilities ────────────────────────────────────────────
 echo "[14] Process utilities..."
@@ -295,29 +317,31 @@ echo ""
 
 # ── 15. Fork features (0.13.1+): sessions, watch/unwatch, login ─────
 echo "[15] Fork features (sessions / watch / login)..."
-export RODNEY_SESSION="skill-suite-fork-$$"
-rodney start >/dev/null 2>&1 || true
-assert "sessions lists our session as alive" "rodney sessions | grep -q 'skill-suite-fork-$$ alive'"
-assert "watch brings window on screen"      "rodney watch 2>&1 | grep -q 'on screen'"
-assert "unwatch minimizes again"            "rodney unwatch 2>&1 | grep -q 'hidden'"
-# login round-trip on the local fixture (no network, no real secret)
-# a cookie needs a domain — file:// has none (Chrome: "Invalid cookie fields").
-# localhost works without a server: cookie-set is CDP-side, no response needed.
-rodney cookie-set suite "sid-probe-$$" --domain localhost --path / >/dev/null 2>&1 || true
-assert "login save writes a state file"     "rodney login save suite-probe 2>&1 | grep -q 'Saved login'"
-assert "login state file is 0600"           "[ \"\$(stat -f '%Lp' \"\$HOME/.rodney-sessions/skill-suite-fork-$$/logins/suite-probe.json\" 2>/dev/null)\" = '600' ]"
-assert "login list names it, never the value" "rodney login list 2>&1 | grep -q 'suite-probe' && ! rodney login list 2>&1 | grep -q 'sid-probe-$$'"
-assert "login drop removes it"              "rodney login drop suite-probe 2>&1 | grep -q 'Dropped'"
-rodney stop >/dev/null 2>&1 || true
-# stop kills Chrome asynchronously; prune (correctly) keeps a dir whose PID
-# still answers. Wait for the exit so the prune below actually collects it.
-for _ in 1 2 3 4 5 6 7 8 9 10; do pgrep -f "rodney-sessions/skill-suite-fork-$$" >/dev/null || break; sleep 0.3; done
-rodney sessions prune >/dev/null 2>&1 || true
-unset RODNEY_SESSION
-assert "fork-feature session dir pruned" "[ ! -d \"$HOME/.rodney-sessions/skill-suite-fork-$$\" ]"
+if ! skip_if_pure 15 "Fork features (0.13.1+): sessions, watch/unwatch, login"; then
+    export RODNEY_SESSION="skill-suite-fork-$$"
+    rodney start >/dev/null 2>&1 || true
+    assert "sessions lists our session as alive" "rodney sessions | grep -q 'skill-suite-fork-$$ alive'"
+    assert "watch brings window on screen"      "rodney watch 2>&1 | grep -q 'on screen'"
+    assert "unwatch minimizes again"            "rodney unwatch 2>&1 | grep -q 'hidden'"
+    # login round-trip on the local fixture (no network, no real secret)
+    # a cookie needs a domain — file:// has none (Chrome: "Invalid cookie fields").
+    # localhost works without a server: cookie-set is CDP-side, no response needed.
+    rodney cookie-set suite "sid-probe-$$" --domain localhost --path / >/dev/null 2>&1 || true
+    assert "login save writes a state file"     "rodney login save suite-probe 2>&1 | grep -q 'Saved login'"
+    assert "login state file is 0600"           "[ \"\$(stat -f '%Lp' \"\$HOME/.rodney-sessions/skill-suite-fork-$$/logins/suite-probe.json\" 2>/dev/null)\" = '600' ]"
+    assert "login list names it, never the value" "rodney login list 2>&1 | grep -q 'suite-probe' && ! rodney login list 2>&1 | grep -q 'sid-probe-$$'"
+    assert "login drop removes it"              "rodney login drop suite-probe 2>&1 | grep -q 'Dropped'"
+    rodney stop >/dev/null 2>&1 || true
+    # stop kills Chrome asynchronously; prune (correctly) keeps a dir whose PID
+    # still answers. Wait for the exit so the prune below actually collects it.
+    for _ in 1 2 3 4 5 6 7 8 9 10; do pgrep -f "rodney-sessions/skill-suite-fork-$$" >/dev/null || break; sleep 0.3; done
+    rodney sessions prune >/dev/null 2>&1 || true
+    unset RODNEY_SESSION
+    assert "fork-feature session dir pruned" "[ ! -d \"$HOME/.rodney-sessions/skill-suite-fork-$$\" ]"
 
-# ── Summary ──────────────────────────────────────────────────────────
-echo ""
+    # ── Summary ──────────────────────────────────────────────────────────
+    echo ""
+fi
 # ── 12. Binary↔docs drift (progressive discovery enforcement) ────────
 echo "[12] Binary commands all documented..."
 # The binary evolves independently of this skill (installer pulls the latest

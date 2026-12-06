@@ -63,7 +63,7 @@ json_field() { # file key
 #      UserDataDir, e.g. rodney's own test suite. Named sessions and session
 #      state files are NEVER orphans (checked via managed PIDs below).
 rod_pids() {
-    ps aux | grep -E 'user-data-dir=.*\.rodney|\.cache/rod/browser' | grep -v grep | awk '{print $2}'
+    ps -axo pid=,command= | grep -E 'user-data-dir=.*\.rodney|\.cache/rod/browser' | grep -v 'grep -E' | awk '{print $1}'
 }
 
 # Same as rod_pids but keeps only NON-managed PIDs (not referenced by any live
@@ -188,7 +188,13 @@ report() {
 # /tmp/rodney-test-* whose user-data-dir is NOT used by any live process.
 # Age gate: 0 = any age (default), >0 = only dirs older than N seconds.
 stale_rod_temp_dirs() {
-    local min_age="${1:-0}" d dir pid used
+    local min_age="${1:-0}" d dir used
+    # ONE snapshot of every process command line, then string-match per dir.
+    # The old form called rod_pids() (a `ps aux`) per dir and `ps -p` per pid —
+    # N×M process spawns, ~700ms with a few leaked dirs on a busy machine
+    # (5292 TMPDIR entries, 2026-12-06). Same answer, one fork.
+    local ps_all
+    ps_all=$(ps -axo command= 2>/dev/null)
     for d in "${TMPDIR%/}/rod/user-data"/* "$TMPDIR"/rodney-test-* /tmp/rodney-test-*; do
         [[ -d "$d" ]] || continue
         # rodney-test-* dirs carry chrome-data + chrome.pid; rod default dirs are
@@ -196,11 +202,9 @@ stale_rod_temp_dirs() {
         dir="$d"
         [[ -d "$d/chrome-data" ]] && dir="$d/chrome-data"
         used=""
-        for pid in $(rod_pids); do
-            if ps -p "$pid" -o command= 2>/dev/null | grep -q -- "user-data-dir=$dir"; then
-                used=1; break
-            fi
-        done
+        if grep -qF -- "user-data-dir=$dir" <<<"$ps_all"; then
+            used=1
+        fi
         [[ -n "$used" ]] && continue
         if [[ "$min_age" -gt 0 ]]; then
             local now mtime

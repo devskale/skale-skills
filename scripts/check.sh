@@ -161,6 +161,16 @@ then echo "ok"; else FAIL=1; echo "FAIL: watchlist" >&2; fi
 banner "Docs integrity (dead links, orphans)"
 if bash tests/docs/test.sh; then echo "ok"; else FAIL=1; echo "FAIL: docs" >&2; fi
 
+banner "Rodney skill (pure tier: structure, docs, drift, registry — no browser)"
+# 54 asserts, ~1s, zero Chrome. In the gate since 2026-12-06: the GENERATED
+# registry.md drifted through five releases because the only test that checks it
+# lived in the CI-only live suite. The live tier (Chrome) stays --full + LIVE_OK=1.
+if RODNEY_SUITE=pure bash tests/rodney/test.sh >/tmp/check-rodney.log 2>&1; then
+    echo "ok ($(grep -hoE 'Passed: *[0-9]+' /tmp/check-rodney.log | tail -1))"
+else
+    FAIL=1; echo "FAIL: rodney pure tier" >&2; tail -15 /tmp/check-rodney.log | sed 's/^/    /' >&2
+fi
+
 if [ "${1:-}" = "--full" ]; then
     banner "Per-skill suites"
     # Live-browser suites drive the user's real desktop Chrome — not a machine-independent
