@@ -35,6 +35,9 @@ rodney stop                               # 5. ALWAYS stop when done
 - **Always `rodney stop`** when finished — otherwise Chrome runs forever
 - Combine start → open → waitstable → work → stop in every workflow
 - Other lifecycle commands: `rodney connect <host:port>` (attach to an already-running Chrome on a debug port), `rodney status` (browser info + active page)
+- **Name your session** when other agents might run rodney too: `rodney --session <task> …` (every command takes `--session` first). Without it everything shares ONE global browser — another agent's `stop` kills your work. `rodney sessions` lists them, `rodney sessions prune` clears dead dirs.
+- On macOS the window starts **hidden (minimized)** so rodney never disturbs the user's screen — `rodney watch` brings it up to look, `rodney unwatch` hides it again.
+- **Reuse a login** instead of re-doing MFA/SSO: `rodney login save <name>` once, `rodney login load <name>` in any later session (CI, other Mac, `--incognito`). Files are 0600 and never printed.
 
 > **`rodney --help` is the source of truth — use it to self-discover.** Rodney is an
 > external dep whose feature set evolves. The command list below is only a **curated
@@ -46,7 +49,7 @@ rodney stop                               # 5. ALWAYS stop when done
 ## Use the Latest Rodney
 
 Rodney ships as release binaries built locally (not on PyPI). **Minimum version: see
-[`MIN_VERSION`](MIN_VERSION)** (currently `0.13.0` — module renamed to github.com/devskale/rodney). Older
+[`MIN_VERSION`](MIN_VERSION)** (currently `0.13.1` — hidden-by-default sessions, `watch`/`unwatch`, `sessions`, `login`). Older
 binaries panic on `rodney open about:blank` with a bare Go panic (exit 1). The gate is
 enforced by scripts, not prose: `install.sh`/`install.bat` read `MIN_VERSION` and fail
 the install if the downloaded asset is older, and `tests/rodney/test.sh` fails the suite.
@@ -153,8 +156,9 @@ rodney select <sel> <value> · file <sel> <path> · hover <sel>
 rodney screenshot [--full] [f] · screenshot-el <sel> [f] · pdf [f]
 # tabs
 rodney pages [--json] · page <index|t:id> · newpage [url] · closepage
-# cookies
+# cookies + portable logins
 rodney cookie-set <n> <v> · cookie-get [n] [--json] · cookie-clear [--domain d]
+rodney login save|load|list|drop <name>   # cookies + localStorage → named file, 0600
 # assertions (exit 1 on failure)
 rodney exists <sel> · visible <sel> · count <sel> · assert <expr> [expected]
 ```
