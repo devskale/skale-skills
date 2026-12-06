@@ -305,14 +305,20 @@ fi
 
 # ── 14. Process utilities ────────────────────────────────────────────
 echo "[14] Process utilities..."
-assert "rodney-cleanup runs"        "scripts/rodney-cleanup.sh >/dev/null 2>&1"
-assert "rodney-cleanup --json valid" "scripts/rodney-cleanup.sh --json | grep -q '\"total_chrome_processes\"'"
-assert "rodney-ps runs"             "scripts/rodney-ps.sh >/dev/null 2>&1"
-assert "rodney-ps --json valid"     "scripts/rodney-ps.sh --json | grep -q '\"managed_pid\"'"
-# self-decompose: cleanup must see the WHOLE rod family, not just .rodney dirs
+# Structural half (pure): the scripts must know the whole rod family and the
+# managed-session rule — greps on the SOURCE, no system state.
 assert "cleanup detects rod-managed binary" "grep -q 'cache/rod/browser' scripts/rodney-cleanup.sh"
 assert "cleanup sweeps stale rod temp dirs" "grep -q 'stale_rod_temp_dirs' scripts/rodney-cleanup.sh"
 assert "cleanup never kills managed sessions" "grep -q 'managed_pids' scripts/rodney-cleanup.sh"
+# Behavioural half (live): the scripts snapshot `ps` — they read SYSTEM
+# state, and failed the gate on 2026-12-06 while another agent's rodney
+# session was mid-start. Not pure: belongs in the tier that owns a browser.
+if ! skip_if_pure 14 "Process utilities (behavioural)"; then
+    assert "rodney-cleanup runs"        "scripts/rodney-cleanup.sh >/dev/null 2>&1"
+    assert "rodney-cleanup --json valid" "scripts/rodney-cleanup.sh --json | grep -q '\"total_chrome_processes\"'"
+    assert "rodney-ps runs"             "scripts/rodney-ps.sh >/dev/null 2>&1"
+    assert "rodney-ps --json valid"     "scripts/rodney-ps.sh --json | grep -q '\"managed_pid\"'"
+fi
 echo ""
 
 # ── 15. Fork features (0.13.1+): sessions, watch/unwatch, login ─────

@@ -122,5 +122,34 @@ done < <(git ls-files '*.md' | grep -vE '^deprecated/|^testbed/|^node_modules/')
 if [ "$dead_all" -eq 0 ]; then ok; else bad "$dead_all dead relative link(s) outside the hubs"; fi
 
 echo ""
+# ── N. AGENTS.md suite list == tests/*/ (both directions) ─────────────
+# The suite list is how an agent learns which suites exist. On 2026-12-06 six
+# tracked suites were missing from it (image-slim's own assert caught one — and
+# failed for weeks because only --full ran it). The list is a pointer; a
+# pointer to nothing and a thing with no pointer are both drift.
+echo "[suites] AGENTS.md suite list == tests/*/"
+# the list = every word of the Suites entry after "): " up to the "." that ends
+# the sentence; the parenthetical in front is prose, not a name.
+LISTED=$(awk '
+    /^Suites \(PASS/ { sub(/^[^)]*\): /, ""); collecting=1 }
+    collecting { print }
+    collecting && /\.$/ { exit }
+' AGENTS.md | tr ',' '\n' | sed -E 's/^[[:space:]]+//; s/\.$//' | grep -E '^[a-z][a-z0-9-]*$' | sort -u)
+FAIL_BEFORE=$FAIL
+N_LISTED=$(wc -l <<<"$LISTED" | tr -d ' ')
+[ "$N_LISTED" -ge 20 ] || bad "suite list parse looks broken (got $N_LISTED names — expected ≥20)"
+for d in tests/*/; do
+    n=$(basename "$d")
+    case "$n" in deprecated|playground) continue ;; esac      # not inventory
+    git ls-files "tests/$n" | grep -q . || continue              # untracked = another session's WIP
+    grep -qx "$n" <<<"$LISTED" || bad "suite tests/$n exists but is not in AGENTS.md's suite list"
+done
+while read -r n; do
+    [ -n "$n" ] || continue
+    [ -d "tests/$n" ] || bad "AGENTS.md lists suite '$n' but tests/$n does not exist"
+done <<<"$LISTED"
+[ "$FAIL" -eq "$FAIL_BEFORE" ] && ok    # only a real pass: nothing above called bad()
+
+
 echo "PASS=$PASS FAIL=$FAIL WARN=$WARN"
 [ "$FAIL" -eq 0 ]
