@@ -191,6 +191,22 @@ NOT share your visible Chrome or your logged-in profile.
 use and agent runs then never fight over the global browser, and a `stop` from
 one side cannot kill the other's Chrome (global `stop` shuts the shared one).
 
+**A named session is shared by everyone who uses its name** (2026-12-06, a
+reused `--session klark`): someone else opened a tab in it, and `active_page`
+flipped between my commands — my `open` landed in my tab, the next `js` read
+theirs. `page t:<id>` before each call does not close that race. If
+`rodney --session <n> pages` lists a tab you did not open, **don't share the
+session: start your own name** (`--session <task>-<n>`) and leave the other
+one alone. Also: a `start` (incl. login helpers that call it) may print
+`gc: killed N orphan rod-family browser process(es)` — check
+`rodney-sessions` afterwards if another session mattered.
+
+**Shell:** in zsh, `R="rodney --session x"; $R open …` fails (`command not
+found: rodney --session x` — no word splitting). Use a function:
+`r(){ rodney --session x "$@"; }`. Tab ids: `rodney pages | grep -o 't:[A-F0-9]*'`
+also matches `t:3000` from `localhost:3000` — use `pages --json` or
+`grep -oE 't:[A-F0-9]{16,}'`.
+
 ## Environment
 
 | Variable | Default | Purpose |
@@ -207,7 +223,7 @@ one side cannot kill the other's Chrome (global `stop` shuts the shared one).
 - **`waitstable` is preferred** over `waitload` for SPAs and dynamic pages — `waitload` only fires on initial navigation, not on client-side renders.
 - **`js` results are stringified** — arrays and objects come back as JSON strings. Pipe through `python3 -m json.tool` or use `--json` flags where available.
 - **`js` takes a single string argument** — pass the whole expression as ONE quoted argument, including newlines: `rodney js '1 +\n2'` works. What fails is passing multiple separate args (`rodney js '1' '2'` → SyntaxError, only the first is wrapped). For complex logic, use an IIFE: `rodney js "(function(){ var els = document.querySelectorAll('.item'); return els[0].innerText; })()"`
-- **`js` can't await async IIFEs** — `rodney js "(async () => { await … })()"` fails with `-32000 Promise was collected`: the pending promise is GC'd before it resolves, so staged actions (clicks, inputs) are silently lost. Split into two synchronous calls — stage (`window.__btn = …`) in one, act (`window.__btn.click()`) in the next — or schedule inside the page (`setTimeout`) instead of awaiting.
+- **`js` and async IIFEs — works on v0.13.0** (verified 2026-12-06): `rodney js '(async()=>{await new Promise(r=>setTimeout(r,2000));return "ok"})()'` returns `ok`, and a 3 s polling loop inside one call works (see [dev-workflow.md](references/dev-workflow.md) §SPA URL state). Older binaries failed with `-32000 Promise was collected` (staged clicks silently lost) — there: split into two synchronous calls (stage `window.__btn = …`, then act `window.__btn.click()`) or schedule inside the page (`setTimeout`).
 - **Selectors are CSS only** — no XPath. Use `rodney js` for complex queries.
 - **`start` while already running is NOT a no-op** — it launches a *second* Chrome process (new PID, new debug URL) and overwrites `state.json`, orphaning the old Chrome (which keeps running). Check first with `rodney status`, or `rodney stop` before re-`start`. In scripts, guard with `rodney status || rodney start`.
 - **Clean up stale/orphan processes** with the bundled utilities (below).

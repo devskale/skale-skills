@@ -99,6 +99,39 @@ rodney js 'document.querySelector("form").checkValidity()'   # HTML5 validation?
 rodney js 'Array.from(document.querySelectorAll("input:invalid")).map(el => el.name).join(", ")'
 ```
 
+## SPA URL state (deep links, back/forward, selection in the URL)
+
+From a klark0 session (Next.js app, selection held in the query string), 2026-12-06:
+
+- **Watch the URL over time in ONE call**, not one `url` per call — catches
+  state that is written and then reverted by a late effect:
+
+  ```bash
+  rodney js '(async()=>{const w=ms=>new Promise(r=>setTimeout(r,ms));
+  document.querySelector("[data-tree-select]").click();
+  const seq=[];let t0=0;for(const t of [150,600,1500,3000]){await w(t-t0);t0=t;seq.push(t+"ms "+location.search)}
+  return JSON.stringify(seq)})()'
+  ```
+
+  Stable = all four the same. Keep such probes as a script file that *prints*
+  the JS (`rodney js "$(node probe.mjs click-tree Foo)"`), not inline copies.
+- **Click the real target.** "First `button` in the row" was a Radix checkbox
+  (`<button role="checkbox">`), so the click toggled the checkbox instead of
+  selecting — looked like an app bug. Use the app's own hook (`data-*`
+  attribute, `aria-label`) or check `outerHTML` of the row first.
+- **Every `rodney open` is a new document.** `js 'history.back()'` after two
+  `open`s is a *cross-document* back (full reload, `PerformanceNavigationTiming.type
+  === "back_forward"`), not the client-side back users get between in-app
+  links. Test both: client-side = click an in-app `<a>` via `js`, then
+  `history.back()`; cross-document = `open` A, `open` B, `history.back()`.
+- **Two tabs:** `rodney newpage <url>` → change state there → `page <first>`
+  → `reload` → the first tab must still show its own URL state (localStorage
+  is shared between tabs, the URL is not).
+- **Bad-input check:** open a link to something that doesn't exist and read
+  the URL again after a few seconds — it must settle (no redirect loop).
+- **Don't trust the dev-server log blindly:** errors timestamped during your own
+  half-applied edits (HMR) are not findings; compare timestamps to the edit.
+
 ## Tips
 
 - `--show` opens visible Chrome — use it during development, drop it for CI
