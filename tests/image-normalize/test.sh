@@ -42,11 +42,11 @@ if [ -x "$TSC" ]; then
         ok "tsc compiled image-normalize.ts"
     else
         bad "tsc compile error"; sed 's/^/    /' "$TMP/tsc.out" | head -10
-        echo "RESULT: FAIL"; exit 1
+        echo "SUITE: FAIL"; exit 1
     fi
 else
     warn "tsc not found — run 'bash scripts/lint.sh' once to install the toolchain" "skipping"
-    echo "RESULT: PASS (with warnings)"; exit 0
+    echo "SUITE: PASS (with warnings)"; exit 0
 fi
 
 echo "[2] Real-image behaviour (needs pi's bundled photon) ..."
@@ -80,7 +80,7 @@ if [ -s "$FIX/big.png" ] && [ -s "$FIX/small.png" ] && [ -s "$FIX/photo.jpg" ]; 
     ok "fixtures built (big/small/jpeg)"
 else
     bad "fixture build failed"; sed 's/^/    /' "$TMP/fix.out" | head -5
-    echo "RESULT: FAIL"; exit 1
+    echo "SUITE: FAIL"; exit 1
 fi
 
 run_probe "$PI_CLI" "$REPO/tests/image-normalize/probe.mjs" "$OUT/image-normalize.js" "$FIX" 2>&1 | tee "$TMP/probe.out"
@@ -107,6 +107,6 @@ done < "$TMP/probe2.out"
 echo
 echo "──────────────────────────"
 echo "PASS: $PASS  FAIL: $FAIL  WARN: $WARN"
-if [ "$FAIL" -eq 0 ]; then echo "RESULT: PASS"; else echo "RESULT: FAIL"; fi
+if [ "$FAIL" -eq 0 ]; then echo "SUITE: PASS"; else echo "SUITE: FAIL"; fi
 rm -rf "$TMP"
 [ "$FAIL" -eq 0 ]

@@ -49,7 +49,7 @@ rodney stop                               # 5. ALWAYS stop when done
 ## Use the Latest Rodney
 
 Rodney ships as release binaries built locally (not on PyPI). **Minimum version: see
-[`MIN_VERSION`](MIN_VERSION)** (currently `0.13.5` — hidden sessions, `watch`/`unwatch`, `sessions`, `login`, `RODNEY_SESSION` env, start prunes dead dirs; video/pages/emulation split out). Older
+[`MIN_VERSION`](MIN_VERSION)** (currently `0.13.6` — hidden sessions, `watch`/`unwatch`, `sessions`, `login`, `RODNEY_SESSION` env, start prunes dead dirs; video/pages/emulation split out; `go test -short` guardrail). Older
 binaries panic on `rodney open about:blank` with a bare Go panic (exit 1). The gate is
 enforced by scripts, not prose: `install.sh`/`install.bat` read `MIN_VERSION` and fail
 the install if the downloaded asset is older, and `tests/rodney/test.sh` fails the suite.

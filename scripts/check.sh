@@ -198,6 +198,9 @@ if [ "${1:-}" = "--full" ]; then
 fi
 
 printf '\n'
+# RESULT: is the GATE's verdict — the last line, the one that counts. Suites
+# print SUITE: so a grep for the gate's result can never pick up a suite's
+# inner verdict (read a false PASS twice on 2026-12-06 that way).
 if [ "$FAIL" -ne 0 ]; then
     echo "RESULT: FAIL — fix the above before committing" >&2
     exit 1

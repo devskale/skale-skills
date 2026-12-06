@@ -79,7 +79,7 @@ echo ""
 echo "──────────────────────────────"
 echo "PASS: $PASS  FAIL: $FAIL  WARN: $WARN"
 if [ "$FAIL" -ne 0 ]; then
-    echo "RESULT: FAIL"
+    echo "SUITE: FAIL"
     exit 1
 fi
-echo "RESULT: PASS"
+echo "SUITE: PASS"
