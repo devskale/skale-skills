@@ -24,6 +24,7 @@ date: 2026-10-11
 | 8 | [Browserbase MCP](#8-browserbase-mcp) | Cloud MCP | CDP | ❌ external |
 | 9 | [Cloudflare Browser Run](#9-cloudflare-browser-run) | Cloud MCP | CDP | ❌ external |
 | 10 | [Puppeteer MCP 🧟](#10-puppeteer-mcp--walking-dead) | MCP server | CDP | ❌ graveyard |
+| 11 | [Ladybird](#11-ladybird--not-a-rodney-backend) | browser engine (alpha) | **W3C WebDriver only — no CDP** | 👀 watchlist (fetch-url tier later) |
 
 ## Quick Pick
 
@@ -287,3 +288,16 @@ For 20–100-step loops, agent-browser is ~20× cheaper than Claude Computer Use
 | 0.1.4 | 2026-06-01 | CloakBrowser profile-clone verified (App-Bound Encryption blocks copy; storage_state is the supported path). |
 | 0.1.2 | 2026-06-01 | Chrome 136+ breaking change documented. |
 | 0.1.0 | 2026-06-01 | Initial release. |
+
+## 11. Ladybird — not a rodney backend
+
+**What:** independent browser engine from scratch (no Chromium/Gecko/WebKit), alpha since 2026-11-23, built largely by coding agents (Rust port, WPT grind — passed Safari TP Oct 2026). Mac + Linux app. **Re-checked live 2026-12-06 against 2026.48.0.**
+
+**What works, in ONE call, no Chrome:** `Ladybird --headless=text <url>` → JS-rendered text (HN: 1.9 s, 134 lines) · `--headless=screenshot --screenshot-path x.png --window-width 1280` → PNG (1.5 s). `--user-agent-preset "Chrome macOS Desktop"` (preset names live only in `Libraries/LibWebView/UserAgent.cpp`: Chrome/Firefox/Safari × Linux/macOS/Android/iOS). **This is a `fetch-url` tier (`--tool ladybird`, chrome-free JS rendering) — too thin for a skill.**
+
+**Why rodney cannot drive it:** Ladybird speaks W3C WebDriver (same as Safari), **not CDP**. rod/rodney/puppeteer are CDP-only. WebDriver needs a server (`Contents/MacOS/WebDriver --headless --port N`) + session + one HTTP call per action (5 calls for a `type`). vercel's agent-browser ships exactly this as a backend (`-p ladybird`: open/snapshot/click/fill/eval/screenshot/cookies/close — **no** mock, console, video, a11y, login-state, sessions); `zaneenders/ladybird-agent` is a Swift WebDriver CLI for the same gap.
+
+**Hard limits (verified):** Cloudflare bot-wall fails like Chrome · Service Workers missing (Willison: Datasette Lite breaks) · **Security: Kling "we make no promises about security today"; Simon Willison (rodney's author) "won't be using Ladybird to sign into GitHub or Gmail"** → no login/form automation until beta. HN's 748-comment alpha thread: zero top comments on Ladybird as an automation *target* — the community sees a browser built BY agents, not an agent platform yet.
+
+**Best for:** anonymous chrome-free text/screenshot of JS pages, today via the 2 headless flags. **Not:** anything interactive, anything with a login, anything rodney already does.
+**Links:** [watchlist.jsonl](../../watchlist.jsonl) (verdict) · `tests/ladybird/test.sh` (capability probe, 6/6) · [agent-browser.dev/ladybird](https://agent-browser.dev/ladybird) · [simonwillison.net/2026/Nov/23/ladybird](https://simonwillison.net/2026/Nov/23/ladybird/)
