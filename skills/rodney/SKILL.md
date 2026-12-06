@@ -35,7 +35,7 @@ rodney stop                               # 5. ALWAYS stop when done
 - **Always `rodney stop`** when finished — otherwise Chrome runs forever
 - Combine start → open → waitstable → work → stop in every workflow
 - Other lifecycle commands: `rodney connect <host:port>` (attach to an already-running Chrome on a debug port), `rodney status` (browser info + active page)
-- **Name your session** when other agents might run rodney too: `rodney --session <task> …` (every command takes `--session` first). Without it everything shares ONE global browser — another agent's `stop` kills your work. `rodney sessions` lists them, `rodney sessions prune` clears dead dirs.
+- **Name your session** when other agents might run rodney too: `export RODNEY_SESSION=<task>` once (per script / agent pane) — every call is routed, or `rodney --session <task> …` per command (flag wins). Without it everything shares ONE global browser — another agent's `stop` kills your work. `rodney sessions` lists them, `rodney sessions prune` clears dead dirs.
 - On macOS the window starts **hidden (minimized)** so rodney never disturbs the user's screen — `rodney watch` brings it up to look, `rodney unwatch` hides it again.
 - **Reuse a login** instead of re-doing MFA/SSO: `rodney login save <name>` once, `rodney login load <name>` in any later session (CI, other Mac, `--incognito`). Files are 0600 and never printed.
 
@@ -49,7 +49,7 @@ rodney stop                               # 5. ALWAYS stop when done
 ## Use the Latest Rodney
 
 Rodney ships as release binaries built locally (not on PyPI). **Minimum version: see
-[`MIN_VERSION`](MIN_VERSION)** (currently `0.13.1` — hidden-by-default sessions, `watch`/`unwatch`, `sessions`, `login`). Older
+[`MIN_VERSION`](MIN_VERSION)** (currently `0.13.3` — hidden-by-default sessions, `watch`/`unwatch`, `sessions`, `login`, `RODNEY_SESSION` env). Older
 binaries panic on `rodney open about:blank` with a bare Go panic (exit 1). The gate is
 enforced by scripts, not prose: `install.sh`/`install.bat` read `MIN_VERSION` and fail
 the install if the downloaded asset is older, and `tests/rodney/test.sh` fails the suite.
