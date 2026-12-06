@@ -131,6 +131,9 @@ cat > "$FIXTURE" <<'HTML'
 <body><h1>Fixture Head</h1><p>one</p></body></html>
 HTML
 
+# own session — the suite must not drive the shared global browser (the thing
+# the skill tells agents never to do). RODNEY_SESSION routes every call below.
+export RODNEY_SESSION="skill-suite-$$"
 rodney start 2>&1 | tail -1 || true
 sleep 1
 
@@ -152,8 +155,10 @@ rodney screenshot "$SCREENSHOT_PATH" 2>&1 | tail -1 || true
 assert "screenshot file exists" "[ -f \"$SCREENSHOT_PATH\" ]"
 assert "screenshot has content" "[ -f \"$SCREENSHOT_PATH\" ] && [ \$(wc -c < \"$SCREENSHOT_PATH\" 2>/dev/null || echo 0) -gt 1000 ]"
 
-# Stop
+# Stop + prune our own session dir (start does this for dead ones too)
 rodney stop 2>&1 | tail -1 || true
+rodney sessions prune >/dev/null 2>&1 || true
+unset RODNEY_SESSION
 
 # Cleanup
 rm -f "$SCREENSHOT_PATH"
@@ -218,8 +223,15 @@ assert "scroll moves the page"             "[ "${SY:-0}" -ge 1000 ] 2>/dev/null"
 
 # console capture: collector + buffered read
 rodney $S console-start >/dev/null 2>&1
-rodney $S js 'console.log("captured-marker-42")' >/dev/null 2>&1 && sleep 0.5
-CON_OUT=$(rodney $S console 2>/dev/null)
+rodney $S js 'console.log("captured-marker-42")' >/dev/null 2>&1
+# the collector is async (helper process + buffer file) — poll up to 5s instead
+# of a fixed sleep that flakes under load (seen 2026-12-06: 0.5s too short)
+CON_OUT=""
+for _ in 1 2 3 4 5 6 7 8 9 10; do
+  CON_OUT=$(rodney $S console 2>/dev/null)
+  echo "$CON_OUT" | grep -q 'captured-marker-42' && break
+  sleep 0.5
+done
 assert "console collector captures logs"   "echo '$CON_OUT' | grep -q 'captured-marker-42'"
 rodney $S console-stop >/dev/null 2>&1
 
@@ -280,6 +292,29 @@ assert "cleanup detects rod-managed binary" "grep -q 'cache/rod/browser' scripts
 assert "cleanup sweeps stale rod temp dirs" "grep -q 'stale_rod_temp_dirs' scripts/rodney-cleanup.sh"
 assert "cleanup never kills managed sessions" "grep -q 'managed_pids' scripts/rodney-cleanup.sh"
 echo ""
+
+# ── 15. Fork features (0.13.1+): sessions, watch/unwatch, login ─────
+echo "[15] Fork features (sessions / watch / login)..."
+export RODNEY_SESSION="skill-suite-fork-$$"
+rodney start >/dev/null 2>&1 || true
+assert "sessions lists our session as alive" "rodney sessions | grep -q 'skill-suite-fork-$$ alive'"
+assert "watch brings window on screen"      "rodney watch 2>&1 | grep -q 'on screen'"
+assert "unwatch minimizes again"            "rodney unwatch 2>&1 | grep -q 'hidden'"
+# login round-trip on the local fixture (no network, no real secret)
+# a cookie needs a domain — file:// has none (Chrome: "Invalid cookie fields").
+# localhost works without a server: cookie-set is CDP-side, no response needed.
+rodney cookie-set suite "sid-probe-$$" --domain localhost --path / >/dev/null 2>&1 || true
+assert "login save writes a state file"     "rodney login save suite-probe 2>&1 | grep -q 'Saved login'"
+assert "login state file is 0600"           "[ \"\$(stat -f '%Lp' \"\$HOME/.rodney-sessions/skill-suite-fork-$$/logins/suite-probe.json\" 2>/dev/null)\" = '600' ]"
+assert "login list names it, never the value" "rodney login list 2>&1 | grep -q 'suite-probe' && ! rodney login list 2>&1 | grep -q 'sid-probe-$$'"
+assert "login drop removes it"              "rodney login drop suite-probe 2>&1 | grep -q 'Dropped'"
+rodney stop >/dev/null 2>&1 || true
+# stop kills Chrome asynchronously; prune (correctly) keeps a dir whose PID
+# still answers. Wait for the exit so the prune below actually collects it.
+for _ in 1 2 3 4 5 6 7 8 9 10; do pgrep -f "rodney-sessions/skill-suite-fork-$$" >/dev/null || break; sleep 0.3; done
+rodney sessions prune >/dev/null 2>&1 || true
+unset RODNEY_SESSION
+assert "fork-feature session dir pruned" "[ ! -d \"$HOME/.rodney-sessions/skill-suite-fork-$$\" ]"
 
 # ── Summary ──────────────────────────────────────────────────────────
 echo ""

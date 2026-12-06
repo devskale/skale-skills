@@ -32,7 +32,7 @@ rodney stop                               # 5. ALWAYS stop when done
 
 **Important:**
 - Call each command as a separate bash invocation (e.g. `rodney start`, then `rodney open <url>`, etc.)
-- **Always `rodney stop`** when finished — otherwise Chrome runs forever
+- **Always `rodney stop`** when finished — otherwise Chrome runs until the next `start` sweeps it (minimized, 100–500 MB)
 - Combine start → open → waitstable → work → stop in every workflow
 - Other lifecycle commands: `rodney connect <host:port>` (attach to an already-running Chrome on a debug port), `rodney status` (browser info + active page)
 - **Name your session** when other agents might run rodney too: `export RODNEY_SESSION=<task>` once (per script / agent pane) — every call is routed, or `rodney --session <task> …` per command (flag wins). Without it everything shares ONE global browser — another agent's `stop` kills your work. `rodney sessions` lists them, `rodney sessions prune` clears dead dirs.
@@ -112,8 +112,8 @@ Always: `rodney start` → work → `rodney stop`. Self-discover commands with `
 ## Quick Start
 
 ```bash
-rodney start                          # Launch headless Chrome
-rodney start --show                   # Launch visible Chrome (for debugging)
+rodney start                          # Launch Chrome — hidden (minimized on macOS), no screen, no focus
+rodney start --show                   # Launch visible from the start (rare — prefer start + `rodney watch`)
 rodney open https://example.com       # Navigate
 rodney text "h1"                      # Extract text
 rodney screenshot page.png            # Screenshot
@@ -125,7 +125,7 @@ rodney stop                           # Shut down
 These three overlap; pick by whether you need the user's **real session** or a **clean
 isolated browser**:
 
-- **Real session on macOS, zero setup** → **`surf`** (AppleScript into their visible Chrome).
+- **Real session on macOS, zero setup** → **`surf`** (AppleScript into the user's own Chrome — uses their logins, their tabs, visible).
 - **Real session on any OS, or deep debug (console/network/perf)** → **`chrome-devtools-mcp`**.
 - **Fresh isolated headless browser for scraping/forms/PDFs/a11y/CI** → **`rodney`** (this skill).
 
@@ -159,6 +159,9 @@ rodney pages [--json] · page <index|t:id> · newpage [url] · closepage
 # cookies + portable logins
 rodney cookie-set <n> <v> · cookie-get [n] [--json] · cookie-clear [--domain d]
 rodney login save|load|list|drop <name>   # cookies + localStorage → named file, 0600
+# sessions + window
+rodney sessions [prune]   # list alive/dead; prune removes dead dirs (start does too)
+rodney watch · unwatch      # show / hide (minimize) the session window — runtime, any time
 # assertions (exit 1 on failure)
 rodney exists <sel> · visible <sel> · count <sel> · assert <expr> [expected]
 ```

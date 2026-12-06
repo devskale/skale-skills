@@ -93,6 +93,15 @@ Attach to an already-running Chrome's remote debug port instead of launching one
 rodney connect 127.0.0.1:9222
 ```
 
+### `rodney sessions [prune]`
+
+List all named sessions (alive/dead, PID, age). `prune` removes dirs of dead sessions — never a live one.
+
+```bash
+rodney sessions
+rodney sessions prune
+```
+
 ### `rodney start [--show] [--insecure|-k] [--incognito] [--local]`
 
 Launch Chrome (headless by default) and save the connection state. Other rodney commands reuse this browser.
@@ -123,6 +132,23 @@ Shut down Chrome, the auth proxy, the console collector; clear session state.
 
 ```bash
 rodney stop
+```
+
+### `rodney unwatch`
+
+Minimize the window again (Dock, no screen, no focus; TAL-safe).
+
+```bash
+rodney unwatch
+```
+
+### `rodney watch`
+
+Bring this session's window on screen (macOS app-mode sessions start minimized so agents never disturb you). Runtime decision — no launch flag needed.
+
+```bash
+rodney watch
+rodney --session perf watch
 ```
 
 ## Console
@@ -194,6 +220,17 @@ Set a cookie. Defaults to the current page's URL/domain.
 
 ```bash
 rodney cookie-set session abc123
+```
+
+### `rodney login save|load|list|drop <name>`
+
+Portable login state: save/restore cookies + localStorage of this session as a named file (<stateDir>/logins/<name>.json, 0600). Log in once, reuse in CI, on another Mac, in a fresh --incognito. Files hold live tokens — never print them.
+
+```bash
+rodney login save klark0
+rodney login load klark0
+rodney login list
+rodney login drop klark0
 ```
 
 ## Debugging
