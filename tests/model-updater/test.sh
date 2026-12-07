@@ -159,6 +159,10 @@ sys.exit(0 if doc["provider"] == "unii-live" and doc["add"] == ["kilo@delta", "t
 PY7
     then ok; else bad "plan --json (stdout must carry the JSON): $(tail -2 "$W7/json.out" | tr '\n' ' ')"; fi
 
+    # --dry: an apply that computes everything and writes nothing
+    run_sync dry "apply --dry"
+    if [ "$(cat "$W7/dry.rc")" = "0" ] && grep -q "provider 'unii-live': current=0 proposed=2" "$W7/dry.err" && grep -q '^\[DRY-RUN\] — nothing written' "$W7/dry.err" && ! grep -q '✅ merged' "$W7/dry.err" && [ "$(store_has '\"unii-live\"')" = "no" ]; then ok; else bad "apply --dry must behave as plan: $(grep -v -e 'No models available' -e 'providers.md' -e 'models.md' "$W7/dry.err" | tail -6 | tr '\n' '|')"; fi
+
     run_sync apply apply
     if [ "$(cat "$W7/apply.rc")" = "0" ] && grep -q '✅ merged 2 models into' "$W7/apply.err" && [ "$(store_has 'tu@alpha')" = "yes" ] && [ "$(store_has 'kilo@delta')" = "yes" ]; then ok; else bad "apply: $(grep -v -e 'No models available' -e 'providers.md' -e 'models.md' "$W7/apply.err" | head -8 | tr '\n' '|')"; fi
     if grep -q 'dummy-not-a-secret' "$W7/apply.out" "$W7/apply.err" "$A7/models-store.json"; then bad "the credential leaked into output or store"; else ok; fi

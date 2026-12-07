@@ -425,9 +425,11 @@ export default function (pi: ExtensionAPI) {
 	};
 
 	pi.registerCommand("model-sync", {
-		description: "Refresh the curated model catalog: /model-sync [plan|apply|explain <id>|import-excludes <path>] [--only a,b] [--access free|paid|any] [--probe] [--refresh-alias] [--json] [--write]",
+		description: "Refresh the curated model catalog: /model-sync [plan|apply|explain <id>|import-excludes <path>] [--dry] [--only a,b] [--access free|paid|any] [--probe] [--refresh-alias] [--json] [--write]",
 		handler: async (args, ctx) => {
 			const { command, argument, flags } = parseSyncArgs(args);
+			// --dry: an `apply` runs as the plan; an `import-excludes` never writes.
+			if (flags.dry) flags.write = false;
 			const effective = withOverrides(liveConfig(), { only: flags.only, access: flags.access });
 			const registry = ctx.modelRegistry;
 			const livePrevious = (): PiModelLike[] => {
@@ -496,7 +498,8 @@ export default function (pi: ExtensionAPI) {
 				state.progress = [];
 				try {
 					const selection = await computeSelection({ ...baseDeps(), config: effective }, { previousList: livePrevious(), signal: ctx.signal, apiKey: reusedKey });
-					emit(ctx, renderSelection({ report: selection.report, proposedCount: selection.models.length }, livePrevious().length, effective, flags, state.progress, false).join("\n"), flags.json);
+					const body = renderSelection({ report: selection.report, proposedCount: selection.models.length }, livePrevious().length, effective, flags, state.progress, false).join("\n");
+					emit(ctx, flags.dry && !flags.json ? `${body}\n\n[DRY-RUN] — nothing written (drop --dry to apply)` : body, flags.json);
 				} catch (error) {
 					fail(ctx, reportError(error));
 				}

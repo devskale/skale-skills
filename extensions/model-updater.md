@@ -1,6 +1,6 @@
 # model-updater — pi-nativer Modell-Katalog mit Feature-Parität zum Python-Updater
 
-**Status:** S0–S9 erledigt (2026-12-07) · S10 (Ship) offen · liegt in `extensions/` · liegt in `extensions/` und fährt damit im
+**Status:** S0–S9 erledigt, S10 lokal committet (`e8d88be`, Push offen) · 2026-12-07 · liegt in `extensions/` · liegt in `extensions/` und fährt damit im
 skale-skills-Paket (`package.json` → `pi.extensions: ["./extensions/*.ts"]`).
 
 ## 0. Entscheidungen (User, 2026-12-07)
@@ -122,6 +122,9 @@ Dependency Injection. Config: `<agent-dir>/model-updater.json` — hier nur mit 
 | `/model-sync [plan\|apply\|explain …]` | ja, `force` | in der Session |
 | `pi -p "/model-sync apply" --no-session` | ja, `force` | headless, Cron, jeder Host — das CLI-Äquivalent zu `pi update --models` |
 
+`--dry` (oder `--dry-run`) macht aus `apply` den Plan: alles wird gerechnet, nichts geschrieben — für die
+Finger, die `apply` zuerst getippt haben. Ein `import-excludes --dry` schreibt ebenfalls nie.
+
 ## 5. Schritte
 
 Jeder Schritt hat eine Sonde; angehakt erst, wenn sie grün ist.
@@ -179,7 +182,7 @@ Jeder Schritt hat eine Sonde; angehakt erst, wenn sie grün ist.
   Diff der Pläne (Erwartung: identisch); ein Chat-Roundtrip mit einem freien Modell.
   Sonde: Diff leer · Chat antwortet · Store hat `unii-live`.
 
-- [ ] **S10 — Ship + Abschluss** · `uv run index-skills.py` · `bash scripts/check.sh --full` ·
+- [ ] **S10 — Ship + Abschluss** · *(lokal committet: `e8d88be` auf `main`, 31 Dateien, Fast-Gate grün; offen: Push + `pi update` nach User-Go, Upstream-Issue, Retro)* · `uv run index-skills.py` ✓ · `bash scripts/check.sh --full` ✓ ·
   Commit via `git commit -F <datei>`, nur eigene Pfade · Push · `pi update git:github.com/devskale/skale-skills`
   · `bash scripts/extension-drift.sh` · Lektionen nach CODING_RULES/docs · dieser Plan schrumpft
   auf die Doku · Upstream: Issue „`pi update --models` lädt keine Extensions" prüfen/anlegen.
@@ -198,6 +201,10 @@ Regeln: `$(mktemp -d)`, kein `ok` ohne `then/else`, keine Annahme über Drittanb
 
 ## 7. Offene Entscheidungen
 
+- **Push + `pi update git:github.com/devskale/skale-skills`:** der Commit liegt lokal auf `main`
+  (ahead 1, Fast-Route frei). Mit dem Push fährt die Extension für jeden Installateur — ohne Config
+  unsichtbar. Wartet auf das ausdrückliche Go (User-Regel: nichts nach außen ohne Freigabe).
+
 - `--select`-Parität: `ui.custom`-Checklist bauen oder bei pi-`enabledModels` lassen?
 - Mirror-Provider-Namen in der Parallel-Phase: **entschieden** — Mirrors bleiben in der Live-Config
   aus (die Namen `tu`/`unii-decision` tragen die statischen Blöcke); Logik portiert und über echtes pi
@@ -208,6 +215,16 @@ Regeln: `$(mktemp -d)`, kein `ok` ohne `then/else`, keine Annahme über Drittanb
 ## 8. Log
 
 _(datierte Ergebnisse der Sonden, neueste zuerst)_
+
+**2026-12-07 — S10 (teilweise): Commit `e8d88be`** auf `main` (31 Dateien, nur eigene Pfade; die
+untracked Dateien anderer Sessions — `SKILL-NAMES.md`, `docs/dynamic-toggling.md`,
+`docs/firecrawl-local.md`, `extensions/xmodel.ts.bak`, `skills/tts-prep/`, `tests/tts-prep/` —
+bleiben liegen). Fast-Gate grün, keine Attributions-Zeilen. **Volle Regression: 5 rote Suiten, keine
+davon von dieser Änderung** — auf einem sauberen `HEAD`-Worktree (1a132c5, vor dem Commit) equally
+rot: `d2` („SKILL.md under 100 lines", 101 Zeilen, seit 3bf359f), `loud-failures`
+(`skills/skillbert/…/groups.py:94` schluckt `except OSError`), `link-agents` (2 Asserts), `web-search`
+(„fallback probe failed", live); `tts-prep` ist untracked WIP einer anderen Session. `model-updater`
+grün. Diese gehören in eigene Commits/Kanban-Issues, nicht in diesen.
 
 **2026-12-07 — S9 Live-Parität (echtes Gateway, echtes Agent-Dir):** `/model-sync plan --json` und der
 Python-Trockenlauf aus derselben Minute sind **identisch**: current 46 → proposed 49, +7 −4 ~1 =42,
