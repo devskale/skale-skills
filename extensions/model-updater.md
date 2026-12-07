@@ -212,16 +212,35 @@ Regeln: `$(mktemp -d)`, kein `ok` ohne `then/else`, keine Annahme über Drittanb
 - **Upstream:** das Issue existiert bereits — earendil-works/pi#12248 („`pi update --models` skips
   providers that built-in extensions …", am 17.11.2026 als Duplikat geschlossen). Kein neues Issue.
 
-- `--select`-Parität: `ui.custom`-Checklist bauen oder bei pi-`enabledModels` lassen?
-- Mirror-Provider-Namen in der Parallel-Phase: **entschieden** — Mirrors bleiben in der Live-Config
-  aus (die Namen `tu`/`unii-decision` tragen die statischen Blöcke); Logik portiert und über echtes pi
-  getestet (`tu-live`, `dec-live`). Mit dem Umstieg: `seedFrom` auf `unii`, Mirrors namentlich ändern.
+- `--select`-Parität: `ui.custom`-Checklist bauen oder bei pi-`enabledModels` lassen? (offen)
+- **Korrektur 2026-12-07:** die Behauptung „`unii/tu@deepseek-v4-flash-284b` steht in `enabledModels`"
+  war falsch — die Id stand nur in `modelThinkingLevels` (Eintrag entfernt, Backup
+  `settings.json.bak-pre-thinkinglevels-…`); **kein** `enabledModels`-Eintrag verweist auf ein
+  ungeladenes Modell (auch die drei `anthropic/…` nicht: die laden aus dem pi.dev-Store, meine
+  Prüfung sah nur `models.json`).
+- Mirror-Provider in der Parallel-Phase: **entschieden** — der Modell-Spiegel läuft live als
+  `tu-live` (eigener Name, eigene Credential `piAuth: "tu"`, TU-Endpunkt, 5 Modelle mit den kuratierten
+  Fakten). Der Classifier-Spiegel bleibt aus: `unii-decision` + `decision-classifier.ts` stellen
+  `hab@LiquidAI/d1-2B` bereits — ein zweiter Provider desselben Modells wäre nur Rauschen. Mit dem
+  Umstieg entfallen die statischen Blöcke, dann heißen die Spiegel `tu`/`unii-decision`.
 - Headless-Cron (`pi -p "/model-sync apply"`): **entschieden** — der dokumentierte Weg, bis
   `pi update --models` Extensions lädt (Ausgabe: Menschliches auf stderr, `--json` auf stdout).
 
 ## 8. Log
 
 _(datierte Ergebnisse der Sonden, neueste zuerst)_
+
+**2026-12-07 — „fix all":** fünf vorbestehend rote Suiten grün, jeweils an der Ursache (Commits
+`48d92d1`/`3e28bef`, gepusht, Paket `3e28bef`): `d2` 101 → 99 Zeilen (Absatz umgebrochen, Inhalt
+gleich); `skillbert` verschluckte `except OSError` beim Sandbox-Aufräumen → `FileNotFoundError` ist
+der loud-ok-Fall, jeder andere `OSError` landet in `notices`; `link-agents` zählte hartkodiert 13 —
+jetzt wie das Skript `skills/<name>/SKILL.md`; `web-search` [11] erwartete „gleich diesem Checkout" —
+Vertrag ist „erstes existierendes Probe-Ziel" (pi hält seine eigene Paketkopie); `check.sh --full`
+ überspringt untracked Suite-Verzeichnisse (WIP anderer Sessions) mit WARN statt FAIL. Modell-Spiegel
+`tu-live` live (eigene Credential je Mirror: `apiKeyEnv`/`existingApiKeyFrom`/`piAuth`); Probe
+live: 82 s, 5 ok / 0 dead / 3 flaky-degraded; `unii-live` 50 Modelle. **Volle Regression auf
+`3e28bef`: RESULT: PASS, exit 0** — 28 Suiten ok, drei ehrliche WARNs (`rodney`, `surf`: Live-Browser
+ohne `LIVE_OK=1`; `tts-prep`: untracked WIP). Erstmals seit Wochen ist `check.sh --full` wieder grün.
 
 **2026-12-07 — S10 Ship:** `git push --dry-run` sauber (Fast-Forward, Pre-Push-Ladder grün), dann
 `1a132c5..8f6bad9` gepusht, `pi update` (Paketkopie auf `8f6bad9`, 7/7 Dateien identisch), Aktivierung
