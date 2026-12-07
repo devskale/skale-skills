@@ -1,0 +1,20 @@
+{
+ "providers": {
+  "tu": {
+   "models": [
+    {
+     "id": "nested-a",
+     "context_window": 1000,
+     "cost": {
+      "input": 0,
+      "output": 0
+     }
+    },
+    {
+     "id": "",
+     "context_window": 5
+    }
+   ]
+  }
+ }
+}

@@ -1,0 +1,986 @@
+[
+ {
+  "id": "cohere@command-a-plus-05-2026",
+  "name": "Command A Plus",
+  "reasoning": true,
+  "input": [
+   "text",
+   "image"
+  ],
+  "contextWindow": 436000,
+  "maxTokens": 64000,
+  "cost": {
+   "input": 0,
+   "output": 0,
+   "cacheRead": 0,
+   "cacheWrite": 0
+  },
+  "compat": {
+   "maxTokensField": "max_tokens"
+  },
+  "capabilities": {
+   "tool_call": true,
+   "structured_output": true
+  }
+ },
+ {
+  "id": "hab@qwen3.6-35b",
+  "name": "Qwen3.6-35B A3B (dgx lokal)",
+  "reasoning": true,
+  "input": [
+   "text",
+   "image"
+  ],
+  "contextWindow": 131072,
+  "maxTokens": 32768,
+  "cost": {
+   "input": 0,
+   "output": 0,
+   "cacheRead": 0,
+   "cacheWrite": 0
+  },
+  "compat": {
+   "maxTokensField": "max_tokens"
+  }
+ },
+ {
+  "id": "kilo@baidu/ernie-5.5-flash-preview:free",
+  "name": "Baidu: ERNIE-5.5-Flash-Preview (free)",
+  "reasoning": true,
+  "input": [
+   "text"
+  ],
+  "contextWindow": 1024000,
+  "maxTokens": 921600,
+  "cost": {
+   "input": 0,
+   "output": 0,
+   "cacheRead": 0,
+   "cacheWrite": 0
+  },
+  "compat": {
+   "maxTokensField": "max_tokens"
+  }
+ },
+ {
+  "id": "kilo@kilo-auto/free",
+  "name": "Kilo Auto Free (server-side routed)",
+  "reasoning": true,
+  "input": [
+   "text"
+  ],
+  "contextWindow": 256000,
+  "maxTokens": 32768,
+  "cost": {
+   "input": 0,
+   "output": 0,
+   "cacheRead": 0,
+   "cacheWrite": 0
+  },
+  "compat": {
+   "maxTokensField": "max_tokens"
+  }
+ },
+ {
+  "id": "kilo@liquid/lfm-3-1.7b:free",
+  "name": "LiquidAI: LFM3-1.7B (free)",
+  "reasoning": true,
+  "input": [
+   "text"
+  ],
+  "contextWindow": 262144,
+  "maxTokens": 8192,
+  "cost": {
+   "input": 0,
+   "output": 0,
+   "cacheRead": 0,
+   "cacheWrite": 0
+  },
+  "compat": {
+   "maxTokensField": "max_tokens"
+  }
+ },
+ {
+  "id": "kilo@nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
+  "name": "Nemotron 3 Nano Omni 30B (Free via Kilo)",
+  "reasoning": true,
+  "input": [
+   "text",
+   "image"
+  ],
+  "contextWindow": 256000,
+  "maxTokens": 65536,
+  "cost": {
+   "input": 0,
+   "output": 0,
+   "cacheRead": 0,
+   "cacheWrite": 0
+  },
+  "compat": {
+   "maxTokensField": "max_tokens"
+  }
+ },
+ {
+  "id": "kilo@nvidia/nemotron-3-ultra-550b-a55b:free",
+  "name": "Nemotron 3 Ultra 550B (Free via Kilo)",
+  "reasoning": true,
+  "input": [
+   "text"
+  ],
+  "contextWindow": 1000000,
+  "maxTokens": 65536,
+  "cost": {
+   "input": 0,
+   "output": 0,
+   "cacheRead": 0,
+   "cacheWrite": 0
+  },
+  "compat": {
+   "maxTokensField": "max_tokens"
+  }
+ },
+ {
+  "id": "kilo@nvidia/nemotron-3.5-lightning:free",
+  "name": "NVIDIA: Nemotron 3.5 Lightning (free)",
+  "reasoning": true,
+  "input": [
+   "text"
+  ],
+  "contextWindow": 1000000,
+  "maxTokens": 65536,
+  "cost": {
+   "input": 0,
+   "output": 0,
+   "cacheRead": 0,
+   "cacheWrite": 0
+  },
+  "compat": {
+   "maxTokensField": "max_tokens"
+  }
+ },
+ {
+  "id": "kilo@nvidia/nemotron-3.5-super-vl:free",
+  "name": "NVIDIA: Nemotron 3.5 Super VL (free)",
+  "reasoning": true,
+  "input": [
+   "text",
+   "image"
+  ],
+  "contextWindow": 1000000,
+  "maxTokens": 131072,
+  "cost": {
+   "input": 0,
+   "output": 0,
+   "cacheRead": 0,
+   "cacheWrite": 0
+  },
+  "compat": {
+   "maxTokensField": "max_tokens"
+  }
+ },
+ {
+  "id": "kilo@openrouter/free",
+  "name": "OpenRouter Free Models Router (via Kilo)",
+  "reasoning": true,
+  "input": [
+   "text",
+   "image"
+  ],
+  "contextWindow": 131072,
+  "maxTokens": 32768,
+  "cost": {
+   "input": 0,
+   "output": 0,
+   "cacheRead": 0,
+   "cacheWrite": 0
+  },
+  "compat": {
+   "maxTokensField": "max_tokens"
+  }
+ },
+ {
+  "id": "kilo@particle-ai/particle-1:free",
+  "name": "Particle AI: Particle-1 (free)",
+  "reasoning": true,
+  "input": [
+   "text",
+   "image"
+  ],
+  "contextWindow": 1048576,
+  "maxTokens": 943718,
+  "cost": {
+   "input": 0,
+   "output": 0,
+   "cacheRead": 0,
+   "cacheWrite": 0
+  },
+  "compat": {
+   "maxTokensField": "max_tokens"
+  }
+ },
+ {
+  "id": "kilo@recursive/flint-v1.1:free",
+  "name": "Recursive: Flint 1.1 (free)",
+  "reasoning": true,
+  "input": [
+   "text"
+  ],
+  "contextWindow": 262144,
+  "maxTokens": 235929,
+  "cost": {
+   "input": 0,
+   "output": 0,
+   "cacheRead": 0,
+   "cacheWrite": 0
+  },
+  "compat": {
+   "maxTokensField": "max_tokens"
+  }
+ },
+ {
+  "id": "kilo@scaledown/toolcall:free",
+  "name": "ScaleDown: Toolcall (free)",
+  "reasoning": false,
+  "input": [
+   "text"
+  ],
+  "contextWindow": 1000000,
+  "maxTokens": 900000,
+  "cost": {
+   "input": 0,
+   "output": 0,
+   "cacheRead": 0,
+   "cacheWrite": 0
+  },
+  "compat": {
+   "maxTokensField": "max_tokens"
+  }
+ },
+ {
+  "id": "kilo@stealth/glyph-cluster",
+  "name": "Stealth: Glyph Cluster (free)",
+  "reasoning": true,
+  "input": [
+   "text"
+  ],
+  "contextWindow": 256000,
+  "maxTokens": 256000,
+  "cost": {
+   "input": 0,
+   "output": 0,
+   "cacheRead": 0,
+   "cacheWrite": 0
+  },
+  "compat": {
+   "maxTokensField": "max_tokens"
+  }
+ },
+ {
+  "id": "mistral@magistral-small-latest",
+  "name": "mistral-small-2603",
+  "reasoning": true,
+  "input": [
+   "text",
+   "image"
+  ],
+  "contextWindow": 262144,
+  "maxTokens": 32768,
+  "cost": {
+   "input": 0,
+   "output": 0,
+   "cacheRead": 0,
+   "cacheWrite": 0
+  },
+  "compat": {
+   "maxTokensField": "max_tokens"
+  },
+  "capabilities": {
+   "tool_call": true
+  }
+ },
+ {
+  "id": "mistral@mistral-code-fim-latest",
+  "name": "codestral-2508",
+  "reasoning": false,
+  "input": [
+   "text"
+  ],
+  "contextWindow": 256000,
+  "maxTokens": 32768,
+  "cost": {
+   "input": 0,
+   "output": 0,
+   "cacheRead": 0,
+   "cacheWrite": 0
+  },
+  "compat": {
+   "maxTokensField": "max_tokens"
+  },
+  "capabilities": {
+   "tool_call": true
+  }
+ },
+ {
+  "id": "mistral@mistral-code-latest",
+  "name": "codestral-2508",
+  "reasoning": false,
+  "input": [
+   "text"
+  ],
+  "contextWindow": 256000,
+  "maxTokens": 32768,
+  "cost": {
+   "input": 0,
+   "output": 0,
+   "cacheRead": 0,
+   "cacheWrite": 0
+  },
+  "compat": {
+   "maxTokensField": "max_tokens"
+  },
+  "capabilities": {
+   "tool_call": true
+  }
+ },
+ {
+  "id": "mistral@mistral-medium-3",
+  "name": "mistral-medium-latest",
+  "reasoning": true,
+  "input": [
+   "text",
+   "image"
+  ],
+  "contextWindow": 262144,
+  "maxTokens": 32768,
+  "cost": {
+   "input": 0,
+   "output": 0,
+   "cacheRead": 0,
+   "cacheWrite": 0
+  },
+  "compat": {
+   "maxTokensField": "max_tokens"
+  },
+  "capabilities": {
+   "tool_call": true
+  }
+ },
+ {
+  "id": "mistral@mistral-medium-3-5",
+  "name": "mistral-medium-latest",
+  "reasoning": true,
+  "input": [
+   "text",
+   "image"
+  ],
+  "contextWindow": 262144,
+  "maxTokens": 32768,
+  "cost": {
+   "input": 0,
+   "output": 0,
+   "cacheRead": 0,
+   "cacheWrite": 0
+  },
+  "compat": {
+   "maxTokensField": "max_tokens"
+  },
+  "capabilities": {
+   "tool_call": true
+  }
+ },
+ {
+  "id": "mistral@mistral-medium-3.5",
+  "name": "mistral-medium-latest",
+  "reasoning": true,
+  "input": [
+   "text",
+   "image"
+  ],
+  "contextWindow": 262144,
+  "maxTokens": 32768,
+  "cost": {
+   "input": 0,
+   "output": 0,
+   "cacheRead": 0,
+   "cacheWrite": 0
+  },
+  "compat": {
+   "maxTokensField": "max_tokens"
+  },
+  "capabilities": {
+   "tool_call": true
+  }
+ },
+ {
+  "id": "mistral@mistral-vibe-cli-fast",
+  "name": "mistral-small-2603",
+  "reasoning": true,
+  "input": [
+   "text",
+   "image"
+  ],
+  "contextWindow": 262144,
+  "maxTokens": 32768,
+  "cost": {
+   "input": 0,
+   "output": 0,
+   "cacheRead": 0,
+   "cacheWrite": 0
+  },
+  "compat": {
+   "maxTokensField": "max_tokens"
+  },
+  "capabilities": {
+   "tool_call": true
+  }
+ },
+ {
+  "id": "mistral@mistral-vibe-cli-latest",
+  "name": "mistral-medium-latest",
+  "reasoning": true,
+  "input": [
+   "text",
+   "image"
+  ],
+  "contextWindow": 262144,
+  "maxTokens": 32768,
+  "cost": {
+   "input": 0,
+   "output": 0,
+   "cacheRead": 0,
+   "cacheWrite": 0
+  },
+  "compat": {
+   "maxTokensField": "max_tokens"
+  },
+  "capabilities": {
+   "tool_call": true
+  }
+ },
+ {
+  "id": "mistral@mistral-vibe-cli-with-tools",
+  "name": "mistral-medium-latest",
+  "reasoning": true,
+  "input": [
+   "text",
+   "image"
+  ],
+  "contextWindow": 262144,
+  "maxTokens": 32768,
+  "cost": {
+   "input": 0,
+   "output": 0,
+   "cacheRead": 0,
+   "cacheWrite": 0
+  },
+  "compat": {
+   "maxTokensField": "max_tokens"
+  },
+  "capabilities": {
+   "tool_call": true
+  }
+ },
+ {
+  "id": "opencode@big-pickle",
+  "name": "Big Pickle",
+  "reasoning": true,
+  "input": [
+   "text"
+  ],
+  "contextWindow": 200000,
+  "maxTokens": 32000,
+  "cost": {
+   "input": 0,
+   "output": 0,
+   "cacheRead": 0,
+   "cacheWrite": 0
+  },
+  "compat": {
+   "maxTokensField": "max_tokens"
+  },
+  "capabilities": {
+   "tool_call": true
+  }
+ },
+ {
+  "id": "opencode@deepseek-v4.1-flash-free",
+  "name": "DeepSeek V4.1 Flash Free",
+  "reasoning": true,
+  "input": [
+   "text",
+   "image"
+  ],
+  "contextWindow": 200000,
+  "maxTokens": 32000,
+  "cost": {
+   "input": 0,
+   "output": 0,
+   "cacheRead": 0,
+   "cacheWrite": 0
+  },
+  "compat": {
+   "maxTokensField": "max_tokens"
+  },
+  "capabilities": {
+   "tool_call": true
+  }
+ },
+ {
+  "id": "opencode@hy4-flash-free",
+  "name": "Hy4 flash Free",
+  "reasoning": true,
+  "input": [
+   "text",
+   "image"
+  ],
+  "contextWindow": 1048576,
+  "maxTokens": 65536,
+  "cost": {
+   "input": 0,
+   "output": 0,
+   "cacheRead": 0,
+   "cacheWrite": 0
+  },
+  "compat": {
+   "maxTokensField": "max_tokens"
+  }
+ },
+ {
+  "id": "opencode@iceman-free",
+  "name": "iceman-free",
+  "reasoning": true,
+  "input": [
+   "text"
+  ],
+  "contextWindow": 262144,
+  "maxTokens": 131072,
+  "cost": {
+   "input": 0,
+   "output": 0,
+   "cacheRead": 0,
+   "cacheWrite": 0
+  },
+  "compat": {
+   "maxTokensField": "max_tokens"
+  }
+ },
+ {
+  "id": "opencode@mimo-v2.6-flash-free",
+  "name": "MiMo-V2.6-Flash Free",
+  "reasoning": true,
+  "input": [
+   "text",
+   "image"
+  ],
+  "contextWindow": 200000,
+  "maxTokens": 32000,
+  "cost": {
+   "input": 0,
+   "output": 0,
+   "cacheRead": 0,
+   "cacheWrite": 0
+  },
+  "compat": {
+   "maxTokensField": "max_tokens"
+  },
+  "capabilities": {
+   "tool_call": true
+  }
+ },
+ {
+  "id": "opencode@nemotron-3.5-lightning-free",
+  "name": "Nemotron 3.5 Lightning Free",
+  "reasoning": true,
+  "input": [
+   "text"
+  ],
+  "contextWindow": 262144,
+  "maxTokens": 262144,
+  "cost": {
+   "input": 0,
+   "output": 0,
+   "cacheRead": 0,
+   "cacheWrite": 0
+  },
+  "compat": {
+   "maxTokensField": "max_tokens"
+  },
+  "capabilities": {
+   "tool_call": true
+  }
+ },
+ {
+  "id": "opencode@nemotron-3.5-super-vl-free",
+  "name": "nemotron-3.5-super-vl-free",
+  "reasoning": true,
+  "input": [
+   "text",
+   "image"
+  ],
+  "contextWindow": 1048576,
+  "maxTokens": 131072,
+  "cost": {
+   "input": 0,
+   "output": 0,
+   "cacheRead": 0,
+   "cacheWrite": 0
+  },
+  "compat": {
+   "maxTokensField": "max_tokens"
+  },
+  "capabilities": {
+   "tool_call": true
+  }
+ },
+ {
+  "id": "opencode@seaglass-alpha-free",
+  "name": "seaglass-alpha-free",
+  "reasoning": true,
+  "input": [
+   "text"
+  ],
+  "contextWindow": 1048576,
+  "maxTokens": 131072,
+  "cost": {
+   "input": 0,
+   "output": 0,
+   "cacheRead": 0,
+   "cacheWrite": 0
+  },
+  "compat": {
+   "maxTokensField": "max_tokens"
+  }
+ },
+ {
+  "id": "pollinations@community/Brybod123/bryllm-qwen35-08b",
+  "name": "Qwen3.5 0.8B",
+  "reasoning": true,
+  "input": [
+   "text"
+  ],
+  "contextWindow": 131072,
+  "maxTokens": 32768,
+  "cost": {
+   "input": 0,
+   "output": 0,
+   "cacheRead": 0,
+   "cacheWrite": 0
+  },
+  "compat": {
+   "maxTokensField": "max_tokens"
+  }
+ },
+ {
+  "id": "pollinations@community/Davizigjojo/FreeLLMAPI",
+  "name": "FREELLMAPI - 🆓",
+  "reasoning": true,
+  "input": [
+   "text",
+   "image"
+  ],
+  "contextWindow": 131072,
+  "maxTokens": 32768,
+  "cost": {
+   "input": 0,
+   "output": 0,
+   "cacheRead": 0,
+   "cacheWrite": 0
+  },
+  "compat": {
+   "maxTokensField": "max_tokens"
+  }
+ },
+ {
+  "id": "pollinations@community/Saauf/mistral-large-4",
+  "name": "Mistral Large 4",
+  "reasoning": true,
+  "input": [
+   "text",
+   "image"
+  ],
+  "contextWindow": 131072,
+  "maxTokens": 32768,
+  "cost": {
+   "input": 0,
+   "output": 0,
+   "cacheRead": 0,
+   "cacheWrite": 0
+  },
+  "compat": {
+   "maxTokensField": "max_tokens"
+  }
+ },
+ {
+  "id": "pollinations@community/YoannDev90/vercel-nemotron-3.5-lightning:free",
+  "name": "Nemotron 3.5 Lightning",
+  "reasoning": true,
+  "input": [
+   "text"
+  ],
+  "contextWindow": 131072,
+  "maxTokens": 32768,
+  "cost": {
+   "input": 0,
+   "output": 0,
+   "cacheRead": 0,
+   "cacheWrite": 0
+  },
+  "compat": {
+   "maxTokensField": "max_tokens"
+  }
+ },
+ {
+  "id": "pollinations@community/afanasevmylife/polyrouter",
+  "name": "polyrouter",
+  "reasoning": false,
+  "input": [
+   "text"
+  ],
+  "contextWindow": 131072,
+  "maxTokens": 32768,
+  "cost": {
+   "input": 0,
+   "output": 0,
+   "cacheRead": 0,
+   "cacheWrite": 0
+  },
+  "compat": {
+   "maxTokensField": "max_tokens"
+  }
+ },
+ {
+  "id": "pollinations@community/pegalink/jimmy",
+  "name": "Jimmy",
+  "reasoning": false,
+  "input": [
+   "text"
+  ],
+  "contextWindow": 131072,
+  "maxTokens": 32768,
+  "cost": {
+   "input": 0,
+   "output": 0,
+   "cacheRead": 0,
+   "cacheWrite": 0
+  },
+  "compat": {
+   "maxTokensField": "max_tokens"
+  }
+ },
+ {
+  "id": "pollinations@community/scriptsnsenses-sys/minimax-m3.1-flash-free",
+  "name": "MiniMax M3.1 Flash (FREE)",
+  "reasoning": true,
+  "input": [
+   "text",
+   "image"
+  ],
+  "contextWindow": 131072,
+  "maxTokens": 32768,
+  "cost": {
+   "input": 0,
+   "output": 0,
+   "cacheRead": 0,
+   "cacheWrite": 0
+  },
+  "compat": {
+   "maxTokensField": "max_tokens"
+  }
+ },
+ {
+  "id": "pollinations@community/tomdacatto/tiered-health-router",
+  "name": "tiered-health-router",
+  "reasoning": false,
+  "input": [
+   "text"
+  ],
+  "contextWindow": 131072,
+  "maxTokens": 32768,
+  "cost": {
+   "input": 0,
+   "output": 0,
+   "cacheRead": 0,
+   "cacheWrite": 0
+  },
+  "compat": {
+   "maxTokensField": "max_tokens"
+  }
+ },
+ {
+  "id": "pollinations@qwen/qwen3guard-gen-8b",
+  "name": "Qwen3Guard 8B",
+  "reasoning": false,
+  "input": [
+   "text"
+  ],
+  "contextWindow": 131072,
+  "maxTokens": 32768,
+  "cost": {
+   "input": 0,
+   "output": 0,
+   "cacheRead": 0,
+   "cacheWrite": 0
+  },
+  "compat": {
+   "maxTokensField": "max_tokens"
+  }
+ },
+ {
+  "id": "pollinations@stealth/glyph-cluster",
+  "name": "Glyph Cluster (Stealth)",
+  "reasoning": true,
+  "input": [
+   "text"
+  ],
+  "contextWindow": 131072,
+  "maxTokens": 32768,
+  "cost": {
+   "input": 0,
+   "output": 0,
+   "cacheRead": 0,
+   "cacheWrite": 0
+  },
+  "compat": {
+   "maxTokensField": "max_tokens"
+  }
+ },
+ {
+  "id": "tu@d1-3b",
+  "name": "d1-3b",
+  "reasoning": false,
+  "input": [
+   "text"
+  ],
+  "contextWindow": 131072,
+  "maxTokens": 32768,
+  "cost": {
+   "input": 0,
+   "output": 0,
+   "cacheRead": 0,
+   "cacheWrite": 0
+  },
+  "compat": {
+   "maxTokensField": "max_tokens"
+  }
+ },
+ {
+  "id": "tu@deepseek-v4-vision-exp-284b",
+  "name": "DeepSeek-V4-Flash-Vision-Exp",
+  "reasoning": true,
+  "input": [
+   "text",
+   "image"
+  ],
+  "contextWindow": 393216,
+  "maxTokens": 32000,
+  "cost": {
+   "input": 0,
+   "output": 0,
+   "cacheRead": 0,
+   "cacheWrite": 0
+  },
+  "thinkingLevelMap": {
+   "minimal": null,
+   "low": "low",
+   "medium": null,
+   "high": "high",
+   "xhigh": null,
+   "max": "max"
+  },
+  "compat": {
+   "maxTokensField": "max_tokens",
+   "thinkingFormat": "chat-template",
+   "chatTemplateKwargs": {
+    "thinking": {
+     "$var": "thinking.enabled"
+    },
+    "reasoning_effort": {
+     "$var": "thinking.effort"
+    }
+   }
+  },
+  "capabilities": {
+   "tool_call": true
+  }
+ },
+ {
+  "id": "tu@glm-5.3-744b-experimental",
+  "name": "glm-5.3-744b-experimental",
+  "reasoning": true,
+  "input": [
+   "text"
+  ],
+  "contextWindow": 262144,
+  "maxTokens": 32768,
+  "cost": {
+   "input": 0,
+   "output": 0,
+   "cacheRead": 0,
+   "cacheWrite": 0
+  },
+  "thinkingLevelMap": {
+   "minimal": null,
+   "low": "low",
+   "medium": null,
+   "high": "high",
+   "xhigh": null,
+   "max": "max"
+  },
+  "compat": {
+   "maxTokensField": "max_tokens",
+   "thinkingFormat": "chat-template",
+   "chatTemplateKwargs": {
+    "thinking": {
+     "$var": "thinking.enabled"
+    },
+    "reasoning_effort": {
+     "$var": "thinking.effort"
+    }
+   }
+  },
+  "capabilities": {
+   "tool_call": true
+  }
+ },
+ {
+  "id": "tu@qwen-3.8-27b",
+  "name": "qwen-3.8-27b",
+  "reasoning": false,
+  "input": [
+   "text"
+  ],
+  "contextWindow": 131072,
+  "maxTokens": 32768,
+  "cost": {
+   "input": 0,
+   "output": 0,
+   "cacheRead": 0,
+   "cacheWrite": 0
+  },
+  "compat": {
+   "maxTokensField": "max_tokens"
+  },
+  "capabilities": {
+   "tool_call": true
+  }
+ },
+ {
+  "id": "tu@qwen-image-2-1-turbo",
+  "name": "qwen-image-2-1-turbo",
+  "reasoning": false,
+  "input": [
+   "text"
+  ],
+  "contextWindow": 131072,
+  "maxTokens": 32768,
+  "cost": {
+   "input": 0,
+   "output": 0,
+   "cacheRead": 0,
+   "cacheWrite": 0
+  },
+  "compat": {
+   "maxTokensField": "max_tokens"
+  }
+ }
+]

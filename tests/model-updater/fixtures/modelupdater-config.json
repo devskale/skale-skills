@@ -1,0 +1,233 @@
+{
+  "defaultAccess": "free",
+  "sources": {
+    "unii": {
+      "type": "proxy",
+      "url": "https://uniinfer.skale.dev/v1",
+      "apiKeyEnv": "UNII_API_KEY",
+      "existingApiKeyFrom": "unii",
+      "piAuth": "unii"
+    },
+    "kilo": {
+      "type": "kilo",
+      "url": "https://api.kilo.ai/api/gateway/models"
+    },
+    "modelsdev": {
+      "type": "models-dev",
+      "url": "https://models.dev/api.json",
+      "provider": "opencode"
+    },
+    "zen": {
+      "type": "openai-list",
+      "url": "https://opencode.ai/zen/v1",
+      "idPrefix": "opencode",
+      "piAuth": "opencode"
+    },
+    "pollinations": {
+      "type": "pollinations",
+      "url": "https://gen.pollinations.ai/models"
+    }
+  },
+  "adopt": {
+    "kilo": {
+      "source": "kilo",
+      "catalogProvider": "kilo",
+      "keyPrefix": "kilo@",
+      "access": "free",
+      "decision": "exclude",
+      "probe": true,
+      "probeSource": "unii",
+      "probeTimeout": 40,
+      "probeDelay": 1.5,
+      "probeSample": 3,
+      "exclude": [
+        "reflection/beam-free",
+        "xingchen-agi/xing4.0-29b-a4b:free",
+        "nvidia/nemotron-3-super-120b-a12b:free"
+      ]
+    },
+    "groq": {
+      "source": "unii",
+      "catalogProvider": "groq",
+      "keyPrefix": "groq@",
+      "access": "free",
+      "onlyTypes": [
+        "chat"
+      ],
+      "minContext": 32768,
+      "requireToolCall": true,
+      "maxCost": 0,
+      "probe": true,
+      "probeSource": "unii",
+      "probeTimeout": 60,
+      "probeDelay": 1.5,
+      "probeSample": 3
+    },
+    "gemini": {
+      "source": "unii",
+      "catalogProvider": "gemini",
+      "keyPrefix": "gemini@",
+      "access": "any",
+      "onlyTypes": [
+        "chat"
+      ],
+      "match": "flash",
+      "minContext": 32768,
+      "maxCost": 0,
+      "exclude": [
+        "image",
+        "native-audio",
+        "tts",
+        "live",
+        "omni",
+        "lite-preview",
+        "^gemini-2\\.5-flash-image"
+      ],
+      "probe": false
+    },
+    "mistral": {
+      "source": "unii",
+      "catalogProvider": "mistral",
+      "keyPrefix": "mistral@",
+      "access": "any",
+      "onlyTypes": [
+        "chat"
+      ],
+      "maxCost": 0,
+      "minContext": 32768,
+      "decision": "exclude",
+      "requireToolCall": true,
+      "exclude": [
+        "moderation",
+        "^mistral-medium-latest$",
+        "^codestral-latest$"
+      ],
+      "probe": false
+    },
+    "cohere": {
+      "source": "unii",
+      "catalogProvider": "cohere",
+      "keyPrefix": "cohere@",
+      "access": "any",
+      "onlyTypes": [
+        "chat"
+      ],
+      "maxCost": 0,
+      "minContext": 32768,
+      "requireToolCall": true,
+      "exclude": [
+        "embed",
+        "transcribe"
+      ],
+      "probe": false
+    },
+    "arli": {
+      "source": "unii",
+      "catalogProvider": "arli",
+      "keyPrefix": "arli@",
+      "access": "free",
+      "onlyTypes": [
+        "chat"
+      ],
+      "exclude": [
+        "^Fastest$"
+      ],
+      "probe": true,
+      "probeSource": "unii",
+      "probeTimeout": 60,
+      "probeDelay": 1.5,
+      "probeSample": 3
+    },
+    "opencode": {
+      "source": "unii",
+      "catalogProvider": "opencode",
+      "keyPrefix": "opencode@",
+      "access": "free",
+      "decision": "exclude",
+      "keep": [
+        "deepseek-v4.1-flash-free"
+      ],
+      "exclude": [
+        "beam-free",
+        "deepseek-v4-flash-free",
+        "muse-spark-1.2-contributor-free",
+        "flint-40b-free"
+      ]
+    },
+    "tu": {
+      "source": "unii",
+      "catalogProvider": "tu",
+      "keyPrefix": "tu@",
+      "access": "granted",
+      "onlyTypes": [
+        "chat"
+      ],
+      "exclude": [
+        "deepseek-v4-vision-exp-284b",
+        "glm-5.3-744b-experimental"
+      ],
+      "keep": [
+        "deepseek-v4-vision-exp-284b",
+        "glm-5.3-744b-experimental"
+      ]
+    },
+    "hab": {
+      "source": "unii",
+      "catalogProvider": "hab",
+      "keyPrefix": "hab@",
+      "access": "any",
+      "refreshAlias": true,
+      "onlyTypes": [
+        "chat",
+        "decision"
+      ],
+      "probe": true,
+      "probeSource": "unii",
+      "probeTimeout": 30,
+      "inputModalities": {
+        "qwen3.6-35b": [
+          "text",
+          "image"
+        ]
+      },
+      "exclude": [
+        "-asr",
+        "-tts",
+        "tts-",
+        "audio",
+        "transcribe",
+        "speech"
+      ]
+    },
+    "pollinations": {
+      "source": "pollinations",
+      "catalogProvider": "pollinations",
+      "keyPrefix": "pollinations@",
+      "access": "free",
+      "onlyTypes": [
+        "chat"
+      ],
+      "decision": "exclude",
+      "probe": true,
+      "probeSource": "unii",
+      "probeTimeout": 40,
+      "probeDelay": 1.5,
+      "probeSample": 3
+    }
+  },
+  "mirrorBlocks": {
+    "tu": {
+      "fromPrefix": "tu@"
+    },
+    "unii-decision": {
+      "decision": "only",
+      "key": "classifiers"
+    }
+  },
+  "targetProvider": {
+    "id": "unii-live",
+    "baseUrl": "https://uniinfer.skale.dev/v1",
+    "authHeader": true,
+    "piAuth": "unii"
+  }
+}

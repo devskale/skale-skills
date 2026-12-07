@@ -1,0 +1,31 @@
+{
+ "sources": {
+  "proxy": {
+   "type": "proxy",
+   "url": "https://uniinfer.skale.dev/v1"
+  },
+  "kilo": {
+   "type": "kilo",
+   "url": "https://api.kilo.ai/api/gateway/models"
+  },
+  "pollinations": {
+   "type": "pollinations",
+   "url": "https://gen.pollinations.ai/models"
+  },
+  "modelsdev": {
+   "type": "models-dev",
+   "url": "https://models.dev/api.json",
+   "provider": "opencode"
+  },
+  "openai_list": {
+   "type": "openai-list",
+   "url": "https://zen.example/v1",
+   "idPrefix": "opencode"
+  },
+  "edge_proxy": {
+   "type": "proxy",
+   "url": "https://edge.example/v1"
+  }
+ },
+ "nested_proxy_file": "nested_proxy_file.json"
+}

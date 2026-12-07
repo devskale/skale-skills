@@ -1,0 +1,262 @@
+{
+ "chat": [
+  {
+   "script": [
+    [
+     200,
+     ""
+    ]
+   ],
+   "status": "ok"
+  },
+  {
+   "script": [
+    [
+     404,
+     ""
+    ]
+   ],
+   "status": "dead"
+  },
+  {
+   "script": [
+    [
+     400,
+     "Unknown model"
+    ]
+   ],
+   "status": "dead"
+  },
+  {
+   "script": [
+    [
+     400,
+     "bad request"
+    ]
+   ],
+   "status": "HTTP 400"
+  },
+  {
+   "script": [
+    [
+     400,
+     "model not found"
+    ]
+   ],
+   "status": "dead"
+  },
+  {
+   "script": [
+    [
+     400,
+     "does not exist"
+    ]
+   ],
+   "status": "dead"
+  },
+  {
+   "script": [
+    [
+     400,
+     "invalid model"
+    ]
+   ],
+   "status": "dead"
+  },
+  {
+   "script": [
+    [
+     429,
+     ""
+    ]
+   ],
+   "status": "HTTP 429"
+  },
+  {
+   "script": [
+    [
+     500,
+     ""
+    ],
+    [
+     500,
+     ""
+    ]
+   ],
+   "status": "HTTP 500"
+  },
+  {
+   "script": [
+    [
+     401,
+     ""
+    ]
+   ],
+   "status": "HTTP 401"
+  },
+  {
+   "script": [
+    [
+     403,
+     "Model access is disabled"
+    ]
+   ],
+   "status": "HTTP 403"
+  },
+  {
+   "script": [
+    [
+     503,
+     "upstream"
+    ]
+   ],
+   "status": "HTTP 503"
+  },
+  {
+   "script": [
+    {
+     "error": "OSError"
+    }
+   ],
+   "status": "timeout/error"
+  },
+  {
+   "script": [
+    {
+     "error": "TimeoutError"
+    }
+   ],
+   "status": "timeout/error"
+  },
+  {
+   "script": [
+    [
+     500,
+     ""
+    ],
+    [
+     200,
+     ""
+    ]
+   ],
+   "status": "HTTP 500"
+  }
+ ],
+ "decision": [
+  {
+   "script": [
+    [
+     200,
+     "{\"model\": \"hab@LiquidAI/d1-2B\"}"
+    ]
+   ],
+   "status": "ok"
+  },
+  {
+   "script": [
+    [
+     200,
+     "{\"model\": \"hab@qwen3.6-35b\"}"
+    ]
+   ],
+   "status": "rerouted:hab@qwen3.6-35b"
+  },
+  {
+   "script": [
+    [
+     200,
+     "{}"
+    ]
+   ],
+   "status": "rerouted:None"
+  },
+  {
+   "script": [
+    [
+     200,
+     ""
+    ]
+   ],
+   "status": "rerouted:None"
+  },
+  {
+   "script": [
+    [
+     404,
+     ""
+    ]
+   ],
+   "status": "dead"
+  },
+  {
+   "script": [
+    [
+     400,
+     "not found"
+    ]
+   ],
+   "status": "dead"
+  },
+  {
+   "script": [
+    [
+     500,
+     ""
+    ],
+    [
+     500,
+     ""
+    ]
+   ],
+   "status": "HTTP 500"
+  },
+  {
+   "script": [
+    {
+     "error": "OSError"
+    }
+   ],
+   "status": "timeout/error"
+  }
+ ],
+ "requests": {
+  "chat": {
+   "url": "https://unii.example/v1/chat/completions",
+   "timeout": 7,
+   "auth": "Bearer k",
+   "ua": "modelupdater/1.0",
+   "body": {
+    "model": "hab@LiquidAI/d1-2B",
+    "max_tokens": 1,
+    "messages": [
+     {
+      "role": "user",
+      "content": "hi"
+     }
+    ]
+   }
+  },
+  "decision": {
+   "url": "https://unii.example/v1/systemone",
+   "timeout": 7,
+   "auth": "Bearer k",
+   "ua": "modelupdater/1.0",
+   "body": {
+    "model": "hab@LiquidAI/d1-2B",
+    "state": {
+     "note": "modelupdater decision probe"
+    },
+    "questions": {
+     "ok": {
+      "type": "choice",
+      "instructions": "Is this a test?",
+      "criteria": {
+       "yes": "test",
+       "no": "not a test"
+      }
+     }
+    }
+   }
+  }
+ }
+}

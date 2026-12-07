@@ -23,7 +23,7 @@ Pre-push depth ladder: `git push` = lint + typecheck (~2s) · `CHECK=1 git push`
 Suites (PASS/FAIL/WARN — WARN = network-skip, never a hidden pass): statusline, fetch-url, web-search,
 youtube, video-transcript-downloader, rodney, surf, pdf2mark, improve-ux, visualize, d2, figure, peep,
 issues, imagegen, heartbeat, loud-failures, skill-filter, skill-metadata, link-agents, docs, gdocs,
-image-slim, image-normalize, xmodel, skillbert, ladybird, stale-deps.
+image-slim, image-normalize, xmodel, skillbert, ladybird, stale-deps, model-updater.
 (This list is checked against `tests/*/` by the docs gate — a suite without a listing fails it.)
 
 **Test cadence:** focused tests during dev (only what you changed), full regression only pre-release.
@@ -39,6 +39,7 @@ image-slim, image-normalize, xmodel, skillbert, ladybird, stale-deps.
 | rodney | `rodney start/open/stop` | Headless Chrome. **Binary: Go fork at `~/code/clones/rodney` (branch `skale`) — build/test/release only on request** |
 | surf | `surf open/click/read` | Drive your real Chrome (macOS AppleScript) |
 | visualize | `visualize open/share/gate` | One self-contained HTML + share URL |
+| model-sync | `/model-sync plan\|apply` (pi extension) | pi-native model catalog, modelupdater parity — opt-in via `~/.pi/agent/model-updater.json`; plan + log: [extensions/model-updater.md](extensions/model-updater.md) |
 | d2 | `d2 validate/render` | Diagrams as code — knowledge skill |
 | figure | `node build/build_figures.mjs` | Hand-drawn architecture figures |
 | peep | `peep <command>` | Read X/Twitter via peep CLI |

@@ -1,0 +1,4 @@
+{
+ "modelsdev_unknown_provider": "models.dev: no provider 'nope' at https://models.dev/api.json",
+ "unknown_source_type": "source 'weird' (nope) failed: boom"
+}

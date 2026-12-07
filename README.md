@@ -6,7 +6,7 @@
 
 [![built for pi](https://img.shields.io/badge/built_for-pi-7c3aed?style=flat-square)](https://pi.dev)
 [![agents](https://img.shields.io/badge/works_with-pi_·_Claude_Code_·_Codex_·_OpenCode-1f6feb?style=flat-square)](#selective--other-agents)
-[![skills](https://img.shields.io/badge/skills-13_·_extensions-5-success?style=flat-square)](#whats-included)
+[![skills](https://img.shields.io/badge/skills-13_·_extensions-6-success?style=flat-square)](#whats-included)
 [![platform](https://img.shields.io/badge/platform-macOS_·_Linux_·_Windows-lightgrey?style=flat-square)](#install)
 [![creds](https://img.shields.io/badge/credentials-credgoo-critical?style=flat-square)](#credentials--credgoo)
 
@@ -201,6 +201,7 @@ _Retired: 6 skills (todo, agent-skill-creator, agents-md-init, command-creator, 
 | **[xmodel](extensions/xmodel.ts)** | Model/thinking fast-switcher + vision pipeline — `read` is display-only (never VLM), understanding is opt-in via `read_image` tool / `/readimg` command |
 | **[imagegen](extensions/imagegen.ts)** | Text→image (any provider/modelid, self-healing defaults) with ASCII preview + `read` for inline display |
 | **[image-slim](extensions/image-slim.ts)** | Strips image payloads from compaction summaries — keeps context lean on image-heavy sessions |
+| **[model-updater](extensions/model-updater.ts)** | pi-native model catalog with modelupdater parity — `/model-sync plan\|apply\|explain\|import-excludes`; pi keeps the curated list fresh in `models-store.json` (opt-in: `~/.pi/agent/model-updater.json`) |
 
 ### Prompts
 
@@ -309,7 +310,7 @@ See [`RECOMMENDED-SKILLS.md`](RECOMMENDED-SKILLS.md) for the full list of source
 | Text-to-Speech (sttts-Stack: speak.sh, API, Streaming) | [docs/tts.md](docs/tts.md) |
 | Coding guidelines grounding (Codex learnings) | [docs/codex-learnings.md](docs/codex-learnings.md) |
 | Authoring best practices | [agent-skills](docs/agent-skills-best-practices.md) · [AGENTS.md](docs/agents-md-best-practices.md) · [pi-extensions](docs/pi-extensions-best-practices.md) |
-| Extensions (statusline, heartbeat, imagegen, image-slim) | [extensions/heartbeat.md](extensions/heartbeat.md) · [extensions/statusline.md](extensions/statusline.md) · [extensions/imagegen.md](extensions/imagegen.md) · [extensions/image-slim.md](extensions/image-slim.md) |
+| Extensions (statusline, heartbeat, imagegen, image-slim, model-updater) | [extensions/heartbeat.md](extensions/heartbeat.md) · [extensions/statusline.md](extensions/statusline.md) · [extensions/imagegen.md](extensions/imagegen.md) · [extensions/image-slim.md](extensions/image-slim.md) · [extensions/model-updater.md](extensions/model-updater.md) |
 | Agent-agnostic plan + roadmap | [docs/agent-agnostic.md](docs/agent-agnostic.md) |
 | pi-web-access package (librarian skill) | [docs/pi-web-access.md](docs/pi-web-access.md) |
 | pi architecture background | [pi-architecture.md](pi-architecture.md) |
@@ -322,7 +323,7 @@ See [`RECOMMENDED-SKILLS.md`](RECOMMENDED-SKILLS.md) for the full list of source
 ```
 skills/      → 8 active skills (surf, rodney, fetch-url, web-search, figure, …)
 deprecated/  → 6 retired skills (depth-2; not auto-loaded)
-extensions/  → pi extensions (heartbeat, statusline, xmodel, imagegen)
+extensions/  → pi extensions (heartbeat, statusline, xmodel, imagegen, model-updater)
 prompts/     → prompt templates (learn)
 docs/        → guides + best-practices (browser-use, install, credgoo, …)
 guides/      → setup guides (browser tools, Chrome DevTools, rodney)

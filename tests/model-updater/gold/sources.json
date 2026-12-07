@@ -1,0 +1,1127 @@
+{
+ "proxy": {
+  "entries": [
+   {
+    "id": "tu@d1-3b",
+    "object": "model",
+    "owned_by": "aqueduct",
+    "provider": "tu",
+    "type": "chat",
+    "first_seen": "2026-11-17",
+    "status": "active",
+    "access": "granted",
+    "last_seen": "2026-12-07",
+    "freshness": "fresh",
+    "days_since_seen": 0,
+    "health": {
+     "score": 0.121,
+     "verdict": "D"
+    },
+    "cost": {
+     "input": 0,
+     "output": 0,
+     "cache_read": 0,
+     "cache_write": 0
+    }
+   },
+   {
+    "id": "tu@deepseek-v4-vision-exp-284b",
+    "object": "model",
+    "owned_by": "aqueduct",
+    "provider": "tu",
+    "type": "chat",
+    "capabilities": {
+     "tool_call": true,
+     "tool_call_verified": true
+    },
+    "first_seen": "2026-09-30",
+    "status": "active",
+    "access": "granted",
+    "last_seen": "2026-12-07",
+    "freshness": "fresh",
+    "days_since_seen": 0,
+    "health": {
+     "score": 0.642,
+     "verdict": "D"
+    },
+    "cost": {
+     "input": 0,
+     "output": 0,
+     "cache_read": 0,
+     "cache_write": 0
+    }
+   },
+   {
+    "id": "tu@qwen-3.8-27b",
+    "object": "model",
+    "owned_by": "aqueduct",
+    "provider": "tu",
+    "type": "chat",
+    "capabilities": {
+     "tool_call": true,
+     "tool_call_verified": true
+    },
+    "first_seen": "2026-10-14",
+    "status": "active",
+    "access": "granted",
+    "last_seen": "2026-12-07",
+    "freshness": "fresh",
+    "days_since_seen": 0,
+    "health": {
+     "score": 0.874,
+     "verdict": "B"
+    },
+    "cost": {
+     "input": 0,
+     "output": 0,
+     "cache_read": 0,
+     "cache_write": 0
+    }
+   },
+   {
+    "id": "tu@glm-5.3-744b-experimental",
+    "object": "model",
+    "owned_by": "aqueduct",
+    "provider": "tu",
+    "type": "chat",
+    "capabilities": {
+     "tool_call": true,
+     "tool_call_verified": true
+    },
+    "first_seen": "2026-10-02",
+    "status": "active",
+    "access": "granted",
+    "last_seen": "2026-12-07",
+    "freshness": "fresh",
+    "days_since_seen": 0,
+    "health": {
+     "score": 0.847,
+     "verdict": "C"
+    },
+    "cost": {
+     "input": 0,
+     "output": 0,
+     "cache_read": 0,
+     "cache_write": 0
+    }
+   },
+   {
+    "id": "tu@qwen3-embedding-4b",
+    "object": "model",
+    "owned_by": "aqueduct",
+    "provider": "tu",
+    "type": "embed",
+    "context_window": 32000,
+    "dimensions": 2560,
+    "first_seen": "2026-08-18",
+    "status": "active",
+    "access": "granted",
+    "last_seen": "2026-12-07",
+    "freshness": "fresh",
+    "days_since_seen": 0,
+    "cost": {
+     "input": 0,
+     "output": 0,
+     "cache_read": 0,
+     "cache_write": 0
+    }
+   },
+   {
+    "id": "kilo@recursive/flint-v1.1:free",
+    "object": "model",
+    "owned_by": "recursive",
+    "provider": "kilo",
+    "type": "chat",
+    "context_window": 262144,
+    "max_output": 235929,
+    "cost": {
+     "input": 0,
+     "output": 0,
+     "cache_read": 0,
+     "cache_write": 0
+    },
+    "capabilities": {
+     "tool_call": true,
+     "reasoning": true,
+     "tool_call_verified": true
+    },
+    "modalities": {
+     "input": [
+      "text"
+     ],
+     "output": [
+      "text"
+     ]
+    },
+    "first_seen": "2026-12-03",
+    "status": "active",
+    "name": "Recursive: Flint 1.1 (free)",
+    "access": "free",
+    "last_seen": "2026-12-07",
+    "freshness": "fresh",
+    "days_since_seen": 0
+   },
+   {
+    "id": "kilo@kilo-auto/free",
+    "object": "model",
+    "owned_by": "kilo-auto",
+    "provider": "kilo",
+    "type": "chat",
+    "context_window": 256000,
+    "max_output": 32768,
+    "cost": {
+     "input": 0,
+     "output": 0,
+     "cache_read": 0,
+     "cache_write": 0
+    },
+    "capabilities": {
+     "tool_call": true,
+     "reasoning": true,
+     "tool_call_verified": true
+    },
+    "modalities": {
+     "input": [
+      "text"
+     ],
+     "output": [
+      "text"
+     ]
+    },
+    "first_seen": "2026-08-18",
+    "status": "active",
+    "name": "Auto Free",
+    "access": "free",
+    "last_seen": "2026-12-07",
+    "freshness": "fresh",
+    "days_since_seen": 0,
+    "health": {
+     "score": 0.417,
+     "verdict": "D"
+    }
+   },
+   {
+    "id": "hab@qwen3.6-35b",
+    "object": "model",
+    "owned_by": "vllm",
+    "provider": "hab",
+    "type": "chat",
+    "first_seen": "2026-10-20",
+    "status": "active",
+    "access": "free",
+    "last_seen": "2026-11-26",
+    "freshness": "stale",
+    "days_since_seen": 11,
+    "health": {
+     "score": 0.888,
+     "verdict": "B"
+    },
+    "cost": {
+     "input": 0,
+     "output": 0,
+     "cache_read": 0,
+     "cache_write": 0
+    }
+   },
+   {
+    "id": "hab@LiquidAI/d1-2B",
+    "object": "model",
+    "owned_by": "liquidai",
+    "provider": "hab",
+    "type": "decision",
+    "first_seen": "2026-11-01",
+    "status": "active",
+    "access": "free",
+    "last_seen": "2026-11-26",
+    "freshness": "stale",
+    "days_since_seen": 11,
+    "health": {
+     "score": 0.125,
+     "verdict": "D"
+    },
+    "cost": {
+     "input": 0,
+     "output": 0,
+     "cache_read": 0,
+     "cache_write": 0
+    }
+   },
+   {
+    "id": "hab@nemotron-3.5-asr-streaming-0.6b",
+    "object": "model",
+    "owned_by": "sttts",
+    "provider": "hab",
+    "type": "stt",
+    "first_seen": "2026-11-18",
+    "status": "active",
+    "access": "free",
+    "last_seen": "2026-11-26",
+    "freshness": "stale",
+    "days_since_seen": 11,
+    "cost": {
+     "input": 0,
+     "output": 0,
+     "cache_read": 0,
+     "cache_write": 0
+    }
+   },
+   {
+    "id": "opencode@jev-1.13-free",
+    "object": "model",
+    "owned_by": "opencode",
+    "provider": "opencode",
+    "type": "decision",
+    "first_seen": "2026-09-21",
+    "status": "active",
+    "name": "jev-1.13-free",
+    "access": "free",
+    "last_seen": "2026-12-07",
+    "freshness": "fresh",
+    "days_since_seen": 0,
+    "cost": {
+     "input": 0,
+     "output": 0,
+     "cache_read": 0,
+     "cache_write": 0
+    }
+   },
+   {
+    "id": "opencode@big-pickle",
+    "object": "model",
+    "owned_by": "opencode",
+    "provider": "opencode",
+    "type": "chat",
+    "context_window": 200000,
+    "max_output": 32000,
+    "cost": {
+     "input": 0,
+     "output": 0,
+     "cache_read": 0,
+     "cache_write": 0
+    },
+    "capabilities": {
+     "reasoning": true,
+     "tool_call": true,
+     "tool_call_verified": true
+    },
+    "modalities": [
+     "text"
+    ],
+    "first_seen": "2026-08-18",
+    "status": "active",
+    "name": "Big Pickle",
+    "access": "free",
+    "last_seen": "2026-12-07",
+    "freshness": "fresh",
+    "days_since_seen": 0
+   },
+   {
+    "id": "opencode@mimo-v2.6-flash-free",
+    "object": "model",
+    "owned_by": "opencode",
+    "provider": "opencode",
+    "type": "chat",
+    "context_window": 200000,
+    "max_output": 32000,
+    "cost": {
+     "input": 0,
+     "output": 0,
+     "cache_read": 0,
+     "cache_write": 0
+    },
+    "capabilities": {
+     "reasoning": true,
+     "vision": true,
+     "tool_call": true,
+     "tool_call_verified": true
+    },
+    "modalities": [
+     "text",
+     "image"
+    ],
+    "first_seen": "2026-09-22",
+    "status": "active",
+    "name": "MiMo-V2.6-Flash Free",
+    "access": "free",
+    "last_seen": "2026-12-07",
+    "freshness": "fresh",
+    "days_since_seen": 0
+   },
+   {
+    "id": "pollinations@qwen/qwen3guard-gen-8b",
+    "object": "model",
+    "owned_by": "skaledev",
+    "provider": "pollinations",
+    "type": "chat",
+    "context_window": 32768,
+    "cost": {
+     "input": 0,
+     "output": 0,
+     "cache_read": 0,
+     "cache_write": 0
+    },
+    "modalities": {
+     "input": [
+      "text"
+     ],
+     "output": [
+      "text"
+     ]
+    },
+    "first_seen": "2026-09-09",
+    "status": "active",
+    "name": "Qwen3Guard 8B",
+    "access": "free",
+    "last_seen": "2026-12-07",
+    "freshness": "fresh",
+    "days_since_seen": 0
+   },
+   {
+    "id": "pollinations@vllm-sr/d3",
+    "object": "model",
+    "owned_by": "skaledev",
+    "provider": "pollinations",
+    "type": "chat",
+    "context_window": 65536,
+    "cost": {
+     "input": 0,
+     "output": 0,
+     "cache_read": 0,
+     "cache_write": 0
+    },
+    "modalities": {
+     "input": [
+      "text"
+     ],
+     "output": [
+      "text"
+     ]
+    },
+    "first_seen": "2026-10-25",
+    "status": "active",
+    "name": "D3",
+    "access": "free",
+    "last_seen": "2026-12-07",
+    "freshness": "fresh",
+    "days_since_seen": 0
+   },
+   {
+    "id": "mistral@codestral-embed",
+    "object": "model",
+    "owned_by": "mistralai",
+    "provider": "mistral",
+    "type": "embed",
+    "context_window": 8192,
+    "dimensions": 1536,
+    "modalities": {
+     "input": [
+      "text"
+     ],
+     "output": [
+      "text"
+     ]
+    },
+    "first_seen": "2026-08-18",
+    "status": "active",
+    "name": "codestral-embed",
+    "access": "free",
+    "last_seen": "2026-12-07",
+    "freshness": "fresh",
+    "days_since_seen": 0,
+    "cost": {
+     "input": 0,
+     "output": 0,
+     "cache_read": 0,
+     "cache_write": 0
+    }
+   },
+   {
+    "id": "mistral@codestral-2508",
+    "object": "model",
+    "owned_by": "mistralai",
+    "provider": "mistral",
+    "type": "chat",
+    "context_window": 256000,
+    "max_output": 8192,
+    "cost": {
+     "input": 0.3,
+     "output": 0.9,
+     "cache_read": 0.03,
+     "cache_write": 0
+    },
+    "capabilities": {
+     "reasoning": false,
+     "tool_call": true,
+     "structured_output": true,
+     "function_calling": true
+    },
+    "modalities": {
+     "input": [
+      "text"
+     ],
+     "output": [
+      "text"
+     ]
+    },
+    "first_seen": "2026-08-18",
+    "status": "active",
+    "release_date": "2025-07-30",
+    "name": "codestral-2508",
+    "access": "free",
+    "last_seen": "2026-12-07",
+    "freshness": "fresh",
+    "days_since_seen": 0
+   },
+   {
+    "id": "groq@openai/gpt-oss-120b",
+    "object": "model",
+    "owned_by": "OpenAI",
+    "provider": "groq",
+    "type": "chat",
+    "context_window": 131072,
+    "max_output": 65536,
+    "cost": {
+     "input": 0.33,
+     "output": 0.71,
+     "cache_read": 0.17,
+     "cache_write": 0
+    },
+    "capabilities": {
+     "reasoning": true,
+     "tool_call": true,
+     "structured_output": true
+    },
+    "modalities": {
+     "input": [
+      "text"
+     ],
+     "output": [
+      "text"
+     ]
+    },
+    "first_seen": "2026-08-18",
+    "status": "active",
+    "release_date": "2025-08-05",
+    "knowledge_cutoff": "2024-06",
+    "name": "GPT OSS 120B",
+    "access": "free",
+    "last_seen": "2026-12-07",
+    "freshness": "fresh",
+    "days_since_seen": 0
+   },
+   {
+    "id": "groq@whisper-large-v3",
+    "object": "model",
+    "owned_by": "OpenAI",
+    "provider": "groq",
+    "type": "other",
+    "context_window": 448,
+    "max_output": 448,
+    "capabilities": {
+     "reasoning": false,
+     "tool_call": false
+    },
+    "modalities": {
+     "input": [
+      "audio"
+     ],
+     "output": [
+      "transcription"
+     ]
+    },
+    "first_seen": "2026-08-18",
+    "status": "active",
+    "release_date": "2023-11-06",
+    "name": "Whisper",
+    "access": "free",
+    "last_seen": "2026-12-07",
+    "freshness": "fresh",
+    "days_since_seen": 0,
+    "cost": {
+     "input": 0,
+     "output": 0,
+     "cache_read": 0,
+     "cache_write": 0
+    }
+   },
+   {
+    "id": "cohere@c4ai-aya-expanse-32b",
+    "object": "model",
+    "owned_by": "skaledev",
+    "provider": "cohere",
+    "type": "chat",
+    "context_window": 128000,
+    "max_output": 4000,
+    "cost": {
+     "input": 0.5,
+     "output": 1.5,
+     "cache_read": 0,
+     "cache_write": 0
+    },
+    "capabilities": {
+     "reasoning": false,
+     "tool_call": false,
+     "tool_call_verified": true
+    },
+    "modalities": {
+     "input": [
+      "text"
+     ],
+     "output": [
+      "text"
+     ]
+    },
+    "first_seen": "2026-09-21",
+    "status": "active",
+    "release_date": "2024-10-24",
+    "name": "Aya Expanse 32B",
+    "access": "paid",
+    "last_seen": "2026-12-02",
+    "freshness": "stale",
+    "days_since_seen": 5
+   }
+  ],
+  "malformed": 3
+ },
+ "kilo": {
+  "entries": [
+   {
+    "id": "kilo@kilo-auto/free",
+    "name": "Auto Free",
+    "context_window": 256000,
+    "max_output": 32768,
+    "cost": {
+     "input": 0,
+     "output": 0,
+     "cache_read": 0,
+     "cache_write": 0
+    },
+    "capabilities": {
+     "reasoning": true
+    },
+    "modalities": [
+     "text"
+    ],
+    "access": "free",
+    "type": "chat"
+   },
+   {
+    "id": "kilo@stealth/tinsel-alpha",
+    "name": "Tinsel Alpha",
+    "context_window": 1048576,
+    "max_output": 943718,
+    "cost": {
+     "input": 0,
+     "output": 0,
+     "cache_read": 0,
+     "cache_write": 0
+    },
+    "capabilities": {
+     "reasoning": true
+    },
+    "modalities": [
+     "text",
+     "image",
+     "video",
+     "file",
+     "audio"
+    ],
+    "access": "free",
+    "type": "chat"
+   },
+   {
+    "id": "kilo@recursive/flint-v1.1:free",
+    "name": "Recursive: Flint 1.1 (free)",
+    "context_window": 262144,
+    "max_output": 235929,
+    "cost": {
+     "input": 0,
+     "output": 0,
+     "cache_read": 0,
+     "cache_write": 0
+    },
+    "capabilities": {
+     "reasoning": true
+    },
+    "modalities": [
+     "text"
+    ],
+    "access": "free",
+    "type": "chat"
+   },
+   {
+    "id": "kilo@kilo-auto/efficient",
+    "name": "Auto Efficient",
+    "context_window": 1000000,
+    "max_output": 65536,
+    "cost": {
+     "input": 0,
+     "output": 0,
+     "cache_read": 0,
+     "cache_write": 0
+    },
+    "capabilities": {
+     "reasoning": true
+    },
+    "modalities": [
+     "text",
+     "image"
+    ],
+    "access": "paid",
+    "type": "chat"
+   },
+   {
+    "id": "kilo@deepseek/deepseek-v4.1-flash-1017",
+    "name": "DeepSeek: DeepSeek V4.1 Flash 1017",
+    "context_window": 1048576,
+    "max_output": 384000,
+    "cost": {
+     "input": 3e-07,
+     "output": 1.2e-06,
+     "cache_read": 0,
+     "cache_write": 0
+    },
+    "capabilities": {
+     "reasoning": true
+    },
+    "modalities": [
+     "text",
+     "image"
+    ],
+    "access": "paid",
+    "type": "chat"
+   },
+   {
+    "id": "kilo@kilo-auto/efficient",
+    "name": "Auto Efficient",
+    "context_window": 1000000,
+    "max_output": 65536,
+    "cost": {
+     "input": 0,
+     "output": 0,
+     "cache_read": 0,
+     "cache_write": 0
+    },
+    "capabilities": {
+     "reasoning": true
+    },
+    "modalities": [
+     "text",
+     "image"
+    ],
+    "access": "paid",
+    "type": "chat"
+   },
+   {
+    "id": "kilo@kilo-auto/efficient",
+    "name": "Auto Efficient",
+    "context_window": 1000000,
+    "max_output": 65536,
+    "cost": {
+     "input": 0,
+     "output": 0,
+     "cache_read": 0,
+     "cache_write": 0
+    },
+    "capabilities": {
+     "reasoning": true
+    },
+    "modalities": [
+     "text",
+     "image"
+    ],
+    "access": "paid",
+    "type": "chat"
+   },
+   {
+    "id": "kilo@",
+    "name": "",
+    "context_window": null,
+    "max_output": null,
+    "cost": {
+     "input": 0,
+     "output": 0,
+     "cache_read": 0,
+     "cache_write": 0
+    },
+    "capabilities": {
+     "reasoning": false
+    },
+    "modalities": [
+     "text"
+    ],
+    "access": "paid",
+    "type": "chat"
+   },
+   {
+    "id": "kilo@",
+    "name": "",
+    "context_window": null,
+    "max_output": null,
+    "cost": {
+     "input": 0,
+     "output": 0,
+     "cache_read": 0,
+     "cache_write": 0
+    },
+    "capabilities": {
+     "reasoning": false
+    },
+    "modalities": [
+     "text"
+    ],
+    "access": "paid",
+    "type": "chat"
+   }
+  ],
+  "malformed": 0
+ },
+ "pollinations": {
+  "entries": [
+   {
+    "id": "pollinations@openai/gpt-5.4-nano",
+    "name": "GPT-5.4 Nano",
+    "context_window": null,
+    "max_output": null,
+    "cost": {
+     "input": 1.5e-07,
+     "output": 9.375e-07,
+     "cache_read": 0,
+     "cache_write": 0
+    },
+    "capabilities": {
+     "reasoning": true
+    },
+    "modalities": [
+     "text",
+     "image"
+    ],
+    "access": "paid",
+    "type": "chat"
+   },
+   {
+    "id": "pollinations@qwen/qwen4-35b-a3b",
+    "name": "Qwen 4 35B A3B",
+    "context_window": null,
+    "max_output": null,
+    "cost": {
+     "input": 6e-08,
+     "output": 3.6e-07,
+     "cache_read": 0,
+     "cache_write": 0
+    },
+    "capabilities": {
+     "reasoning": true
+    },
+    "modalities": [
+     "text",
+     "image"
+    ],
+    "access": "paid",
+    "type": "chat"
+   },
+   {
+    "id": "pollinations@upstage/solar-mini-4-5",
+    "name": "Solar Mini 4.5",
+    "context_window": null,
+    "max_output": 131072,
+    "cost": {
+     "input": 1.055e-08,
+     "output": 4.22e-08,
+     "cache_read": 0,
+     "cache_write": 0
+    },
+    "capabilities": {
+     "reasoning": true
+    },
+    "modalities": [
+     "text"
+    ],
+    "access": "paid",
+    "type": "chat"
+   },
+   {
+    "id": "pollinations@qwen/qwen4-35b-a3b",
+    "name": "Qwen 4 35B A3B",
+    "context_window": null,
+    "max_output": null,
+    "cost": {
+     "input": 6e-08,
+     "output": 3.6e-07,
+     "cache_read": 0,
+     "cache_write": 0
+    },
+    "capabilities": {
+     "reasoning": true
+    },
+    "modalities": [
+     "text",
+     "image"
+    ],
+    "access": "paid",
+    "type": "chat"
+   }
+  ],
+  "malformed": 0
+ },
+ "modelsdev": {
+  "entries": [
+   {
+    "id": "opencode@longcat-2.0-free",
+    "name": "LongCat-2.0 Free",
+    "context_window": 1000000,
+    "max_output": 131072,
+    "cost": {
+     "input": 0,
+     "output": 0,
+     "cache_read": 0,
+     "cache_write": 0
+    },
+    "capabilities": {
+     "reasoning": true
+    },
+    "modalities": {
+     "input": [
+      "text"
+     ],
+     "output": [
+      "text"
+     ]
+    },
+    "access": "free",
+    "type": "chat"
+   },
+   {
+    "id": "opencode@qwen3-coder",
+    "name": "Qwen3 Coder",
+    "context_window": 262144,
+    "max_output": 65536,
+    "cost": {
+     "input": 0.45,
+     "output": 1.8,
+     "cache_read": 0,
+     "cache_write": 0
+    },
+    "capabilities": {
+     "reasoning": false
+    },
+    "modalities": {
+     "input": [
+      "text"
+     ],
+     "output": [
+      "text"
+     ]
+    },
+    "access": "paid",
+    "type": "chat"
+   },
+   {
+    "id": "opencode@beam-free",
+    "name": "Beam Free",
+    "context_window": 1048576,
+    "max_output": 131072,
+    "cost": {
+     "input": 0,
+     "output": 0,
+     "cache_read": 0,
+     "cache_write": 0
+    },
+    "capabilities": {
+     "reasoning": true
+    },
+    "modalities": {
+     "input": [
+      "text"
+     ],
+     "output": [
+      "text"
+     ]
+    },
+    "access": "free",
+    "type": "chat"
+   },
+   {
+    "id": "opencode@minimax-m2.1",
+    "name": "MiniMax-M2.1",
+    "context_window": 204800,
+    "max_output": 131072,
+    "cost": {
+     "input": 0.3,
+     "output": 1.2,
+     "cache_read": 0.1,
+     "cache_write": 0
+    },
+    "capabilities": {
+     "reasoning": true
+    },
+    "modalities": {
+     "input": [
+      "text"
+     ],
+     "output": [
+      "text"
+     ]
+    },
+    "access": "paid",
+    "type": "chat"
+   },
+   {
+    "id": "opencode@gpt-6-astra",
+    "name": "GPT-6 Astra",
+    "context_window": 1050000,
+    "max_output": 128000,
+    "cost": {
+     "input": 10.0,
+     "output": 50.0,
+     "cache_read": 1.0,
+     "cache_write": 12.5
+    },
+    "capabilities": {
+     "reasoning": true
+    },
+    "modalities": {
+     "input": [
+      "text",
+      "image",
+      "pdf"
+     ],
+     "output": [
+      "text"
+     ]
+    },
+    "access": "paid",
+    "type": "chat"
+   },
+   {
+    "id": "opencode@deepseek-v4-flash-vision-exp",
+    "name": "DeepSeek V4 Flash Vision Exp",
+    "context_window": 1000000,
+    "max_output": 384000,
+    "cost": {
+     "input": 0.14,
+     "output": 0.28,
+     "cache_read": 0.028,
+     "cache_write": 0
+    },
+    "capabilities": {
+     "reasoning": true
+    },
+    "modalities": {
+     "input": [
+      "text",
+      "image"
+     ],
+     "output": [
+      "text"
+     ]
+    },
+    "access": "paid",
+    "type": "chat"
+   }
+  ],
+  "malformed": 0
+ },
+ "openai_list": {
+  "entries": [
+   {
+    "id": "opencode@a",
+    "name": "a"
+   },
+   {
+    "id": "opencode@b",
+    "name": "B"
+   },
+   {
+    "id": "opencode@bare",
+    "name": "bare"
+   },
+   {
+    "id": "opencode@5",
+    "name": "5"
+   }
+  ],
+  "malformed": 0
+ },
+ "edge_proxy": {
+  "entries": [
+   {
+    "id": "e@empty-cost",
+    "cost": {
+     "input": 0,
+     "output": 0,
+     "cache_read": 0,
+     "cache_write": 0
+    },
+    "access": "free",
+    "type": "chat"
+   },
+   {
+    "id": "e@type-null",
+    "type": null,
+    "cost": {
+     "input": 0,
+     "output": 0,
+     "cache_read": 0,
+     "cache_write": 0
+    },
+    "access": "paid"
+   },
+   {
+    "id": "e@pricing-only",
+    "pricing": {
+     "prompt": "0.5"
+    },
+    "cost": {
+     "input": 0.5,
+     "output": 0,
+     "cache_read": 0,
+     "cache_write": 0
+    },
+    "access": "paid",
+    "type": "chat"
+   },
+   {
+    "id": "e@bool-cost",
+    "cost": {
+     "input": 1.0,
+     "output": 0.001,
+     "cache_read": 0,
+     "cache_write": 0
+    },
+    "access": "paid",
+    "type": "chat"
+   }
+  ],
+  "malformed": 2
+ },
+ "nested_proxy_file": {
+  "entries": [
+   {
+    "id": "tu@nested-a",
+    "context_window": 1000,
+    "cost": {
+     "input": 0,
+     "output": 0,
+     "cache_read": 0,
+     "cache_write": 0
+    },
+    "access": "paid",
+    "type": "chat"
+   },
+   {
+    "id": "tu@",
+    "context_window": 5,
+    "cost": {
+     "input": 0,
+     "output": 0,
+     "cache_read": 0,
+     "cache_write": 0
+    },
+    "access": "free",
+    "type": "chat"
+   }
+  ],
+  "malformed": 0
+ }
+}

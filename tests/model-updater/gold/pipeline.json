@@ -1,0 +1,1598 @@
+{
+ "explain_ids": [
+  "tu@deepseek-v4-vision-exp-284b",
+  "tu@d1-3b",
+  "kilo@recursive/flint-v1.1:free",
+  "hab@LiquidAI/d1-2B",
+  "hab@qwen3.6-35b",
+  "groq@gpt-oss-20b",
+  "mistral@codestral-embed",
+  "opencode@jev-1.13-free",
+  "pollinations@x",
+  "cohere@command-a-plus-05-2026",
+  "nope@zzz"
+ ],
+ "default": {
+  "final_models": [
+   {
+    "id": "hab@qwen3.6-35b",
+    "name": "Qwen3.6-35B A3B (dgx lokal)",
+    "reasoning": true,
+    "input": [
+     "text",
+     "image"
+    ],
+    "contextWindow": 131072,
+    "maxTokens": 32768,
+    "cost": {
+     "input": 0,
+     "output": 0,
+     "cacheRead": 0,
+     "cacheWrite": 0
+    },
+    "compat": {
+     "maxTokensField": "max_tokens"
+    }
+   },
+   {
+    "id": "kilo@kilo-auto/free",
+    "name": "Kilo Auto Free (server-side routed)",
+    "reasoning": true,
+    "input": [
+     "text"
+    ],
+    "contextWindow": 256000,
+    "maxTokens": 32768,
+    "cost": {
+     "input": 0,
+     "output": 0,
+     "cacheRead": 0,
+     "cacheWrite": 0
+    },
+    "compat": {
+     "maxTokensField": "max_tokens"
+    }
+   },
+   {
+    "id": "kilo@recursive/flint-v1.1:free",
+    "name": "Recursive: Flint 1.1 (free)",
+    "reasoning": true,
+    "input": [
+     "text"
+    ],
+    "contextWindow": 262144,
+    "maxTokens": 235929,
+    "cost": {
+     "input": 0,
+     "output": 0,
+     "cacheRead": 0,
+     "cacheWrite": 0
+    },
+    "compat": {
+     "maxTokensField": "max_tokens"
+    }
+   },
+   {
+    "id": "kilo@stealth/tinsel-alpha",
+    "name": "Tinsel Alpha",
+    "reasoning": true,
+    "input": [
+     "text",
+     "image"
+    ],
+    "contextWindow": 1048576,
+    "maxTokens": 943718,
+    "cost": {
+     "input": 0,
+     "output": 0,
+     "cacheRead": 0,
+     "cacheWrite": 0
+    },
+    "compat": {
+     "maxTokensField": "max_tokens"
+    }
+   },
+   {
+    "id": "opencode@big-pickle",
+    "name": "Big Pickle",
+    "reasoning": true,
+    "input": [
+     "text"
+    ],
+    "contextWindow": 200000,
+    "maxTokens": 32000,
+    "cost": {
+     "input": 0,
+     "output": 0,
+     "cacheRead": 0,
+     "cacheWrite": 0
+    },
+    "compat": {
+     "maxTokensField": "max_tokens"
+    },
+    "capabilities": {
+     "tool_call": true
+    }
+   },
+   {
+    "id": "opencode@deepseek-v4.1-flash-free",
+    "name": "DeepSeek V4.1 Flash Free",
+    "reasoning": true,
+    "input": [
+     "text",
+     "image"
+    ],
+    "contextWindow": 200000,
+    "maxTokens": 32000,
+    "cost": {
+     "input": 0,
+     "output": 0,
+     "cacheRead": 0,
+     "cacheWrite": 0
+    },
+    "compat": {
+     "maxTokensField": "max_tokens"
+    },
+    "capabilities": {
+     "tool_call": true
+    }
+   },
+   {
+    "id": "opencode@mimo-v2.6-flash-free",
+    "name": "MiMo-V2.6-Flash Free",
+    "reasoning": true,
+    "input": [
+     "text",
+     "image"
+    ],
+    "contextWindow": 200000,
+    "maxTokens": 32000,
+    "cost": {
+     "input": 0,
+     "output": 0,
+     "cacheRead": 0,
+     "cacheWrite": 0
+    },
+    "compat": {
+     "maxTokensField": "max_tokens"
+    },
+    "capabilities": {
+     "tool_call": true
+    }
+   },
+   {
+    "id": "tu@d1-3b",
+    "name": "d1-3b",
+    "reasoning": false,
+    "input": [
+     "text"
+    ],
+    "contextWindow": 131072,
+    "maxTokens": 32768,
+    "cost": {
+     "input": 0,
+     "output": 0,
+     "cacheRead": 0,
+     "cacheWrite": 0
+    },
+    "compat": {
+     "maxTokensField": "max_tokens"
+    }
+   },
+   {
+    "id": "tu@deepseek-v4-vision-exp-284b",
+    "name": "DeepSeek-V4-Flash-Vision-Exp",
+    "reasoning": true,
+    "input": [
+     "text",
+     "image"
+    ],
+    "contextWindow": 393216,
+    "maxTokens": 32000,
+    "cost": {
+     "input": 0,
+     "output": 0,
+     "cacheRead": 0,
+     "cacheWrite": 0
+    },
+    "thinkingLevelMap": {
+     "minimal": null,
+     "low": "low",
+     "medium": null,
+     "high": "high",
+     "xhigh": null,
+     "max": "max"
+    },
+    "compat": {
+     "maxTokensField": "max_tokens",
+     "thinkingFormat": "chat-template",
+     "chatTemplateKwargs": {
+      "thinking": {
+       "$var": "thinking.enabled"
+      },
+      "reasoning_effort": {
+       "$var": "thinking.effort"
+      }
+     }
+    },
+    "capabilities": {
+     "tool_call": true
+    }
+   },
+   {
+    "id": "tu@glm-5.3-744b-experimental",
+    "name": "glm-5.3-744b-experimental",
+    "reasoning": true,
+    "input": [
+     "text"
+    ],
+    "contextWindow": 262144,
+    "maxTokens": 32768,
+    "cost": {
+     "input": 0,
+     "output": 0,
+     "cacheRead": 0,
+     "cacheWrite": 0
+    },
+    "thinkingLevelMap": {
+     "minimal": null,
+     "low": "low",
+     "medium": null,
+     "high": "high",
+     "xhigh": null,
+     "max": "max"
+    },
+    "compat": {
+     "maxTokensField": "max_tokens",
+     "thinkingFormat": "chat-template",
+     "chatTemplateKwargs": {
+      "thinking": {
+       "$var": "thinking.enabled"
+      },
+      "reasoning_effort": {
+       "$var": "thinking.effort"
+      }
+     }
+    },
+    "capabilities": {
+     "tool_call": true
+    }
+   },
+   {
+    "id": "tu@qwen-3.8-27b",
+    "name": "qwen-3.8-27b",
+    "reasoning": false,
+    "input": [
+     "text"
+    ],
+    "contextWindow": 131072,
+    "maxTokens": 32768,
+    "cost": {
+     "input": 0,
+     "output": 0,
+     "cacheRead": 0,
+     "cacheWrite": 0
+    },
+    "compat": {
+     "maxTokensField": "max_tokens"
+    },
+    "capabilities": {
+     "tool_call": true
+    }
+   }
+  ],
+  "final_plan": {
+   "add": [
+    "kilo@stealth/tinsel-alpha"
+   ],
+   "remove": [
+    "cohere@command-a-plus-05-2026",
+    "kilo@baidu/ernie-5.5-flash-preview:free",
+    "kilo@liquid/lfm-3-1.7b:free",
+    "kilo@nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
+    "kilo@nvidia/nemotron-3-ultra-550b-a55b:free",
+    "kilo@nvidia/nemotron-3.5-lightning:free",
+    "kilo@nvidia/nemotron-3.5-super-vl:free",
+    "kilo@openrouter/free",
+    "kilo@particle-ai/particle-1:free",
+    "kilo@scaledown/toolcall:free",
+    "kilo@stealth/glyph-cluster",
+    "mistral@magistral-small-latest",
+    "mistral@mistral-code-fim-latest",
+    "mistral@mistral-code-latest",
+    "mistral@mistral-medium-3",
+    "mistral@mistral-medium-3-5",
+    "mistral@mistral-medium-3.5",
+    "mistral@mistral-vibe-cli-fast",
+    "mistral@mistral-vibe-cli-latest",
+    "mistral@mistral-vibe-cli-with-tools",
+    "opencode@hy4-flash-free",
+    "opencode@iceman-free",
+    "opencode@nemotron-3.5-lightning-free",
+    "opencode@nemotron-3.5-super-vl-free",
+    "opencode@seaglass-alpha-free",
+    "pollinations@community/Brybod123/bryllm-qwen35-08b",
+    "pollinations@community/Davizigjojo/FreeLLMAPI",
+    "pollinations@community/Saauf/mistral-large-4",
+    "pollinations@community/YoannDev90/vercel-nemotron-3.5-lightning:free",
+    "pollinations@community/afanasevmylife/polyrouter",
+    "pollinations@community/pegalink/jimmy",
+    "pollinations@community/scriptsnsenses-sys/minimax-m3.1-flash-free",
+    "pollinations@community/tomdacatto/tiered-health-router",
+    "pollinations@qwen/qwen3guard-gen-8b",
+    "pollinations@stealth/glyph-cluster",
+    "tu@qwen-image-2-1-turbo"
+   ],
+   "change": [],
+   "keep": [
+    "hab@qwen3.6-35b",
+    "kilo@kilo-auto/free",
+    "kilo@recursive/flint-v1.1:free",
+    "opencode@big-pickle",
+    "opencode@deepseek-v4.1-flash-free",
+    "opencode@mimo-v2.6-flash-free",
+    "tu@d1-3b",
+    "tu@deepseek-v4-vision-exp-284b",
+    "tu@glm-5.3-744b-experimental",
+    "tu@qwen-3.8-27b"
+   ]
+  },
+  "proposed": {
+   "kilo@kilo-auto/free": {
+    "id": "kilo@kilo-auto/free",
+    "name": "Kilo Auto Free (server-side routed)",
+    "reasoning": true,
+    "input": [
+     "text"
+    ],
+    "contextWindow": 256000,
+    "maxTokens": 32768,
+    "cost": {
+     "input": 0,
+     "output": 0,
+     "cacheRead": 0,
+     "cacheWrite": 0
+    },
+    "compat": {
+     "maxTokensField": "max_tokens"
+    }
+   },
+   "kilo@stealth/tinsel-alpha": {
+    "id": "kilo@stealth/tinsel-alpha",
+    "name": "Tinsel Alpha",
+    "reasoning": true,
+    "input": [
+     "text",
+     "image"
+    ],
+    "contextWindow": 1048576,
+    "maxTokens": 943718,
+    "cost": {
+     "input": 0,
+     "output": 0,
+     "cacheRead": 0,
+     "cacheWrite": 0
+    },
+    "compat": {
+     "maxTokensField": "max_tokens"
+    }
+   },
+   "kilo@recursive/flint-v1.1:free": {
+    "id": "kilo@recursive/flint-v1.1:free",
+    "name": "Recursive: Flint 1.1 (free)",
+    "reasoning": true,
+    "input": [
+     "text"
+    ],
+    "contextWindow": 262144,
+    "maxTokens": 235929,
+    "cost": {
+     "input": 0,
+     "output": 0,
+     "cacheRead": 0,
+     "cacheWrite": 0
+    },
+    "compat": {
+     "maxTokensField": "max_tokens"
+    }
+   },
+   "opencode@big-pickle": {
+    "id": "opencode@big-pickle",
+    "name": "Big Pickle",
+    "reasoning": true,
+    "input": [
+     "text"
+    ],
+    "contextWindow": 200000,
+    "maxTokens": 32000,
+    "cost": {
+     "input": 0,
+     "output": 0,
+     "cacheRead": 0,
+     "cacheWrite": 0
+    },
+    "compat": {
+     "maxTokensField": "max_tokens"
+    },
+    "capabilities": {
+     "tool_call": true
+    }
+   },
+   "opencode@mimo-v2.6-flash-free": {
+    "id": "opencode@mimo-v2.6-flash-free",
+    "name": "MiMo-V2.6-Flash Free",
+    "reasoning": true,
+    "input": [
+     "text",
+     "image"
+    ],
+    "contextWindow": 200000,
+    "maxTokens": 32000,
+    "cost": {
+     "input": 0,
+     "output": 0,
+     "cacheRead": 0,
+     "cacheWrite": 0
+    },
+    "compat": {
+     "maxTokensField": "max_tokens"
+    },
+    "capabilities": {
+     "tool_call": true
+    }
+   },
+   "opencode@deepseek-v4.1-flash-free": {
+    "id": "opencode@deepseek-v4.1-flash-free",
+    "name": "DeepSeek V4.1 Flash Free",
+    "reasoning": true,
+    "input": [
+     "text",
+     "image"
+    ],
+    "contextWindow": 200000,
+    "maxTokens": 32000,
+    "cost": {
+     "input": 0,
+     "output": 0,
+     "cacheRead": 0,
+     "cacheWrite": 0
+    },
+    "compat": {
+     "maxTokensField": "max_tokens"
+    },
+    "capabilities": {
+     "tool_call": true
+    }
+   },
+   "tu@d1-3b": {
+    "id": "tu@d1-3b",
+    "name": "d1-3b",
+    "reasoning": false,
+    "input": [
+     "text"
+    ],
+    "contextWindow": 131072,
+    "maxTokens": 32768,
+    "cost": {
+     "input": 0,
+     "output": 0,
+     "cacheRead": 0,
+     "cacheWrite": 0
+    },
+    "compat": {
+     "maxTokensField": "max_tokens"
+    }
+   },
+   "tu@qwen-3.8-27b": {
+    "id": "tu@qwen-3.8-27b",
+    "name": "qwen-3.8-27b",
+    "reasoning": false,
+    "input": [
+     "text"
+    ],
+    "contextWindow": 131072,
+    "maxTokens": 32768,
+    "cost": {
+     "input": 0,
+     "output": 0,
+     "cacheRead": 0,
+     "cacheWrite": 0
+    },
+    "compat": {
+     "maxTokensField": "max_tokens"
+    },
+    "capabilities": {
+     "tool_call": true
+    }
+   },
+   "tu@deepseek-v4-vision-exp-284b": {
+    "id": "tu@deepseek-v4-vision-exp-284b",
+    "name": "DeepSeek-V4-Flash-Vision-Exp",
+    "reasoning": true,
+    "input": [
+     "text",
+     "image"
+    ],
+    "contextWindow": 393216,
+    "maxTokens": 32000,
+    "cost": {
+     "input": 0,
+     "output": 0,
+     "cacheRead": 0,
+     "cacheWrite": 0
+    },
+    "thinkingLevelMap": {
+     "minimal": null,
+     "low": "low",
+     "medium": null,
+     "high": "high",
+     "xhigh": null,
+     "max": "max"
+    },
+    "compat": {
+     "maxTokensField": "max_tokens",
+     "thinkingFormat": "chat-template",
+     "chatTemplateKwargs": {
+      "thinking": {
+       "$var": "thinking.enabled"
+      },
+      "reasoning_effort": {
+       "$var": "thinking.effort"
+      }
+     }
+    },
+    "capabilities": {
+     "tool_call": true
+    }
+   },
+   "tu@glm-5.3-744b-experimental": {
+    "id": "tu@glm-5.3-744b-experimental",
+    "name": "glm-5.3-744b-experimental",
+    "reasoning": true,
+    "input": [
+     "text"
+    ],
+    "contextWindow": 262144,
+    "maxTokens": 32768,
+    "cost": {
+     "input": 0,
+     "output": 0,
+     "cacheRead": 0,
+     "cacheWrite": 0
+    },
+    "thinkingLevelMap": {
+     "minimal": null,
+     "low": "low",
+     "medium": null,
+     "high": "high",
+     "xhigh": null,
+     "max": "max"
+    },
+    "compat": {
+     "maxTokensField": "max_tokens",
+     "thinkingFormat": "chat-template",
+     "chatTemplateKwargs": {
+      "thinking": {
+       "$var": "thinking.enabled"
+      },
+      "reasoning_effort": {
+       "$var": "thinking.effort"
+      }
+     }
+    },
+    "capabilities": {
+     "tool_call": true
+    }
+   },
+   "hab@qwen3.6-35b": {
+    "id": "hab@qwen3.6-35b",
+    "name": "Qwen3.6-35B A3B (dgx lokal)",
+    "reasoning": true,
+    "input": [
+     "text",
+     "image"
+    ],
+    "contextWindow": 131072,
+    "maxTokens": 32768,
+    "cost": {
+     "input": 0,
+     "output": 0,
+     "cacheRead": 0,
+     "cacheWrite": 0
+    },
+    "compat": {
+     "maxTokensField": "max_tokens"
+    }
+   },
+   "hab@LiquidAI/d1-2B": {
+    "id": "hab@LiquidAI/d1-2B",
+    "name": "LiquidAI/d1-2B",
+    "reasoning": false,
+    "input": [
+     "text"
+    ],
+    "contextWindow": 131072,
+    "maxTokens": 32768,
+    "cost": {
+     "input": 0,
+     "output": 0,
+     "cacheRead": 0,
+     "cacheWrite": 0
+    },
+    "compat": {
+     "maxTokensField": "max_tokens"
+    },
+    "type": "decision"
+   }
+  },
+  "trace": [
+   {
+    "model": "kilo@kilo-auto/efficient",
+    "adopt_entry": "kilo",
+    "filter": "access",
+    "detail": "access free vs access='paid' cost={'input': 0, 'output': 0, 'cache_read': 0, 'cache_write': 0}"
+   },
+   {
+    "model": "kilo@deepseek/deepseek-v4.1-flash-1017",
+    "adopt_entry": "kilo",
+    "filter": "access",
+    "detail": "access free vs access='paid' cost={'input': 3e-07, 'output': 1.2e-06, 'cache_read': 0, 'cache_write': 0}"
+   },
+   {
+    "model": "kilo@kilo-auto/efficient",
+    "adopt_entry": "kilo",
+    "filter": "access",
+    "detail": "access free vs access='paid' cost={'input': 0, 'output': 0, 'cache_read': 0, 'cache_write': 0}"
+   },
+   {
+    "model": "kilo@kilo-auto/efficient",
+    "adopt_entry": "kilo",
+    "filter": "access",
+    "detail": "access free vs access='paid' cost={'input': 0, 'output': 0, 'cache_read': 0, 'cache_write': 0}"
+   },
+   {
+    "model": "kilo@",
+    "adopt_entry": "kilo",
+    "filter": "access",
+    "detail": "access free vs access='paid' cost={'input': 0, 'output': 0, 'cache_read': 0, 'cache_write': 0}"
+   },
+   {
+    "model": "kilo@",
+    "adopt_entry": "kilo",
+    "filter": "access",
+    "detail": "access free vs access='paid' cost={'input': 0, 'output': 0, 'cache_read': 0, 'cache_write': 0}"
+   },
+   {
+    "model": "groq@openai/gpt-oss-120b",
+    "adopt_entry": "groq",
+    "filter": "maxCost",
+    "detail": "maxCost 0.33 > 0"
+   },
+   {
+    "model": "groq@whisper-large-v3",
+    "adopt_entry": "groq",
+    "filter": "onlyTypes",
+    "detail": "type 'other' not in onlyTypes ['chat']"
+   },
+   {
+    "model": "mistral@codestral-embed",
+    "adopt_entry": "mistral",
+    "filter": "onlyTypes",
+    "detail": "type 'embed' not in onlyTypes ['chat']"
+   },
+   {
+    "model": "mistral@codestral-2508",
+    "adopt_entry": "mistral",
+    "filter": "maxCost",
+    "detail": "maxCost 0.3 > 0"
+   },
+   {
+    "model": "cohere@c4ai-aya-expanse-32b",
+    "adopt_entry": "cohere",
+    "filter": "maxCost",
+    "detail": "maxCost 0.5 > 0"
+   },
+   {
+    "model": "opencode@jev-1.13-free",
+    "adopt_entry": "opencode",
+    "filter": "decision",
+    "detail": "decision:exclude — decision model"
+   },
+   {
+    "model": "tu@deepseek-v4-vision-exp-284b",
+    "adopt_entry": "tu",
+    "filter": "exclude",
+    "detail": "exclude pattern 'deepseek-v4-vision-exp-284b' matched"
+   },
+   {
+    "model": "tu@glm-5.3-744b-experimental",
+    "adopt_entry": "tu",
+    "filter": "exclude",
+    "detail": "exclude pattern 'glm-5.3-744b-experimental' matched"
+   },
+   {
+    "model": "tu@qwen3-embedding-4b",
+    "adopt_entry": "tu",
+    "filter": "onlyTypes",
+    "detail": "type 'embed' not in onlyTypes ['chat']"
+   },
+   {
+    "model": "hab@nemotron-3.5-asr-streaming-0.6b",
+    "adopt_entry": "hab",
+    "filter": "exclude",
+    "detail": "exclude pattern '-asr' matched"
+   },
+   {
+    "model": "pollinations@openai/gpt-5.4-nano",
+    "adopt_entry": "pollinations",
+    "filter": "access",
+    "detail": "access free vs access='paid' cost={'input': 1.5e-07, 'output': 9.375e-07, 'cache_read': 0, 'cache_write': 0}"
+   },
+   {
+    "model": "pollinations@qwen/qwen4-35b-a3b",
+    "adopt_entry": "pollinations",
+    "filter": "access",
+    "detail": "access free vs access='paid' cost={'input': 6e-08, 'output': 3.6e-07, 'cache_read': 0, 'cache_write': 0}"
+   },
+   {
+    "model": "pollinations@upstage/solar-mini-4-5",
+    "adopt_entry": "pollinations",
+    "filter": "access",
+    "detail": "access free vs access='paid' cost={'input': 1.055e-08, 'output': 4.22e-08, 'cache_read': 0, 'cache_write': 0}"
+   },
+   {
+    "model": "pollinations@qwen/qwen4-35b-a3b",
+    "adopt_entry": "pollinations",
+    "filter": "access",
+    "detail": "access free vs access='paid' cost={'input': 6e-08, 'output': 3.6e-07, 'cache_read': 0, 'cache_write': 0}"
+   }
+  ],
+  "stale": [
+   "  ~ stale: hab@LiquidAI/d1-2B (catalog 11d old — fleet alias? try --refresh-alias)",
+   "  ~ stale: hab@qwen3.6-35b (catalog 11d old — fleet alias? try --refresh-alias)"
+  ],
+  "inert": [
+   "  ~ inert exclude: 'reflection/beam-free' (kilo) — matches nothing in catalog",
+   "  ~ inert exclude: 'xingchen-agi/xing4.0-29b-a4b:free' (kilo) — matches nothing in catalog",
+   "  ~ inert exclude: 'nvidia/nemotron-3-super-120b-a12b:free' (kilo) — matches nothing in catalog",
+   "  ~ inert exclude: 'image' (gemini) — matches nothing in catalog",
+   "  ~ inert exclude: 'native-audio' (gemini) — matches nothing in catalog",
+   "  ~ inert exclude: 'tts' (gemini) — matches nothing in catalog",
+   "  ~ inert exclude: 'live' (gemini) — matches nothing in catalog",
+   "  ~ inert exclude: 'omni' (gemini) — matches nothing in catalog",
+   "  ~ inert exclude: 'lite-preview' (gemini) — matches nothing in catalog",
+   "  ~ inert exclude: '^gemini-2\\\\.5-flash-image' (gemini) — matches nothing in catalog",
+   "  ~ inert exclude: 'moderation' (mistral) — matches nothing in catalog",
+   "  ~ inert exclude: '^mistral-medium-latest$' (mistral) — matches nothing in catalog",
+   "  ~ inert exclude: '^codestral-latest$' (mistral) — matches nothing in catalog",
+   "  ~ inert exclude: 'embed' (cohere) — matches nothing in catalog",
+   "  ~ inert exclude: 'transcribe' (cohere) — matches nothing in catalog",
+   "  ~ inert exclude: '^Fastest$' (arli) — matches nothing in catalog",
+   "  ~ inert exclude: 'beam-free' (opencode) — matches nothing in catalog",
+   "  ~ inert exclude: 'deepseek-v4-flash-free' (opencode) — matches nothing in catalog",
+   "  ~ inert exclude: 'muse-spark-1.2-contributor-free' (opencode) — matches nothing in catalog",
+   "  ~ inert exclude: 'flint-40b-free' (opencode) — matches nothing in catalog",
+   "  ~ inert exclude: '-tts' (hab) — matches nothing in catalog",
+   "  ~ inert exclude: 'tts-' (hab) — matches nothing in catalog",
+   "  ~ inert exclude: 'audio' (hab) — matches nothing in catalog",
+   "  ~ inert exclude: 'transcribe' (hab) — matches nothing in catalog",
+   "  ~ inert exclude: 'speech' (hab) — matches nothing in catalog"
+  ],
+  "plan": {
+   "add": [
+    "hab@LiquidAI/d1-2B",
+    "kilo@stealth/tinsel-alpha"
+   ],
+   "remove": [
+    "cohere@command-a-plus-05-2026",
+    "kilo@baidu/ernie-5.5-flash-preview:free",
+    "kilo@liquid/lfm-3-1.7b:free",
+    "kilo@nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
+    "kilo@nvidia/nemotron-3-ultra-550b-a55b:free",
+    "kilo@nvidia/nemotron-3.5-lightning:free",
+    "kilo@nvidia/nemotron-3.5-super-vl:free",
+    "kilo@openrouter/free",
+    "kilo@particle-ai/particle-1:free",
+    "kilo@scaledown/toolcall:free",
+    "kilo@stealth/glyph-cluster",
+    "mistral@magistral-small-latest",
+    "mistral@mistral-code-fim-latest",
+    "mistral@mistral-code-latest",
+    "mistral@mistral-medium-3",
+    "mistral@mistral-medium-3-5",
+    "mistral@mistral-medium-3.5",
+    "mistral@mistral-vibe-cli-fast",
+    "mistral@mistral-vibe-cli-latest",
+    "mistral@mistral-vibe-cli-with-tools",
+    "opencode@hy4-flash-free",
+    "opencode@iceman-free",
+    "opencode@nemotron-3.5-lightning-free",
+    "opencode@nemotron-3.5-super-vl-free",
+    "opencode@seaglass-alpha-free",
+    "pollinations@community/Brybod123/bryllm-qwen35-08b",
+    "pollinations@community/Davizigjojo/FreeLLMAPI",
+    "pollinations@community/Saauf/mistral-large-4",
+    "pollinations@community/YoannDev90/vercel-nemotron-3.5-lightning:free",
+    "pollinations@community/afanasevmylife/polyrouter",
+    "pollinations@community/pegalink/jimmy",
+    "pollinations@community/scriptsnsenses-sys/minimax-m3.1-flash-free",
+    "pollinations@community/tomdacatto/tiered-health-router",
+    "pollinations@qwen/qwen3guard-gen-8b",
+    "pollinations@stealth/glyph-cluster",
+    "tu@qwen-image-2-1-turbo"
+   ],
+   "change": [],
+   "keep": [
+    "hab@qwen3.6-35b",
+    "kilo@kilo-auto/free",
+    "kilo@recursive/flint-v1.1:free",
+    "opencode@big-pickle",
+    "opencode@deepseek-v4.1-flash-free",
+    "opencode@mimo-v2.6-flash-free",
+    "tu@d1-3b",
+    "tu@deepseek-v4-vision-exp-284b",
+    "tu@glm-5.3-744b-experimental",
+    "tu@qwen-3.8-27b"
+   ]
+  },
+  "drops": [
+   "  not adopted (20 candidates):",
+   "    × cohere/maxCost (1): c4ai-aya-expanse-32b",
+   "    × groq/maxCost (1): openai/gpt-oss-120b",
+   "    × groq/onlyTypes (1): whisper-large-v3",
+   "    × hab/exclude (1): nemotron-3.5-asr-streaming-0.6b",
+   "    × kilo/access (3): , deepseek/deepseek-v4.1-flash-1017, kilo-auto/efficient",
+   "    × mistral/maxCost (1): codestral-2508",
+   "    × mistral/onlyTypes (1): codestral-embed",
+   "    × opencode/decision (1): jev-1.13-free",
+   "    × pollinations/access (3): openai/gpt-5.4-nano, qwen/qwen4-35b-a3b, upstage/solar-mini-4-5",
+   "    × tu/exclude (2): deepseek-v4-vision-exp-284b, glm-5.3-744b-experimental",
+   "    × tu/onlyTypes (1): qwen3-embedding-4b"
+  ],
+  "explain": {
+   "tu@deepseek-v4-vision-exp-284b": [
+    "tu@deepseek-v4-vision-exp-284b via adopt entry 'tu' (unii/tu):",
+    "  ✗ exclude — exclude pattern 'deepseek-v4-vision-exp-284b' matched",
+    "    (dropped here — later filters not evaluated)"
+   ],
+   "tu@d1-3b": [
+    "tu@d1-3b via adopt entry 'tu' (unii/tu):",
+    "  ✓ exclude",
+    "  ✓ match",
+    "  ✓ decision",
+    "  ✓ onlyTypes",
+    "  ✓ minContext",
+    "  ✓ maxCost",
+    "  ✓ requireToolCall",
+    "  ✓ access",
+    "  → adopted as tu@d1-3b"
+   ],
+   "kilo@recursive/flint-v1.1:free": [
+    "kilo@recursive/flint-v1.1:free via adopt entry 'kilo' (kilo/kilo):",
+    "  ✓ exclude",
+    "  ✓ match",
+    "  ✓ decision",
+    "  ✓ onlyTypes",
+    "  ✓ minContext",
+    "  ✓ maxCost",
+    "  ✓ requireToolCall",
+    "  ✓ access",
+    "  → adopted as kilo@recursive/flint-v1.1:free"
+   ],
+   "hab@LiquidAI/d1-2B": [
+    "hab@LiquidAI/d1-2B via adopt entry 'hab' (unii/hab):",
+    "  ✓ exclude",
+    "  ✓ match",
+    "  ✓ decision",
+    "  ✓ onlyTypes",
+    "  ✓ minContext",
+    "  ✓ maxCost",
+    "  ✓ requireToolCall",
+    "  ✓ access",
+    "  → adopted as hab@LiquidAI/d1-2B"
+   ],
+   "hab@qwen3.6-35b": [
+    "hab@qwen3.6-35b via adopt entry 'hab' (unii/hab):",
+    "  ✓ exclude",
+    "  ✓ match",
+    "  ✓ decision",
+    "  ✓ onlyTypes",
+    "  ✓ minContext",
+    "  ✓ maxCost",
+    "  ✓ requireToolCall",
+    "  ✓ access",
+    "  → adopted as hab@qwen3.6-35b"
+   ],
+   "groq@gpt-oss-20b": [
+    "groq@gpt-oss-20b via adopt entry 'groq' (unii/groq):",
+    "  ✗ not in catalog"
+   ],
+   "mistral@codestral-embed": [
+    "mistral@codestral-embed via adopt entry 'mistral' (unii/mistral):",
+    "  ✓ exclude",
+    "  ✓ match",
+    "  ✓ decision",
+    "  ✗ onlyTypes — type 'embed' not in onlyTypes ['chat']",
+    "    (dropped here — later filters not evaluated)"
+   ],
+   "opencode@jev-1.13-free": [
+    "opencode@jev-1.13-free via adopt entry 'opencode' (unii/opencode):",
+    "  ✓ exclude",
+    "  ✓ match",
+    "  ✗ decision — decision:exclude — decision model",
+    "    (dropped here — later filters not evaluated)"
+   ],
+   "pollinations@x": [
+    "pollinations@x via adopt entry 'pollinations' (pollinations/pollinations):",
+    "  ✗ not in catalog"
+   ],
+   "cohere@command-a-plus-05-2026": [
+    "cohere@command-a-plus-05-2026 via adopt entry 'cohere' (unii/cohere):",
+    "  ✗ not in catalog",
+    "    currently in target block (survives via keep/retain)"
+   ],
+   "nope@zzz": [
+    "nope@zzz: no adopt entry matches — check the prefix/config"
+   ]
+  },
+  "mirrors": {
+   "blocks": {
+    "tu": {
+     "key": "models",
+     "entries": [
+      {
+       "id": "d1-3b",
+       "name": "d1-3b",
+       "reasoning": false,
+       "input": [
+        "text"
+       ],
+       "contextWindow": 131072,
+       "maxTokens": 32768,
+       "cost": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0
+       },
+       "compat": {
+        "maxTokensField": "max_tokens"
+       }
+      },
+      {
+       "id": "deepseek-v4-vision-exp-284b",
+       "name": "DeepSeek-V4-Flash-Vision-Exp",
+       "reasoning": true,
+       "input": [
+        "text",
+        "image"
+       ],
+       "contextWindow": 393216,
+       "maxTokens": 32000,
+       "cost": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0
+       },
+       "thinkingLevelMap": {
+        "minimal": null,
+        "low": "low",
+        "medium": null,
+        "high": "high",
+        "xhigh": null,
+        "max": "max"
+       },
+       "compat": {
+        "maxTokensField": "max_tokens",
+        "thinkingFormat": "chat-template",
+        "chatTemplateKwargs": {
+         "thinking": {
+          "$var": "thinking.enabled"
+         },
+         "reasoning_effort": {
+          "$var": "thinking.effort"
+         }
+        }
+       },
+       "capabilities": {
+        "tool_call": true
+       }
+      },
+      {
+       "id": "glm-5.3-744b-experimental",
+       "name": "glm-5.3-744b-experimental",
+       "reasoning": true,
+       "input": [
+        "text"
+       ],
+       "contextWindow": 262144,
+       "maxTokens": 32768,
+       "cost": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0
+       },
+       "thinkingLevelMap": {
+        "minimal": null,
+        "low": "low",
+        "medium": null,
+        "high": "high",
+        "xhigh": null,
+        "max": "max"
+       },
+       "compat": {
+        "maxTokensField": "max_tokens",
+        "thinkingFormat": "chat-template",
+        "chatTemplateKwargs": {
+         "thinking": {
+          "$var": "thinking.enabled"
+         },
+         "reasoning_effort": {
+          "$var": "thinking.effort"
+         }
+        }
+       },
+       "capabilities": {
+        "tool_call": true
+       }
+      },
+      {
+       "id": "qwen-3.8-27b",
+       "name": "qwen-3.8-27b",
+       "reasoning": false,
+       "input": [
+        "text"
+       ],
+       "contextWindow": 131072,
+       "maxTokens": 32768,
+       "cost": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0
+       },
+       "compat": {
+        "maxTokensField": "max_tokens"
+       },
+       "capabilities": {
+        "tool_call": true
+       }
+      }
+     ]
+    },
+    "unii-decision": {
+     "key": "classifiers",
+     "entries": [
+      {
+       "id": "hab@LiquidAI/d1-2B",
+       "name": "d1-2B (hab decision)"
+      }
+     ]
+    }
+   },
+   "lines": [
+    "mirror 'tu.models': 5 -> 4  -['qwen-image-2-1-turbo']",
+    "mirror 'unii-decision.classifiers': 1 -> 1"
+   ]
+  }
+ },
+ "alt": {
+  "adopt_add": {
+   "kilo_copy": {
+    "source": "kilo",
+    "catalogProvider": "kilo",
+    "keyPrefix": "kilo2@",
+    "mirrorOf": "kilo",
+    "requireListed": [
+     "openai_list"
+    ],
+    "access": "free"
+   },
+   "decisions": {
+    "source": "unii",
+    "catalogProvider": "hab",
+    "keyPrefix": "dec@",
+    "decision": "only",
+    "access": "free"
+   }
+  },
+  "proposed": {
+   "kilo@kilo-auto/free": {
+    "id": "kilo@kilo-auto/free",
+    "name": "Auto Free",
+    "reasoning": true,
+    "input": [
+     "text"
+    ],
+    "contextWindow": 256000,
+    "maxTokens": 32768,
+    "cost": {
+     "input": 0,
+     "output": 0,
+     "cacheRead": 0,
+     "cacheWrite": 0
+    },
+    "compat": {
+     "maxTokensField": "max_tokens"
+    }
+   },
+   "kilo@stealth/tinsel-alpha": {
+    "id": "kilo@stealth/tinsel-alpha",
+    "name": "Tinsel Alpha",
+    "reasoning": true,
+    "input": [
+     "text",
+     "image"
+    ],
+    "contextWindow": 1048576,
+    "maxTokens": 943718,
+    "cost": {
+     "input": 0,
+     "output": 0,
+     "cacheRead": 0,
+     "cacheWrite": 0
+    },
+    "compat": {
+     "maxTokensField": "max_tokens"
+    }
+   },
+   "kilo@recursive/flint-v1.1:free": {
+    "id": "kilo@recursive/flint-v1.1:free",
+    "name": "Recursive: Flint 1.1 (free)",
+    "reasoning": true,
+    "input": [
+     "text"
+    ],
+    "contextWindow": 262144,
+    "maxTokens": 235929,
+    "cost": {
+     "input": 0,
+     "output": 0,
+     "cacheRead": 0,
+     "cacheWrite": 0
+    },
+    "compat": {
+     "maxTokensField": "max_tokens"
+    }
+   },
+   "opencode@big-pickle": {
+    "id": "opencode@big-pickle",
+    "name": "Big Pickle",
+    "reasoning": true,
+    "input": [
+     "text"
+    ],
+    "contextWindow": 200000,
+    "maxTokens": 32000,
+    "cost": {
+     "input": 0,
+     "output": 0,
+     "cacheRead": 0,
+     "cacheWrite": 0
+    },
+    "compat": {
+     "maxTokensField": "max_tokens"
+    },
+    "capabilities": {
+     "tool_call": true
+    }
+   },
+   "opencode@mimo-v2.6-flash-free": {
+    "id": "opencode@mimo-v2.6-flash-free",
+    "name": "MiMo-V2.6-Flash Free",
+    "reasoning": true,
+    "input": [
+     "text",
+     "image"
+    ],
+    "contextWindow": 200000,
+    "maxTokens": 32000,
+    "cost": {
+     "input": 0,
+     "output": 0,
+     "cacheRead": 0,
+     "cacheWrite": 0
+    },
+    "compat": {
+     "maxTokensField": "max_tokens"
+    },
+    "capabilities": {
+     "tool_call": true
+    }
+   },
+   "opencode@deepseek-v4.1-flash-free": {
+    "id": "opencode@deepseek-v4.1-flash-free",
+    "name": "DeepSeek V4.1 Flash Free",
+    "reasoning": true,
+    "input": [
+     "text",
+     "image"
+    ],
+    "contextWindow": 200000,
+    "maxTokens": 32000,
+    "cost": {
+     "input": 0,
+     "output": 0,
+     "cacheRead": 0,
+     "cacheWrite": 0
+    },
+    "compat": {
+     "maxTokensField": "max_tokens"
+    },
+    "capabilities": {
+     "tool_call": true
+    }
+   },
+   "tu@d1-3b": {
+    "id": "tu@d1-3b",
+    "name": "d1-3b",
+    "reasoning": false,
+    "input": [
+     "text"
+    ],
+    "contextWindow": 131072,
+    "maxTokens": 32768,
+    "cost": {
+     "input": 0,
+     "output": 0,
+     "cacheRead": 0,
+     "cacheWrite": 0
+    },
+    "compat": {
+     "maxTokensField": "max_tokens"
+    }
+   },
+   "tu@qwen-3.8-27b": {
+    "id": "tu@qwen-3.8-27b",
+    "name": "qwen-3.8-27b",
+    "reasoning": false,
+    "input": [
+     "text"
+    ],
+    "contextWindow": 131072,
+    "maxTokens": 32768,
+    "cost": {
+     "input": 0,
+     "output": 0,
+     "cacheRead": 0,
+     "cacheWrite": 0
+    },
+    "compat": {
+     "maxTokensField": "max_tokens"
+    },
+    "capabilities": {
+     "tool_call": true
+    }
+   },
+   "tu@deepseek-v4-vision-exp-284b": {
+    "id": "tu@deepseek-v4-vision-exp-284b",
+    "name": "DeepSeek-V4-Flash-Vision-Exp",
+    "reasoning": true,
+    "input": [
+     "text",
+     "image"
+    ],
+    "contextWindow": 393216,
+    "maxTokens": 32000,
+    "cost": {
+     "input": 0,
+     "output": 0,
+     "cacheRead": 0,
+     "cacheWrite": 0
+    },
+    "thinkingLevelMap": {
+     "minimal": null,
+     "low": "low",
+     "medium": null,
+     "high": "high",
+     "xhigh": null,
+     "max": "max"
+    },
+    "compat": {
+     "maxTokensField": "max_tokens",
+     "thinkingFormat": "chat-template",
+     "chatTemplateKwargs": {
+      "thinking": {
+       "$var": "thinking.enabled"
+      },
+      "reasoning_effort": {
+       "$var": "thinking.effort"
+      }
+     }
+    },
+    "capabilities": {
+     "tool_call": true
+    }
+   },
+   "tu@glm-5.3-744b-experimental": {
+    "id": "tu@glm-5.3-744b-experimental",
+    "name": "glm-5.3-744b-experimental",
+    "reasoning": true,
+    "input": [
+     "text"
+    ],
+    "contextWindow": 262144,
+    "maxTokens": 32768,
+    "cost": {
+     "input": 0,
+     "output": 0,
+     "cacheRead": 0,
+     "cacheWrite": 0
+    },
+    "thinkingLevelMap": {
+     "minimal": null,
+     "low": "low",
+     "medium": null,
+     "high": "high",
+     "xhigh": null,
+     "max": "max"
+    },
+    "compat": {
+     "maxTokensField": "max_tokens",
+     "thinkingFormat": "chat-template",
+     "chatTemplateKwargs": {
+      "thinking": {
+       "$var": "thinking.enabled"
+      },
+      "reasoning_effort": {
+       "$var": "thinking.effort"
+      }
+     }
+    },
+    "capabilities": {
+     "tool_call": true
+    }
+   },
+   "hab@qwen3.6-35b": {
+    "id": "hab@qwen3.6-35b",
+    "name": "qwen3.6-35b",
+    "reasoning": true,
+    "input": [
+     "text",
+     "image"
+    ],
+    "contextWindow": 131072,
+    "maxTokens": 32768,
+    "cost": {
+     "input": 0,
+     "output": 0,
+     "cacheRead": 0,
+     "cacheWrite": 0
+    },
+    "compat": {
+     "maxTokensField": "max_tokens"
+    }
+   },
+   "hab@LiquidAI/d1-2B": {
+    "id": "hab@LiquidAI/d1-2B",
+    "name": "LiquidAI/d1-2B",
+    "reasoning": false,
+    "input": [
+     "text"
+    ],
+    "contextWindow": 131072,
+    "maxTokens": 32768,
+    "cost": {
+     "input": 0,
+     "output": 0,
+     "cacheRead": 0,
+     "cacheWrite": 0
+    },
+    "compat": {
+     "maxTokensField": "max_tokens"
+    },
+    "type": "decision"
+   },
+   "dec@LiquidAI/d1-2B": {
+    "id": "dec@LiquidAI/d1-2B",
+    "name": "LiquidAI/d1-2B",
+    "reasoning": false,
+    "input": [
+     "text"
+    ],
+    "contextWindow": 131072,
+    "maxTokens": 32768,
+    "cost": {
+     "input": 0,
+     "output": 0,
+     "cacheRead": 0,
+     "cacheWrite": 0
+    },
+    "compat": {
+     "maxTokensField": "max_tokens"
+    },
+    "type": "decision"
+   }
+  },
+  "trace": [
+   {
+    "model": "kilo@kilo-auto/efficient",
+    "adopt_entry": "kilo",
+    "filter": "access",
+    "detail": "access free vs access='paid' cost={'input': 0, 'output': 0, 'cache_read': 0, 'cache_write': 0}"
+   },
+   {
+    "model": "kilo@deepseek/deepseek-v4.1-flash-1017",
+    "adopt_entry": "kilo",
+    "filter": "access",
+    "detail": "access free vs access='paid' cost={'input': 3e-07, 'output': 1.2e-06, 'cache_read': 0, 'cache_write': 0}"
+   },
+   {
+    "model": "kilo@kilo-auto/efficient",
+    "adopt_entry": "kilo",
+    "filter": "access",
+    "detail": "access free vs access='paid' cost={'input': 0, 'output': 0, 'cache_read': 0, 'cache_write': 0}"
+   },
+   {
+    "model": "kilo@kilo-auto/efficient",
+    "adopt_entry": "kilo",
+    "filter": "access",
+    "detail": "access free vs access='paid' cost={'input': 0, 'output': 0, 'cache_read': 0, 'cache_write': 0}"
+   },
+   {
+    "model": "kilo@",
+    "adopt_entry": "kilo",
+    "filter": "access",
+    "detail": "access free vs access='paid' cost={'input': 0, 'output': 0, 'cache_read': 0, 'cache_write': 0}"
+   },
+   {
+    "model": "kilo@",
+    "adopt_entry": "kilo",
+    "filter": "access",
+    "detail": "access free vs access='paid' cost={'input': 0, 'output': 0, 'cache_read': 0, 'cache_write': 0}"
+   },
+   {
+    "model": "groq@openai/gpt-oss-120b",
+    "adopt_entry": "groq",
+    "filter": "maxCost",
+    "detail": "maxCost 0.33 > 0"
+   },
+   {
+    "model": "groq@whisper-large-v3",
+    "adopt_entry": "groq",
+    "filter": "onlyTypes",
+    "detail": "type 'other' not in onlyTypes ['chat']"
+   },
+   {
+    "model": "mistral@codestral-embed",
+    "adopt_entry": "mistral",
+    "filter": "onlyTypes",
+    "detail": "type 'embed' not in onlyTypes ['chat']"
+   },
+   {
+    "model": "mistral@codestral-2508",
+    "adopt_entry": "mistral",
+    "filter": "maxCost",
+    "detail": "maxCost 0.3 > 0"
+   },
+   {
+    "model": "cohere@c4ai-aya-expanse-32b",
+    "adopt_entry": "cohere",
+    "filter": "maxCost",
+    "detail": "maxCost 0.5 > 0"
+   },
+   {
+    "model": "opencode@jev-1.13-free",
+    "adopt_entry": "opencode",
+    "filter": "decision",
+    "detail": "decision:exclude — decision model"
+   },
+   {
+    "model": "tu@deepseek-v4-vision-exp-284b",
+    "adopt_entry": "tu",
+    "filter": "exclude",
+    "detail": "exclude pattern 'deepseek-v4-vision-exp-284b' matched"
+   },
+   {
+    "model": "tu@glm-5.3-744b-experimental",
+    "adopt_entry": "tu",
+    "filter": "exclude",
+    "detail": "exclude pattern 'glm-5.3-744b-experimental' matched"
+   },
+   {
+    "model": "tu@qwen3-embedding-4b",
+    "adopt_entry": "tu",
+    "filter": "onlyTypes",
+    "detail": "type 'embed' not in onlyTypes ['chat']"
+   },
+   {
+    "model": "hab@nemotron-3.5-asr-streaming-0.6b",
+    "adopt_entry": "hab",
+    "filter": "exclude",
+    "detail": "exclude pattern '-asr' matched"
+   },
+   {
+    "model": "pollinations@openai/gpt-5.4-nano",
+    "adopt_entry": "pollinations",
+    "filter": "access",
+    "detail": "access free vs access='paid' cost={'input': 1.5e-07, 'output': 9.375e-07, 'cache_read': 0, 'cache_write': 0}"
+   },
+   {
+    "model": "pollinations@qwen/qwen4-35b-a3b",
+    "adopt_entry": "pollinations",
+    "filter": "access",
+    "detail": "access free vs access='paid' cost={'input': 6e-08, 'output': 3.6e-07, 'cache_read': 0, 'cache_write': 0}"
+   },
+   {
+    "model": "pollinations@upstage/solar-mini-4-5",
+    "adopt_entry": "pollinations",
+    "filter": "access",
+    "detail": "access free vs access='paid' cost={'input': 1.055e-08, 'output': 4.22e-08, 'cache_read': 0, 'cache_write': 0}"
+   },
+   {
+    "model": "pollinations@qwen/qwen4-35b-a3b",
+    "adopt_entry": "pollinations",
+    "filter": "access",
+    "detail": "access free vs access='paid' cost={'input': 6e-08, 'output': 3.6e-07, 'cache_read': 0, 'cache_write': 0}"
+   },
+   {
+    "model": "kilo2@kilo-auto/free",
+    "adopt_entry": "kilo_copy",
+    "filter": "requireListed",
+    "detail": "not in live list of openai_list"
+   },
+   {
+    "model": "kilo2@stealth/tinsel-alpha",
+    "adopt_entry": "kilo_copy",
+    "filter": "requireListed",
+    "detail": "not in live list of openai_list"
+   },
+   {
+    "model": "kilo2@recursive/flint-v1.1:free",
+    "adopt_entry": "kilo_copy",
+    "filter": "requireListed",
+    "detail": "not in live list of openai_list"
+   },
+   {
+    "model": "dec@qwen3.6-35b",
+    "adopt_entry": "decisions",
+    "filter": "decision",
+    "detail": "decision:only — not a decision model"
+   },
+   {
+    "model": "dec@nemotron-3.5-asr-streaming-0.6b",
+    "adopt_entry": "decisions",
+    "filter": "decision",
+    "detail": "decision:only — not a decision model"
+   }
+  ],
+  "explain": {
+   "kilo@recursive/flint-v1.1:free": [
+    "kilo@recursive/flint-v1.1:free via adopt entry 'kilo' (kilo/kilo):",
+    "  ✓ exclude",
+    "  ✓ match",
+    "  ✓ decision",
+    "  ✓ onlyTypes",
+    "  ✓ minContext",
+    "  ✓ maxCost",
+    "  ✓ requireToolCall",
+    "  ✓ access",
+    "  → adopted as kilo@recursive/flint-v1.1:free"
+   ],
+   "kilo2@recursive/flint-v1.1:free": [
+    "kilo2@recursive/flint-v1.1:free: no adopt entry matches — check the prefix/config"
+   ],
+   "dec@LiquidAI/d1-2B": [
+    "dec@LiquidAI/d1-2B via adopt entry 'decisions' (unii/hab):",
+    "  ✓ exclude",
+    "  ✓ match",
+    "  ✓ decision",
+    "  ✓ onlyTypes",
+    "  ✓ minContext",
+    "  ✓ maxCost",
+    "  ✓ requireToolCall",
+    "  ✓ access",
+    "  → adopted as dec@LiquidAI/d1-2B"
+   ],
+   "dec@qwen3.6-35b": [
+    "dec@qwen3.6-35b via adopt entry 'decisions' (unii/hab):",
+    "  ✓ exclude",
+    "  ✓ match",
+    "  ✗ decision — decision:only — not a decision model",
+    "    (dropped here — later filters not evaluated)"
+   ]
+  }
+ }
+}

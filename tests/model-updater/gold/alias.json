@@ -1,0 +1,54 @@
+{
+ "fresh": {
+  "note": "alias 'hab': fresh, no refresh needed",
+  "sleeps": [],
+  "urls": [
+   "https://unii.example/v1/models/hab"
+  ]
+ },
+ "stale_then_fresh": {
+  "note": "alias 'hab': refreshed",
+  "sleeps": [
+   6,
+   10
+  ],
+  "urls": [
+   "https://unii.example/v1/models/hab",
+   "https://unii.example/v1/models/hab",
+   "https://unii.example/v1/models/hab"
+  ]
+ },
+ "still_stale": {
+  "note": "alias 'hab': still stale after refresh trigger (background fetch lagging; next run heals)",
+  "sleeps": [
+   6,
+   10
+  ],
+  "urls": [
+   "https://unii.example/v1/models/hab",
+   "https://unii.example/v1/models/hab",
+   "https://unii.example/v1/models/hab"
+  ]
+ },
+ "http_404": {
+  "note": "alias 'hab': refresh skipped (HTTP 404)",
+  "sleeps": [],
+  "urls": [
+   "https://unii.example/v1/models/hab"
+  ]
+ },
+ "no_days_field": {
+  "note": "alias 'hab': fresh, no refresh needed",
+  "sleeps": [],
+  "urls": [
+   "https://unii.example/v1/models/hab"
+  ]
+ },
+ "bare_list": {
+  "note": "alias 'hab': fresh, no refresh needed",
+  "sleeps": [],
+  "urls": [
+   "https://unii.example/v1/models/hab"
+  ]
+ }
+}

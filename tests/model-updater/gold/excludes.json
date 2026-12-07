@@ -1,0 +1,146 @@
+{
+ "mixed": {
+  "notes": [
+   "  ~ opencode: beam-free string → evidence object",
+   "  ~ opencode: flint-40b-free evidence refreshed (recheck-2)",
+   "  + opencode: muse-spark-free (evidence object)",
+   "  ! skip 'orphan': no adopt entry 'nope'",
+   "  ~ kilo: xingchen-agi/xing4.0-29b-a4b:free evidence refreshed (recheck-2)"
+  ],
+  "changed": [
+   "kilo",
+   "opencode"
+  ],
+  "adopt": {
+   "opencode": {
+    "exclude": [
+     "beam-free",
+     "deepseek-v4-flash-free",
+     {
+      "id": "flint-40b-free",
+      "reason": "L1 403",
+      "date": "2026-10-23",
+      "source": "recheck"
+     }
+    ]
+   },
+   "tu": {
+    "exclude": []
+   },
+   "kilo": {
+    "exclude": [
+     {
+      "id": "xingchen-agi/xing4.0-29b-a4b:free",
+      "reason": "alt",
+      "source": "recheck-2"
+     }
+    ]
+   }
+  },
+  "adopt_after": {
+   "opencode": {
+    "exclude": [
+     {
+      "id": "beam-free",
+      "reason": "L1 auth-fail",
+      "date": "2026-10-21",
+      "source": "recheck-20261021"
+     },
+     "deepseek-v4-flash-free",
+     {
+      "id": "flint-40b-free",
+      "reason": "L1 403 still",
+      "date": "2026-12-01",
+      "source": "recheck-2"
+     },
+     {
+      "id": "muse-spark-free",
+      "reason": "new",
+      "date": "",
+      "source": ""
+     }
+    ]
+   },
+   "tu": {
+    "exclude": []
+   },
+   "kilo": {
+    "exclude": [
+     {
+      "id": "xingchen-agi/xing4.0-29b-a4b:free",
+      "reason": "alt",
+      "date": "",
+      "source": "recheck-2"
+     }
+    ]
+   }
+  }
+ },
+ "scoped_tu": {
+  "notes": [
+   "  + tu: tu-gone (evidence object)"
+  ],
+  "changed": [
+   "tu"
+  ],
+  "adopt": {
+   "opencode": {
+    "exclude": [
+     "beam-free",
+     "deepseek-v4-flash-free",
+     {
+      "id": "flint-40b-free",
+      "reason": "L1 403",
+      "date": "2026-10-23",
+      "source": "recheck"
+     }
+    ]
+   },
+   "tu": {
+    "exclude": []
+   },
+   "kilo": {
+    "exclude": [
+     {
+      "id": "xingchen-agi/xing4.0-29b-a4b:free",
+      "reason": "alt",
+      "source": "recheck-2"
+     }
+    ]
+   }
+  },
+  "adopt_after": {
+   "opencode": {
+    "exclude": [
+     "beam-free",
+     "deepseek-v4-flash-free",
+     {
+      "id": "flint-40b-free",
+      "reason": "L1 403",
+      "date": "2026-10-23",
+      "source": "recheck"
+     }
+    ]
+   },
+   "tu": {
+    "exclude": [
+     {
+      "id": "tu-gone",
+      "reason": "dead",
+      "date": "",
+      "source": "r"
+     }
+    ]
+   },
+   "kilo": {
+    "exclude": [
+     {
+      "id": "xingchen-agi/xing4.0-29b-a4b:free",
+      "reason": "alt",
+      "source": "recheck-2"
+     }
+    ]
+   }
+  }
+ }
+}

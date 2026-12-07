@@ -1,0 +1,157 @@
+{
+ "tu": {
+  "baseUrl": "https://aqueduct.ai.datalab.tuwien.ac.at/v1",
+  "api": "openai-completions",
+  "models": [
+   {
+    "id": "d1-3b",
+    "name": "d1-3b",
+    "reasoning": false,
+    "input": [
+     "text"
+    ],
+    "contextWindow": 131072,
+    "maxTokens": 32768,
+    "cost": {
+     "input": 0,
+     "output": 0,
+     "cacheRead": 0,
+     "cacheWrite": 0
+    },
+    "compat": {
+     "maxTokensField": "max_tokens"
+    }
+   },
+   {
+    "id": "deepseek-v4-vision-exp-284b",
+    "name": "DeepSeek-V4-Flash-Vision-Exp",
+    "reasoning": true,
+    "input": [
+     "text",
+     "image"
+    ],
+    "contextWindow": 393216,
+    "maxTokens": 32000,
+    "cost": {
+     "input": 0,
+     "output": 0,
+     "cacheRead": 0,
+     "cacheWrite": 0
+    },
+    "thinkingLevelMap": {
+     "minimal": null,
+     "low": "low",
+     "medium": null,
+     "high": "high",
+     "xhigh": null,
+     "max": "max"
+    },
+    "compat": {
+     "maxTokensField": "max_tokens",
+     "thinkingFormat": "chat-template",
+     "chatTemplateKwargs": {
+      "thinking": {
+       "$var": "thinking.enabled"
+      },
+      "reasoning_effort": {
+       "$var": "thinking.effort"
+      }
+     }
+    },
+    "capabilities": {
+     "tool_call": true
+    }
+   },
+   {
+    "id": "glm-5.3-744b-experimental",
+    "name": "glm-5.3-744b-experimental",
+    "reasoning": true,
+    "input": [
+     "text"
+    ],
+    "contextWindow": 262144,
+    "maxTokens": 32768,
+    "cost": {
+     "input": 0,
+     "output": 0,
+     "cacheRead": 0,
+     "cacheWrite": 0
+    },
+    "thinkingLevelMap": {
+     "minimal": null,
+     "low": "low",
+     "medium": null,
+     "high": "high",
+     "xhigh": null,
+     "max": "max"
+    },
+    "compat": {
+     "maxTokensField": "max_tokens",
+     "thinkingFormat": "chat-template",
+     "chatTemplateKwargs": {
+      "thinking": {
+       "$var": "thinking.enabled"
+      },
+      "reasoning_effort": {
+       "$var": "thinking.effort"
+      }
+     }
+    },
+    "capabilities": {
+     "tool_call": true
+    }
+   },
+   {
+    "id": "qwen-3.8-27b",
+    "name": "qwen-3.8-27b",
+    "reasoning": false,
+    "input": [
+     "text"
+    ],
+    "contextWindow": 131072,
+    "maxTokens": 32768,
+    "cost": {
+     "input": 0,
+     "output": 0,
+     "cacheRead": 0,
+     "cacheWrite": 0
+    },
+    "compat": {
+     "maxTokensField": "max_tokens"
+    },
+    "capabilities": {
+     "tool_call": true
+    }
+   },
+   {
+    "id": "qwen-image-2-1-turbo",
+    "name": "qwen-image-2-1-turbo",
+    "reasoning": false,
+    "input": [
+     "text"
+    ],
+    "contextWindow": 131072,
+    "maxTokens": 32768,
+    "cost": {
+     "input": 0,
+     "output": 0,
+     "cacheRead": 0,
+     "cacheWrite": 0
+    },
+    "compat": {
+     "maxTokensField": "max_tokens"
+    }
+   }
+  ],
+  "authHeader": true
+ },
+ "unii-decision": {
+  "baseUrl": "https://uniinfer.skale.dev/v1",
+  "classifiers": [
+   {
+    "id": "hab@LiquidAI/d1-2B",
+    "name": "d1-2B (hab decision)"
+   }
+  ]
+ }
+}
