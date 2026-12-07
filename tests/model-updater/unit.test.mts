@@ -228,5 +228,13 @@ test("withOverrides: --only keeps the named entries, --access overrides every ke
 	assert.ok(Object.keys(parsed.config.adopt).length > 2);
 });
 
+test("mirrorBlocks: a mirror may carry its own credential fields (env → existingApiKeyFrom → piAuth)", () => {
+	const parsed = parseConfig({ ...MINIMAL, mirrorBlocks: { "tu-live": { fromPrefix: "tu@", baseUrl: "https://tu.example/v1", authHeader: true, piAuth: "tu" } } });
+	assert.ok("config" in parsed, parsed.error);
+	assert.deepEqual(parsed.config.mirrorBlocks["tu-live"], { fromPrefix: "tu@", decision: undefined, key: "models", name: undefined, baseUrl: "https://tu.example/v1", authHeader: true, apiKeyEnv: undefined, existingApiKeyFrom: undefined, piAuth: "tu" });
+	const bad = parseConfig({ ...MINIMAL, mirrorBlocks: { x: { piAuthh: "tu" } } });
+	assert.match(("error" in bad && bad.error) ?? "", /mirrorBlocks\.x\.piAuthh: unknown field/);
+});
+
 console.log(`CORE TESTS: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

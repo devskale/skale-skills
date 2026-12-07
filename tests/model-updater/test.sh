@@ -120,7 +120,7 @@ if command -v pi >/dev/null 2>&1 && command -v python3 >/dev/null 2>&1; then
         if python3 -c 'import socket,sys; s=socket.socket(); s.settimeout(0.3); sys.exit(0 if s.connect_ex(("127.0.0.1", int(sys.argv[1])))==0 else 1)' "$PORT7"; then break; fi
         sleep 0.3
     done
-    printf '%s' '{"unii": {"type": "api_key", "key": "dummy-not-a-secret"}}' >"$A7/auth.json"
+    printf '%s' '{"unii": {"type": "api_key", "key": "dummy-not-a-secret"}, "tu": {"type": "api_key", "key": "tu-dummy-not-a-secret"}}' >"$A7/auth.json"
     cat >"$A7/model-updater.json" <<EOF7
 { "targetProvider": { "id": "unii-live", "baseUrl": "http://127.0.0.1:$PORT7/v1", "authHeader": true, "piAuth": "unii" },
   "sources": { "unii": { "type": "proxy", "url": "http://127.0.0.1:$PORT7/v1", "piAuth": "unii" },
@@ -166,6 +166,7 @@ PY7
     run_sync apply apply
     if [ "$(cat "$W7/apply.rc")" = "0" ] && grep -q '✅ merged 2 models into' "$W7/apply.err" && [ "$(store_has 'tu@alpha')" = "yes" ] && [ "$(store_has 'kilo@delta')" = "yes" ]; then ok; else bad "apply: $(grep -v -e 'No models available' -e 'providers.md' -e 'models.md' "$W7/apply.err" | head -8 | tr '\n' '|')"; fi
     if grep -q 'dummy-not-a-secret' "$W7/apply.out" "$W7/apply.err" "$A7/models-store.json"; then bad "the credential leaked into output or store"; else ok; fi
+    if grep -q 'dummy-not-a-secret' "$W7/apply3.out" "$W7/apply3.err" "$A7/models-store.json" "$W7/listmirror.out" "$W7/listmirror.err"; then bad "a mirror credential leaked into output or store"; else ok; fi
 
     (
         cd "$W7" || exit 1
@@ -196,7 +197,7 @@ PY7
   "sources": { "unii": { "type": "proxy", "url": "http://127.0.0.1:$PORT7/v1", "piAuth": "unii" } },
   "adopt": { "tu": { "catalogProvider": "tu", "keyPrefix": "tu@", "access": "free" },
              "hab": { "catalogProvider": "hab", "keyPrefix": "hab@", "access": "any", "onlyTypes": ["chat", "decision"] } },
-  "mirrorBlocks": { "tu-live": { "fromPrefix": "tu@", "baseUrl": "http://127.0.0.1:$PORT7/v1" },
+  "mirrorBlocks": { "tu-live": { "fromPrefix": "tu@", "name": "tu (live)", "baseUrl": "http://127.0.0.1:$PORT7/v1", "authHeader": true, "piAuth": "tu" },
                     "dec-live": { "decision": "only", "key": "classifiers" } } }
 EOF8
     run_sync apply3 apply
@@ -219,7 +220,8 @@ PY8
         timeout 60 pi -ne -e "$REPO/$EXT" --list-models tu-live/ >"$W7/listmirror.out" 2>"$W7/listmirror.err"
         echo $? >"$W7/listmirror.rc"
     )
-    if [ "$(cat "$W7/listmirror.rc")" = "0" ] && grep -q 'tu-live' "$W7/listmirror.out" && grep -q 'alpha' "$W7/listmirror.out"; then ok; else bad "mirror provider not listed: $(head -4 "$W7/listmirror.out" | tr '\n' '|')"; fi
+    # the mirror authenticates with ITS credential (piAuth tu → auth.json), so pi lists it as available
+    if [ "$(cat "$W7/listmirror.rc")" = "0" ] && grep -q 'tu-live' "$W7/listmirror.out" && grep -q 'alpha' "$W7/listmirror.out"; then ok; else bad "mirror provider with its own credential not listed: $(head -4 "$W7/listmirror.out" | tr '\n' '|')"; fi
 
     # ── S8: seedFrom — a fresh provider starts from the static models.json block, so keep pins and
     # curated fields of the hand-maintained block carry over (first plan == the Python engine's) ──

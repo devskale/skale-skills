@@ -78,6 +78,10 @@ export interface MirrorConfig {
 	/** Where the mirror's requests go. Required for a models mirror; a classifiers mirror defaults to the target's. */
 	baseUrl?: string;
 	authHeader?: boolean;
+	/** Credential of the mirror provider — same resolution as a source (env → existingApiKeyFrom → piAuth); default: the target's. */
+	apiKeyEnv?: string;
+	existingApiKeyFrom?: string;
+	piAuth?: string;
 }
 
 /** The pi provider the selected models are registered under. */
@@ -132,7 +136,7 @@ const ADOPT_KEYS = [
 	"minContext", "maxCost", "requireToolCall", "exclude", "keep", "inputModalities", "requireListed",
 	"refreshAlias", "mirrorOf", "probe", "probeSource", "probeTimeout", "probeDelay", "probeSample",
 ] as const;
-const MIRROR_KEYS = ["fromPrefix", "decision", "key", "name", "baseUrl", "authHeader"] as const;
+const MIRROR_KEYS = ["fromPrefix", "decision", "key", "name", "baseUrl", "authHeader", "apiKeyEnv", "existingApiKeyFrom", "piAuth"] as const;
 const TARGET_KEYS = ["id", "name", "baseUrl", "api", "authHeader", "apiKeyEnv", "existingApiKeyFrom", "piAuth", "seedFrom"] as const;
 
 type Errs = string[];
@@ -409,6 +413,9 @@ export function parseConfig(raw: unknown): { config: UpdaterConfig } | { error: 
 				name: optionalString(value, "name", where, errs),
 				baseUrl: optionalString(value, "baseUrl", where, errs),
 				authHeader: optionalBoolean(value, "authHeader", where, errs),
+				apiKeyEnv: optionalString(value, "apiKeyEnv", where, errs),
+				existingApiKeyFrom: optionalString(value, "existingApiKeyFrom", where, errs),
+				piAuth: optionalString(value, "piAuth", where, errs),
 			};
 		}
 	}

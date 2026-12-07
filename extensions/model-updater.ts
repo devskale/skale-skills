@@ -218,7 +218,9 @@ function renderSelection(
 			}),
 		];
 	}
-	const lines = renderPlan({
+	// Probe progress comes first — it happens before the plan exists (the Python engine prints it the same way).
+	const lines = [...progress];
+	lines.push(...renderPlan({
 		providerName: report.providerId,
 		sourceNames: sources,
 		accessDesc: flags.access ?? `per-entry, default ${effective.defaultAccess}`,
@@ -230,8 +232,7 @@ function renderSelection(
 		trace: report.trace,
 		staleLines: report.stale,
 		inertLines: report.inert,
-	});
-	lines.push(...progress);
+	}));
 	lines.push(smokeprobeHint(report.plan.add));
 	return lines;
 }
@@ -376,7 +377,17 @@ export default function (pi: ExtensionAPI) {
 			console.error(`model-updater: mirrorBlocks '${name}': a models mirror needs its own baseUrl — not registered`);
 			continue;
 		}
-		const common = { name: mirror.name ?? name, baseUrl, authHeader: mirror.authHeader ?? false, apiKey: targetApiKey, models: [] };
+		// A mirror with its own credential (piAuth/existingApiKeyFrom/apiKeyEnv) authenticates as that provider; else as the target.
+		const mirrorKey = mirror.existingApiKeyFrom && keys[mirror.existingApiKeyFrom]
+			? keys[mirror.existingApiKeyFrom]
+			: mirror.piAuth && keys[mirror.piAuth]
+				? keys[mirror.piAuth]
+				: targetApiKey;
+		const apiKey = mirror.apiKeyEnv ? `$${mirror.apiKeyEnv}` : mirrorKey;
+		if (!mirror.apiKeyEnv && mirror.piAuth && !keys[mirror.piAuth]) {
+			console.error(`model-updater: mirrorBlocks '${name}': no stored credential for '${mirror.piAuth}' — falling back to the target's key`);
+		}
+		const common = { name: mirror.name ?? name, baseUrl, authHeader: mirror.authHeader ?? false, apiKey, models: [] };
 		if (key === "classifiers") {
 			pi.registerProvider(name, {
 				...common,
