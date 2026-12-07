@@ -1,6 +1,6 @@
 # model-updater — pi-nativer Modell-Katalog mit Feature-Parität zum Python-Updater
 
-**Status:** S0–S9 erledigt, S10 lokal committet (`e8d88be`, Push offen) · 2026-12-07 · liegt in `extensions/` · liegt in `extensions/` und fährt damit im
+**Status:** S0–S10 erledigt · gepusht `8f6bad9` + Doku-Nachtrag, Paket synchron, auf diesem Mac aktiv · 2026-12-07 · liegt in `extensions/` und fährt damit im
 skale-skills-Paket (`package.json` → `pi.extensions: ["./extensions/*.ts"]`).
 
 ## 0. Entscheidungen (User, 2026-12-07)
@@ -182,7 +182,7 @@ Jeder Schritt hat eine Sonde; angehakt erst, wenn sie grün ist.
   Diff der Pläne (Erwartung: identisch); ein Chat-Roundtrip mit einem freien Modell.
   Sonde: Diff leer · Chat antwortet · Store hat `unii-live`.
 
-- [ ] **S10 — Ship + Abschluss** · *(lokal committet: `e8d88be` auf `main`, 31 Dateien, Fast-Gate grün; offen: Push + `pi update` nach User-Go, Upstream-Issue, Retro)* · `uv run index-skills.py` ✓ · `bash scripts/check.sh --full` ✓ ·
+- [x] **S10 — Ship + Abschluss** · *(lokal committet: `e8d88be` auf `main`, 31 Dateien, Fast-Gate grün; offen: Push + `pi update` nach User-Go, Upstream-Issue, Retro)* · `uv run index-skills.py` ✓ · `bash scripts/check.sh --full` ✓ ·
   Commit via `git commit -F <datei>`, nur eigene Pfade · Push · `pi update git:github.com/devskale/skale-skills`
   · `bash scripts/extension-drift.sh` · Lektionen nach CODING_RULES/docs · dieser Plan schrumpft
   auf die Doku · Upstream: Issue „`pi update --models` lädt keine Extensions" prüfen/anlegen.
@@ -201,9 +201,16 @@ Regeln: `$(mktemp -d)`, kein `ok` ohne `then/else`, keine Annahme über Drittanb
 
 ## 7. Offene Entscheidungen
 
-- **Push + `pi update git:github.com/devskale/skale-skills`:** der Commit liegt lokal auf `main`
-  (ahead 1, Fast-Route frei). Mit dem Push fährt die Extension für jeden Installateur — ohne Config
-  unsichtbar. Wartet auf das ausdrückliche Go (User-Regel: nichts nach außen ohne Freigabe).
+- **Push + `pi update`:** erledigt am 2026-12-07 nach User-Go (`git push --dry-run` zuerst):
+  `1a132c5..8f6bad9`, Paketkopie `1a132c5 → 8f6bad9`, alle sieben Dateien identisch.
+- **Aktivierung auf diesem Mac:** der skale-skills-Eintrag in `settings.json` führt eine
+  **Whitelist** für `extensions` — `pi update` synchronisiert Dateien, nicht die Liste. Ohne den
+  Eintrag war die Extension geladen = nein, und `pi -p "/model-sync plan"` geriet an das Modell
+  (Timeout). Eintrag `extensions/model-updater.ts` ergänzt (Backup
+  `settings.json.bak-pre-model-updater-20261207-213157`). Regel steht jetzt in
+  `docs/installation.md`.
+- **Upstream:** das Issue existiert bereits — earendil-works/pi#12248 („`pi update --models` skips
+  providers that built-in extensions …", am 17.11.2026 als Duplikat geschlossen). Kein neues Issue.
 
 - `--select`-Parität: `ui.custom`-Checklist bauen oder bei pi-`enabledModels` lassen?
 - Mirror-Provider-Namen in der Parallel-Phase: **entschieden** — Mirrors bleiben in der Live-Config
@@ -215,6 +222,15 @@ Regeln: `$(mktemp -d)`, kein `ok` ohne `then/else`, keine Annahme über Drittanb
 ## 8. Log
 
 _(datierte Ergebnisse der Sonden, neueste zuerst)_
+
+**2026-12-07 — S10 Ship:** `git push --dry-run` sauber (Fast-Forward, Pre-Push-Ladder grün), dann
+`1a132c5..8f6bad9` gepusht, `pi update` (Paketkopie auf `8f6bad9`, 7/7 Dateien identisch), Aktivierung
+über die Package-Whitelist (siehe §7), `pi --list-models unii-live/` ohne `-e` → 49 Modelle,
+`pi -p "/model-sync plan"` ohne `-e` → 2 s, Plan auf stderr. Dazu `--dry` (User-Wunsch):
+`/model-sync apply --dry` rechnet alles, schreibt nichts — live gezeigt am neuen
+`kilo@google/gemma-4-31b-it:free` (49 → 50, Store-`checkedAt` unverändert). Zwei Regeln aus der
+Session in den Docs verankert (Print-Mode-Output, Whitelist-Gotcha); `--only` nimmt jetzt Komma
+**und** Leerzeichen. Fünf vorbestehend rote Suiten (s. o.) bleiben eigene Themen.
 
 **2026-12-07 — S10 (teilweise): Commit `e8d88be`** auf `main` (31 Dateien, nur eigene Pfade; die
 untracked Dateien anderer Sessions — `SKILL-NAMES.md`, `docs/dynamic-toggling.md`,

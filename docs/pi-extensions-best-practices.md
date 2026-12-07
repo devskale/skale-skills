@@ -1273,6 +1273,24 @@ function writeField(cwd: string, scope: "global" | "project", key: string, value
 
 **Testability:** `getAgentDir()` honors `PI_CODING_AGENT_DIR`, so point it at a temp dir and drive real read/write logic against sandbox files (see [§16](#16-testing-strategy)).
 
+
+### Gotcha: headless output — print mode reroutes an extension's stdout
+
+`pi -p "/your-command"` runs in `ctx.mode === "print"` with `hasUI === false`, and pi routes
+**everything an extension writes through `console.*` or `process.stdout` to its own stderr** —
+stdout stays the assistant's answer (verified on pi 1.8.0 with `process.stdout.write`, `console.log`
+and `console.error`: all three arrived on fd 2). Consequences:
+
+- human-readable reports: write to fd 2 (`fs.writeSync(2, text)` or `console.error`) — visible in the terminal, keeps stdout clean;
+- machine-readable output (`--json`): write the real fd 1 with `fs.writeSync(1, …)` so `pi -p "/cmd --json" | jq` works;
+- a non-zero exit for scripts: `process.exitCode = 1` (plain `pi -p` returns 0 after a command);
+- `ctx.hasUI` decides, not `ctx.mode`: with a UI the report is a session message
+  (`pi.sendMessage({ customType, content, display: true }, { triggerTurn: false })`) plus a short `ctx.ui.notify`.
+
+Also: a slash command that no loaded extension registers is **not an error** — pi sends the text to
+the model as a prompt. A "hanging" `pi -p "/cmd"` is usually a command that did not register (see the
+package whitelist gotcha in [installation.md](installation.md#filter-semantics-what-decides-what-loads)).
+
 ---
 
 ## 20. Community Patterns — What Production Extensions Do

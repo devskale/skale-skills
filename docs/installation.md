@@ -61,6 +61,13 @@ to package root (e.g. `"+skills/rodney/SKILL.md"`).
 > ⚠️ **`+path` gotcha:** force-includes (`"+extensions/x.ts"`) re-enable within an otherwise-on
 > set — used **alone** they turn the whole type on. For "only these", use plain names/paths,
 > not `+path`. The `pi config` TUI manages this for you; hand-editing is where it bites.
+>
+> ⚠️ **Whitelist gotcha:** `pi update` syncs the package's *files*, not the whitelist. A resource the
+> package gains later (a new `extensions/*.ts`) stays **off** on every machine whose `extensions`
+> array is a plain-name list, until it is added there (`pi config`, or one plain entry
+> `"extensions/<name>.ts"`). Symptom: the command "isn't known" — `pi -p "/cmd"` sends the text to
+> the model instead (2026-12-07: `model-updater` after `pi update`). A package entry without an
+> `extensions` key loads all of them and needs nothing.
 
 ### Skill states (what each state means)
 
