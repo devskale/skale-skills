@@ -79,14 +79,16 @@ grep -q 'deprecated' scripts/link-agents.sh && ok || bad "link-agents.sh must do
 mkdir -p "$TMP/.pi/agent"
 printf '{"skills": ["+skills/robotni-worker/SKILL.md"]}' > "$TMP/.pi/agent/settings.json"
 OUT3="$(HOME="$TMP" bash "$SCRIPT" 2>&1)"
-echo "$OUT3" | grep -q "pi-priority: +13 exclusion" && ok || bad "pi-priority should add exclusions for all repo skills: $OUT3"
+# every skill dir the script links (skills/<name>/SKILL.md) gets one exclusion — counted, not hard-coded
+N_SKILLS="$(find skills -mindepth 2 -maxdepth 2 -name SKILL.md | wc -l | tr -d ' ')"
+echo "$OUT3" | grep -q "pi-priority: +$N_SKILLS exclusion" && ok || bad "pi-priority should add exclusions for all $N_SKILLS repo skills: $OUT3"
 PI_SKILLS="$(python3 -c "import json; print(json.load(open('$TMP/.pi/agent/settings.json'))['skills'])")"
 echo "$PI_SKILLS" | grep -q '!skills/web-search/\*\*' && ok || bad "web-search exclusion missing: $PI_SKILLS"
 echo "$PI_SKILLS" | grep -q '!skills/rodney/\*\*' && ok || bad "rodney exclusion missing: $PI_SKILLS"
 echo "$PI_SKILLS" | grep -q 'robotni-worker' && ok || bad "existing user skills entries must be preserved"
 # idempotent: second run adds nothing
 OUT4="$(HOME="$TMP" bash "$SCRIPT" 2>&1)"
-echo "$OUT4" | grep -q "all 13 exclusions already in place" && ok || bad "second run should add no exclusions: $OUT4"
+echo "$OUT4" | grep -q "all $N_SKILLS exclusions already in place" && ok || bad "second run should add no exclusions: $OUT4"
 # explicit target arg (test mode) must NOT touch pi settings
 printf '{"skills": []}' > "$TMP/.pi/agent/settings.json"
 bash "$SCRIPT" "$TARGET" >/dev/null 2>&1

@@ -182,6 +182,8 @@ if [ "${1:-}" = "--full" ]; then
     for t in tests/*/test.sh; do
         name=$(basename "$(dirname "$t")")
         [ "$name" = "deprecated" ] && continue
+        # untracked = another session's WIP (the docs gate's rule for its suite list) — not this checkout's regression
+        git ls-files "tests/$name" | grep -q . || { warn "$name skipped (untracked — another session's WIP)"; continue; }
         if [ "${LIVE_OK:-0}" != "1" ] && [[ "$LIVE_SUITES" == *" $name "* ]]; then
             warn "$name skipped (live browser; LIVE_OK=1 to include)"
             continue

@@ -37,10 +37,8 @@ d2 diagram.d2 diagram.txt            # ASCII preview — verify structure (the a
 d2 diagram.d2                        # → diagram.svg (self-contained default)
 ```
 
-**Output dir:** rendered output (`.svg`/`.png`/`.pdf`) → `$XDG_CACHE_HOME/generated/`
-(default `~/.cache/generated/`), override with an explicit path for deliverables. Keep
-the `.d2` source in the repo (editable, version-controllable) — rendered output is a
-build artifact.
+**Output dir:** rendered output (`.svg`/`.png`/`.pdf`) → `$XDG_CACHE_HOME/generated/` (default `~/.cache/generated/`), override with an explicit path for deliverables.
+Keep the `.d2` source in the repo (editable, version-controllable) — rendered output is a build artifact.
 
 ## Core Syntax
 

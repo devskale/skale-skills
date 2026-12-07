@@ -91,8 +91,10 @@ def tick_counters() -> list[str]:
                     try:
                         shutil.rmtree(p)
                         notices.append(f"trial {Path(p).name} expired — removed from sandbox")
-                    except OSError:
-                        pass
+                    except FileNotFoundError:
+                        pass  # loud-ok: the expired sandbox is already gone — nothing to remove
+                    except OSError as e:
+                        notices.append(f"trial {Path(p).name} expired — could not remove {p}: {e}")
             elif c.get("members"):
                 apply_member_patterns(c["members"], False)
                 notices.append(f"timed group {g} expired — auto-disabled (was --uses)")

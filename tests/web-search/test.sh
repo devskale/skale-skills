@@ -237,10 +237,20 @@ TMPD=$(mktemp -d)
 cp search "$TMPD/web-search"
 FB_OUT=$(bash "$TMPD/web-search" --selfcheck 2>&1)
 FB_DIR=$(printf '%s' "$FB_OUT" | grep -o 'dir:  .*' | sed 's|dir:  ||')
-if [ "$(cd "$FB_DIR" 2>/dev/null && pwd -P)" = "$(pwd -P)" ]; then
-    PASS=$((PASS+1)); echo "  ✓ copy resolves skill via agent-dir probe"
+# Expected: the FIRST probe target that exists on this machine, in the launcher's order
+# (agents → pi → claude → codex). Which one exists is machine state — a checkout is not
+# always the linked copy (pi keeps its own package copy), so "equals this repo" was never
+# the contract; "first existing target" is.
+FB_EXPECT=""
+for _t in "$HOME/.agents/skills/web-search" "$HOME/.pi/agent/skills/web-search" "$HOME/.claude/skills/web-search" "$HOME/.codex/skills/web-search"; do
+    if [ -f "$_t/scripts/search.py" ]; then FB_EXPECT="$(cd "$_t" && pwd -P)"; break; fi
+done
+if [ -z "$FB_EXPECT" ]; then
+    WARN=$((WARN+1)); echo "  WARN (skipped honestly): no agent skill dir holds web-search here — probe path not exercised"
+elif [ "$(cd "$FB_DIR" 2>/dev/null && pwd -P)" = "$FB_EXPECT" ]; then
+    PASS=$((PASS+1)); echo "  ✓ copy resolves skill via agent-dir probe (first existing target)"
 else
-    FAIL=$((FAIL+1)); echo "  ✗ fallback probe failed (resolved: $FB_DIR)"
+    FAIL=$((FAIL+1)); echo "  ✗ fallback probe resolved wrong (got: $FB_DIR · expected first existing target: $FB_EXPECT)"
 fi
 # probe order: standard dir before pi
 if [ "$(grep -n 'skills/\$_name' search | head -1 | cut -d: -f1)" -lt "$(grep -n '.pi/agent/skills/\$_name' search | head -1 | cut -d: -f1)" ]; then
