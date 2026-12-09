@@ -847,6 +847,16 @@ export function buildAdopted(
 	return resolved;
 }
 
+/**
+ * True when a model's `name` is just its bare id — what to_pi_model writes when the catalog
+ * has no name. That is a tool fallback, not a curated label: preserving it would freeze the
+ * id as display name forever even after the catalog grows a real name (seen live on
+ * `opencode@subq-savant-1.4-free`, 2026-12-09).
+ */
+export function isFallbackName(id: string, name: unknown): boolean {
+	return name === id.slice(id.indexOf("@") + 1);
+}
+
 /** Copy user-intent fields (labels, compat, thinking levels, description) from the previous entry. */
 export function preserveCurated(next: Record<string, PiModel>, current: Record<string, PiModel>): void {
 	for (const [fid, m] of Object.entries(next)) {
@@ -856,6 +866,8 @@ export function preserveCurated(next: Record<string, PiModel>, current: Record<s
 			if (!Object.hasOwn(old, key)) continue;
 			// pollinations names stay fresh from the catalog (the old ones were long marketing copy).
 			if (key === "name" && fid.startsWith("pollinations@")) continue;
+			// a fallback name (== bare id) is not curation — the catalog's name gets its chance.
+			if (key === "name" && isFallbackName(fid, old.name)) continue;
 			m[key] = old[key];
 		}
 	}
@@ -1074,7 +1086,11 @@ export function buildMirrorBlocks(
 			const entry: PiModel = { ...proposed[fid], id: prefix ? fid.slice(prefix.length) : fid };
 			const old = oldById[String(entry.id)];
 			if (old) {
-				for (const field of CURATED_FIELDS) if (Object.hasOwn(old, field)) entry[field] = old[field];
+				for (const field of CURATED_FIELDS) {
+					if (!Object.hasOwn(old, field)) continue;
+					if (field === "name" && isFallbackName(String(entry.id), old.name)) continue;
+					entry[field] = old[field];
+				}
 			}
 			models.push(entry);
 		}

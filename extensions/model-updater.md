@@ -199,6 +199,14 @@ Jeder Schritt hat eine Sonde; angehakt erst, wenn sie grün ist.
 Regeln: `$(mktemp -d)`, kein `ok` ohne `then/else`, keine Annahme über Drittanbieter-Inhalte,
  pi-Verhalten wird protokolliert, nicht als unser Code assertiert.
 
+- **Bewusste Abweichung von der Python-Engine (2026-12-09):** ein vorheriger Name, der nur die bare id
+  ist (der Fallback von `to_pi_model`), gilt hier nicht als kuratiert — der Katalog-Name bekommt seine
+  Chance (`isFallbackName`, auch für Mirror-Blöcke). Python friert den Fallback ein (`preserve_curated`
+  kopiert `name` bedingungslos): live trugen 9 von 51 Modellen die Id als Anzeigename, z. B.
+  `opencode@subq-savant-1.4-free` statt „SubQ Savant 1.4 Free". Dieselbe Ein-Zeilen-Regel in
+  `pipeline.py` (`preserve_curated`) würde es dem alten Tool gleich tun — **nicht angefasst** (User:
+  Updater bleibt, wie er ist; Vorschlag liegt bereit).
+
 ## 7. Offene Entscheidungen
 
 - **Push + `pi update`:** erledigt am 2026-12-07 nach User-Go (`git push --dry-run` zuerst):
@@ -229,6 +237,15 @@ Regeln: `$(mktemp -d)`, kein `ok` ohne `then/else`, keine Annahme über Drittanb
 ## 8. Log
 
 _(datierte Ergebnisse der Sonden, neueste zuerst)_
+
+**2026-12-09 — Validierung beider Tools (User-Wunsch):** **Altes:** 83/83 Tests grün; Schreibpfad auf
+einer Kopie von `models.json` vollständig (46 → 50, +8 −4 ~1, Mirrors `tu` 5→5, `unii-decision` 1→1,
+Backup) — das echte File unberührt; die zwei bekannten NameError-Pfade bleiben (Entscheidung).
+**Neues:** `plan --json` live; Objekt-Parität Feld für Feld gegen den Python-Endstand: eine
+Abweichung — eingefrorener Fallback-Name (s. §6) → behoben (`isFallbackName`, Suite 53/53). Id-Mengen
+in derselben Minute: Python 51 = Store 51, identisch. **Nebenbefund:** der Store war um 12:04:56 von
+einer laufenden pi-Session aufgefrischt worden (vier pi-Prozesse, TTL-Pfad) — der automatische
+Session-Start-Refresh funktioniert damit auch interaktiv, bisher einzige offene Messung.
 
 **2026-12-07 — „fix all":** fünf vorbestehend rote Suiten grün, jeweils an der Ursache (Commits
 `48d92d1`/`3e28bef`, gepusht, Paket `3e28bef`): `d2` 101 → 99 Zeilen (Absatz umgebrochen, Inhalt

@@ -12,6 +12,7 @@ import { readFileSync } from "node:fs";
 import {
 	buildAdopted,
 	buildMirrorBlocks,
+	isFallbackName,
 	deepEqual,
 	diffReport,
 	explainModel,
@@ -208,6 +209,31 @@ await run("buildMirrorBlocks: a bare name is a fatal config error with the Pytho
 		() => buildMirrorBlocks({ bare: {} }, {}, undefined),
 		(error: unknown) => error instanceof FatalConfigError && error.message === `config: mirrorBlocks 'bare': needs 'fromPrefix' or 'decision:'only' — a bare name would mirror everything`,
 	);
+});
+
+// ── deliberate refinement over the Python engine (documented in the plan §6) ──
+await run("curated name: a previous name equal to the bare id is a tool fallback, not curation", () => {
+	assert.equal(isFallbackName("opencode@subq-savant-1.4-free", "subq-savant-1.4-free"), true);
+	assert.equal(isFallbackName("opencode@x", "X Free"), false);
+	assert.equal(isFallbackName("no-at-sign", "no-at-sign"), true);
+	const catalogs = { unii: [
+		{ id: "opencode@named-now", type: "chat", access: "free", name: "Named Now" },
+		{ id: "opencode@still-nameless", type: "chat", access: "free" },
+		{ id: "opencode@hand-labelled", type: "chat", access: "free", name: "Catalog Label" },
+	] };
+	const rules = { opencode: { source: "unii", catalogProvider: "opencode", keyPrefix: "opencode@", access: "free" } } as never;
+	const previous = {
+		"opencode@named-now": { id: "opencode@named-now", name: "named-now" },
+		"opencode@still-nameless": { id: "opencode@still-nameless", name: "still-nameless" },
+		"opencode@hand-labelled": { id: "opencode@hand-labelled", name: "My Label" },
+	};
+	const next = buildAdopted(catalogs, rules, previous, null);
+	preserveCurated(next, previous);
+	assert.equal(next["opencode@named-now"].name, "Named Now", "catalog name replaces the frozen fallback");
+	assert.equal(next["opencode@still-nameless"].name, "still-nameless", "no catalog name → fallback again");
+	assert.equal(next["opencode@hand-labelled"].name, "My Label", "a real label stays curated");
+	const mirror = buildMirrorBlocks({ m: { fromPrefix: "opencode@" } }, next, { m: { models: [{ id: "hand-labelled", name: "hand-labelled" }] } });
+	assert.equal(mirror.blocks.m.entries.find((e) => e.id === "hand-labelled")?.name, "My Label", "mirrors apply the same rule to their previous entries");
 });
 
 console.log(`CORE TESTS: ${pass} passed, ${fail} failed`);
