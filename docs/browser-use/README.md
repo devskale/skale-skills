@@ -10,6 +10,7 @@ Pick by task. Every doc is one click away; each topic has exactly one source of 
 | **Browse as me** — reuse my real Chrome session (cookies, logins, incl. OpenChrome cookie sync) | [browser-session-reuse.md](browser-session-reuse.md) |
 | Compare the full tool landscape (matrix, benchmarks, token costs, graveyard) | [browser-tools-comparison.md](browser-tools-comparison.md) |
 | Set up Chrome DevTools MCP | [chrome-dev.md](chrome-dev.md) |
+| **Fix "Could not connect"** — consent dialog, `404` on `/json/version`, mcp.json tiers | skill [chrome-autoallow](../../skills/chrome-autoallow/SKILL.md) |
 | Set up Vercel agent-browser | [vcl-agent-browser.md](vcl-agent-browser.md) |
 | **surf** — drive my real Chrome on macOS (AppleScript) | [surf.md](surf.md) |
 | Browse in the terminal (w3m, chawan) | [terminal-browsing.md](terminal-browsing.md) |

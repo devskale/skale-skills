@@ -21,7 +21,7 @@ Pre-push depth ladder: `git push` = lint + typecheck (~2s) · `CHECK=1 git push`
 `PUSH_SKIP_TESTS=1 git push` = escape hatch. Gate wiring: `git config core.hooksPath .githooks` (once).
 
 Suites (PASS/FAIL/WARN — WARN = network-skip, never a hidden pass): statusline, fetch-url, web-search,
-youtube, video-transcript-downloader, rodney, surf, pdf2mark, improve-ux, visualize, d2, figure, peep,
+youtube, video-transcript-downloader, rodney, surf, chrome-autoallow, pdf2mark, improve-ux, visualize, d2, figure, peep,
 issues, imagegen, heartbeat, loud-failures, skill-filter, skill-metadata, link-agents, docs, gdocs,
 image-slim, image-normalize, xmodel, skillbert, ladybird, stale-deps, model-updater.
 (This list is checked against `tests/*/` by the docs gate — a suite without a listing fails it.)
@@ -38,6 +38,7 @@ image-slim, image-normalize, xmodel, skillbert, ladybird, stale-deps, model-upda
 | vtd | `vtd transcript --url '...'` | Video/audio/transcript downloader (yt-dlp) |
 | rodney | `rodney start/open/stop` | Headless Chrome. **Binary: Go fork at `~/code/clones/rodney` (branch `skale`) — build/test/release only on request** |
 | surf | `surf open/click/read` | Drive your real Chrome (macOS AppleScript) |
+| chrome-autoallow | `chrome-autoallow run --autoConnect …` | MCP entrypoint that auto-clicks Chrome's "Allow remote debugging?" dialog (macOS) |
 | visualize | `visualize open/share/gate` | One self-contained HTML + share URL |
 | model-sync | `/model-sync plan\|apply` (pi extension) | pi-native model catalog, modelupdater parity — opt-in via `~/.pi/agent/model-updater.json`; plan + log: [extensions/model-updater.md](extensions/model-updater.md) |
 | d2 | `d2 validate/render` | Diagrams as code — knowledge skill |

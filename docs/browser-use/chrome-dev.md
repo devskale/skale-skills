@@ -42,8 +42,9 @@ The toggle is persistent — steps 1–4 are one-time. The **Allow** dialog is C
 **First, install the `chrome-autoallow` wrapper** — it auto-clicks Chrome's "Allow remote debugging?" consent dialog and is lifecycle-bound to the MCP server (arms on spawn, disarms on exit; see [Notes](#notes)):
 
 ```bash
-# from the skale-skills repo root
-install -m 755 docs/browser-use/chrome-autoallow.sh ~/.local/bin/chrome-autoallow
+# from the skale-skills repo root (or just ./install.sh — it runs every skills/*/install.sh)
+bash skills/chrome-autoallow/install.sh    # symlink → ~/.local/bin/chrome-autoallow, never a copy
+chrome-autoallow --selfcheck
 ```
 
 `pi-mcp-adapter` merges server definitions from four locations (highest → lowest precedence; the same server in two files → the higher tier wins):
@@ -72,7 +73,7 @@ The server block is identical in any of them:
 
 > Prefer not to hand-edit JSON? Run `/mcp setup` in pi — it has a one-click **Chrome DevTools** preset that writes the file for you. Then replace the block above so it uses `chrome-autoallow` exactly as shown (the wrapper passes everything after `run` to `chrome-devtools-mcp`).
 
-**Project setup (share with a repo):** commit the identical block as `.mcp.json` in the repo root — every MCP-aware client (pi, Cursor, Claude Code, …) picks it up. Pi-only alternative: `<repo>/.pi/mcp-adapter.json`. Two rules: keep the block byte-identical everywhere (a diverging tier-1 file silently wins over project files), and make sure `chrome-autoallow` is installed on each machine (`install -m 755 …/chrome-autoallow.sh ~/.local/bin/chrome-autoallow` from this repo) — without it the server fails to spawn.
+**Project setup (share with a repo):** commit the identical block as `.mcp.json` in the repo root — every MCP-aware client (pi, Cursor, Claude Code, …) picks it up. Pi-only alternative: `<repo>/.pi/mcp-adapter.json`. Two rules: keep the block byte-identical everywhere (a diverging tier-1 file silently wins over project files), and make sure `chrome-autoallow` is installed on each machine (`bash skills/chrome-autoallow/install.sh` from this repo — a symlink, so the installed launcher never drifts from the source) — without it the server fails to spawn.
 
 Restart pi (or run `/mcp`). The server is **lazy** — it only spawns when you first call one of its tools.
 
@@ -234,7 +235,8 @@ Servers auto-disconnect after ~10 minutes of inactivity and reconnect on next us
 
 ## Notes
 
-- `chrome-autoallow` ([source](chrome-autoallow.sh), installed to `~/.local/bin/`): arms an accessibility watcher when the MCP server spawns — re-armed on every chrome-dev call, disarmed when the server dies. It only presses **Allow** inside a sheet titled "Allow remote debugging?" and self-stops on idle (10 min, resets per click), Chrome-not-running (>30 s), or a 6 h deadline. Manual control: `chrome-autoallow status|arm|disarm`; click log at `$TMPDIR/chrome-autoallow.log`.
+- `chrome-autoallow` ([skill](../../skills/chrome-autoallow/SKILL.md), symlinked to `~/.local/bin/`): arms an accessibility watcher when the MCP server spawns — re-armed on every chrome-dev call, disarmed when the server dies. It only presses **Allow** inside a sheet titled "Allow remote debugging?" and self-stops on idle (10 min, resets per click), Chrome-not-running (>30 s), or a 6 h deadline. Manual control: `chrome-autoallow status|arm|disarm`; click log at `$TMPDIR/chrome-autoallow.log`. In `run` mode stdout is the MCP channel (wrapper notices go to stderr); the cached `chrome-devtools-mcp` binary is started directly when present, `npx` is the fallback.
+- **The prompt comes once per Chrome run.** Missed it (symptom: `404` + `Content-Length: 0` on `/json/version`, reconnecting does not help) → `chrome-autoallow arm --channel=beta`, restart Chrome, connect. Before restarting Chrome Beta: `SURF_APP="Google Chrome Beta" surf tabs` — other sessions often drive that same Chrome.
 - Config **never** goes in `.pi/settings.json` — use one of the four `mcp.json`/`mcp-adapter.json` locations in [§2](#2-add-the-mcp-server-config). `~/.config/mcp/mcp.json` is the recommended global default.
 - For headless-only usage, add `--headless` to the args. No Chrome window will appear.
 - The `--slim` flag reduces the tool set for faster startup — useful if you only need navigation and screenshots.

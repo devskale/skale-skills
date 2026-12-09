@@ -150,6 +150,16 @@ visualize share page.html     # → URL; re-share = same URL (PUT in place)
 
 ---
 
+### 🔓 `chrome-autoallow` — unblock the Chrome DevTools MCP
+
+The `mcp.json` entrypoint for `chrome-devtools-mcp --autoConnect`: arms an Accessibility watcher when the server spawns and presses **Allow** in Chrome's “Allow remote debugging?” dialog (asked once per Chrome run) — nothing else. No daemon; installed as a symlink, so it never drifts from the source.
+
+```json
+{"mcpServers":{"chrome-devtools":{"command":"chrome-autoallow","args":["run","--autoConnect","--channel=beta"]}}}
+```
+
+📖 [skill](skills/chrome-autoallow/SKILL.md) · [setup guide + config tiers](docs/browser-use/chrome-dev.md) · [tests](tests/chrome-autoallow/test.sh)
+
 ## Quick start
 
 ```bash
