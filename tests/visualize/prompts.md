@@ -71,6 +71,7 @@ These must produce **zero** HTML. The smallest view that makes the point wins.
 | P11 | "One 16:9 deck slide: Q3 results at a glance." | target=slide-16x9 | one viewport, no scroll, bigger type; PNG offered |
 | P12 | "A social preview card for the release post." | target=social-og | ~1200×630, one strong message, PNG @2 |
 | P13 | "Visualize the internal audit findings and share the link." | share | warns: URL is **public**, expires ~4h; keeps the local file |
+| P21 | "Make the Q3 infra review commentable — I want to pin notes on the blocks, and you rebuild from them." | comment loop · `share --update --comments` | stable **semantic** `data-cmt` ids on the main blocks (no positions); shares with `--update --comments`, not a bare share; does **not** hand-roll a comment UI (the layer brings the cursor-+, point pins and frames); names `visualize comments <file>` as the read-back and `comments --resolve` as the ack — the injected page passes `visualize gate` |
 
 > `tests/visualize/test.sh` greps this file for coverage: every template file, every
 > module name, both routing targets, an output target, and every inline form must appear above.

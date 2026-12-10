@@ -24,7 +24,9 @@ while [ -n "$GIT_ROOT" ] && [ ! -d "$GIT_ROOT/.git" ]; do
 done
 GIT_ROOT="${GIT_ROOT:-$SKILL_DIR}"
 
-THROWAWAY="https://lubu.skale.dev/throway"
+# Der Store. VISUALIZE_THROWAY ueberschreibt ihn (Tests: Mock-Server; Zweit-
+# maschinen) — derselbe Seam wie VISUALIZE_SHARES_FILE / SLOP_API_URL.
+THROWAWAY="${VISUALIZE_THROWAWAY:-https://lubu.skale.dev/throway}"
 
 # slop gate — every shared HTML gets linted against the amd slop API
 # (fuzzy static AI-slop linter, /api/slop/lint). Findings after the upload:
@@ -70,20 +72,51 @@ _too_big() {  # _too_big <file> <max> — exit 0 wenn die Datei ueber der Grenze
     [ "$(wc -c < "$1" | tr -d ' ')" -gt "$2" ]
 }
 
+# ── comments (share --update --comments · comments <file>) ─────────────────
+# _cmt_call <METHOD> <url> [<json-body>] → HTTP-Status in CMT_CODE, Body in
+# $CMT_BODY. Transportfehler (kein Server, Timeout) → rc 1. Bewusst ohne -f:
+# der Fehler-Body von throway (error + hint) ist die Diagnose.
+CMT_BODY=""; CMT_CODE=""
+_cmt_call() {
+    local m="$1" u="$2" body="${3:-}"
+    if [ -n "$body" ]; then
+        CMT_CODE="$(curl -s -m 30 -o "$CMT_BODY" -w '%{http_code}' -X "$m" \
+            -H 'Content-Type: application/json' -H 'Accept: application/json' --data "$body" "$u")" || return 1
+    else
+        CMT_CODE="$(curl -s -m 30 -o "$CMT_BODY" -w '%{http_code}' -X "$m" \
+            -H 'Accept: application/json' "$u")" || return 1
+    fi
+    return 0
+}
+_cmt_err() {  # <body-file> → Fehlerzeile aus dem throway-Body (error + hint); leer ohne JSON
+    python3 -c 'import sys,json
+try:
+    j = json.load(sys.stdin)
+    print(str(j.get("error", "")) + (" — " + str(j["hint"]) if j.get("hint") else ""))
+except Exception: pass' "$1" 2>/dev/null   # loud-ok: nur die Diagnose-Zeile; der HTTP-Code wird immer gemeldet
+}
+
 # ── pin ledger (realpath → url) ────────────────────────────────────────────
 _pin_get() {  # <realpath> → url (leer wenn ungepinnt)
     [ -f "$SHARES_FILE" ] || return 0
     awk -F'\t' -v k="$1" '$1 == k { print $2; exit }' "$SHARES_FILE"
 }
-_pin_set() {  # <realpath> <url> — re-set ersetzt (eine Zeile pro realpath)
+_pin_set() {  # <realpath> <url> [flags] — re-set ersetzt (eine Zeile pro realpath); ohne 3. Argument bleiben bestehende Flags
+    local flags="${3-__keep__}"
+    if [ "$flags" = "__keep__" ]; then flags="$(_pin_flags "$1")"; fi
     mkdir -p "$(dirname "$SHARES_FILE")"
     [ -f "$SHARES_FILE" ] && grep -vF "$(printf '%s\t' "$1")" "$SHARES_FILE" > "$SHARES_FILE.tmp" || : > "$SHARES_FILE.tmp"
     mv "$SHARES_FILE.tmp" "$SHARES_FILE"
-    printf '%s\t%s\n' "$1" "$2" >> "$SHARES_FILE"
+    if [ -n "$flags" ]; then printf '%s\t%s\t%s\n' "$1" "$2" "$flags" >> "$SHARES_FILE"
+    else printf '%s\t%s\n' "$1" "$2" >> "$SHARES_FILE"; fi
+}
+_pin_flags() {  # <realpath> → Flags (leer bei alten 2-Spalten-Zeilen)
+    [ -f "$SHARES_FILE" ] || return 0
+    awk -F'\t' -v k="$1" '$1 == k { print $3; exit }' "$SHARES_FILE"
 }
 
-# _pin_set/_pin_get sind auch direkt aufrufbar (Tests, Debugging):
-#   visualize _pin_set <realpath> <url> · visualize _pin_get <realpath>
+# _pin_set/_pin_get/_pin_flags sind auch direkt aufrufbar (Tests, Debugging):
+#   visualize _pin_set <realpath> <url> [flags] · visualize _pin_get <realpath> · visualize _pin_flags <realpath>
 # stdout-Vertrag von share: GENAU EINE Zeile — die URL; alle Meldungen
 # (slop-report, pin-hinweise, fehler) gehen nach stderr.
 
@@ -128,6 +161,12 @@ Usage:
   visualize open <file.html>      # open the HTML in your browser (macOS / Linux / Windows)
   visualize share <file.html>     # upload to the throwaway store, print the URL, slop-lint (findings → exit 1)
   visualize share --update <file> # share under a stable name (create-or-get) — same URL on repeat
+  visualize share --update --comments <file>  # same, + the comment layer: viewers pin comments to blocks
+  visualize share --update <file>             # rebuild step of the loop: the layer is sticky (see --no-comments)
+  visualize share --update --no-comments <file> # share WITHOUT the layer and drop the sticky flag
+  visualize comments <file>      # comments on a shared page: open ones as TSV + text (exit 1 = none open)
+  visualize comments --all <file># open + done · --json = the server's JSON, raw
+  visualize comments --resolve <file> <id>…   # ack handled comments (→ done), then rebuild + share --update
   visualize share --dir <dir>     # upload a dir (recursively; nested files flattened)
   visualize gate <file.html>      # ALL gates parallel: validate + slop + chartcheck + jscheck + boxcheck → exit 1 if any fails
   visualize validate <file.html>  # verify it's one file: local refs fail, popular CDNs ok
@@ -137,7 +176,7 @@ Usage:
   visualize boxcheck <file.html>  # svg text-in-box gate: labels must stay inside their shape/viewBox
   visualize --help                # this help
 
-The agent builds the HTML (see SKILL.md). This launcher only opens, shares, validates, lints, chartchecks.
+The agent builds the HTML (see SKILL.md). This launcher opens, shares, reads comments, validates, lints, chartchecks.
 EOF
 }
 
@@ -179,11 +218,14 @@ case "$cmd" in
         ;;
 
     _pin_set)
-        [ $# -eq 2 ] || { echo "visualize _pin_set: expected <realpath> <url>" >&2; exit 2; }
-        _pin_set "$1" "$2" ;;
+        [ $# -eq 2 ] || [ $# -eq 3 ] || { echo "visualize _pin_set: expected <realpath> <url> [flags]" >&2; exit 2; }
+        _pin_set "$1" "$2" ${3+"$3"} ;;
     _pin_get)
         [ $# -eq 1 ] || { echo "visualize _pin_get: expected <realpath>" >&2; exit 2; }
         _pin_get "$1" ;;
+    _pin_flags)
+        [ $# -eq 1 ] || { echo "visualize _pin_flags: expected <realpath>" >&2; exit 2; }
+        _pin_flags "$1" ;;
 
     open)
         [ $# -eq 1 ] || { echo "visualize open: expected one file" >&2; exit 2; }
@@ -209,10 +251,34 @@ case "$cmd" in
         # Edit-Loop: der zweite share derselben Datei = PUT in place (pin
         # ledger, realpath → url). --fresh erzwingt einen neuen Upload,
         # --update eine stabile /d/<slug>-URL (create-or-get), --dir ein
-        # ganzes Verzeichnis. Slop-Gate läuft in allen Pfaden nach dem
+        # ganzes Verzeichnis. --comments (nur bei --update) injiziert das
+        # Kommentar-Layer in die hochgeladene Kopie — sticky: ein spaeteres
+        # nacktes `share --update` (der Umbau-Schritt des Loops) haelt es,
+        # --no-comments nimmt es raus. Slop-Gate läuft in allen Pfaden nach dem
         # Upload (URL zuerst, Befund danach; exit 0/1/3 durchgereicht).
-        if [ "${1:-}" = "--fresh" ]; then fresh=1; shift; fi
+        # Flags ueberall im Aufruf erlaubt; was bleibt, ist der Modus.
+        # Bash 3.2: "${arr[@]}" auf einem leeren Feld ist unter set -u ein
+        # Fehler → ${arr[@]+"${arr[@]}"}.
+        fresh=""; cmts=""; nocmts=""; sticky=""; sargs=()
+        while [ $# -gt 0 ]; do
+            case "$1" in
+                --fresh) fresh=1 ;;
+                --comments) cmts=1 ;;
+                --no-comments) nocmts=1 ;;
+                *) sargs+=("$1") ;;
+            esac
+            shift
+        done
+        set -- ${sargs[@]+"${sargs[@]}"}
         if [ -n "${2:-}" ]; then f="${2:-}"; rp="$(cd "$(dirname "$f")" && pwd)/$(basename "$f")"; fi
+        if [ -n "$cmts$nocmts" ] && [ "${1:-}" != "--update" ]; then
+            echo "visualize share: --comments/--no-comments belong to 'share --update <file>' — a comment loop needs a stable URL" >&2
+            exit 2
+        fi
+        if [ -n "$cmts" ] && [ -n "$nocmts" ]; then
+            echo "visualize share: --comments and --no-comments exclude each other" >&2
+            exit 2
+        fi
         # Dir mode: upload a whole directory as a browseable throway dir.
         if [ "${1:-}" = "--dir" ]; then
             d="${2:-}"
@@ -295,6 +361,26 @@ case "$cmd" in
             [ -n "$slug" ] || slug="page"
             while [ "${#slug}" -lt 5 ]; do slug="$slug-p"; done
             slug="${slug:0:32}"
+            # sticky: eine Seite, die schon mit --comments geteilt wurde, bleibt
+            # kommentierbar — es sei denn, --no-comments hebt das auf.
+            if [ -z "$cmts$nocmts" ]; then
+                case "$(_pin_flags "$rp")" in *comments*) cmts=1; sticky=1 ;; esac
+            fi
+            # --comments: das Kommentar-Layer (templates/comments.{css,js}) landet
+            # in einer KOPIE — die lokale Datei bleibt die saubere Quelle
+            # (validate/gate pruefen die Quelle, nicht den injizierten Upload).
+            # Idempotent: ein zweiter --update --comments stapelt nichts.
+            up="$f"; updir=""
+            if [ -n "$cmts" ]; then
+                if ! command -v python3 >/dev/null 2>&1; then
+                    echo "visualize share --update --comments: python3 is required to inject the comment layer" >&2
+                    exit 2
+                fi
+                updir="$(mktemp -d)" || { echo "visualize share --update --comments: mktemp failed" >&2; exit 1; }
+                up="$updir/page.html"
+                python3 "$SKILL_DIR/scripts/inject_comments.py" "$f" "$up" \
+                    || { rm -f "$up"; rmdir "$updir"; echo "visualize share --update --comments: injection failed" >&2; exit 1; }
+            fi
             # First call: &share= creates the named dir + file (idempotent).
             maxb="$(throway_max_bytes)"
             [ -n "$maxb" ] || echo "visualize: (couldn't read throway contract; proceeding)" >&2
@@ -302,18 +388,28 @@ case "$cmd" in
                 echo "visualize share --update: $f is over the store's max_file_bytes ($maxb) — shrink the page (e.g. drop inline data)" >&2
                 exit 1
             fi
-            resp="$(curl -sf -X POST "$THROWAWAY/?name=$slug.html&share=$slug" --data-binary @"$f")" \
+            resp="$(curl -sf -X POST "$THROWAWAY/?name=$slug.html&share=$slug" --data-binary @"$up")" \
                 || { echo "visualize share --update: upload failed" >&2; exit 1; }
             dirurl="$(printf '%s' "$resp" | python3 -c 'import sys,json; print(json.load(sys.stdin)["url"])' 2>/dev/null)"
             [ -n "${dirurl:-}" ] || dirurl="$THROWAWAY/d/$slug"
-            _pin_set "$rp" "$dirurl/$slug.html"
+            # Flags: --comments setzt das Sticky-Flag, --no-comments loescht es,
+            # ein nacktes --update laesst es stehen (kein 3. Argument).
+            if [ -n "$cmts" ]; then _pin_set "$rp" "$dirurl/$slug.html" comments
+            elif [ -n "$nocmts" ]; then _pin_set "$rp" "$dirurl/$slug.html" ""
+            else _pin_set "$rp" "$dirurl/$slug.html"; fi
             # PUT replaces the file in place (edit, not re-upload) — history grows, URL stable.
-            curl -sf -X PUT "$THROWAWAY/d/$slug/$slug.html" --data-binary @"$f" >/dev/null 2>&1 \
+            curl -sf -X PUT "$THROWAWAY/d/$slug/$slug.html" --data-binary @"$up" >/dev/null 2>&1 \
                 || { echo "visualize share --update: edit failed" >&2; exit 1; }
             echo "$dirurl"
-            echo "visualize: shared (update) $f -> $dirurl  (stable URL; edit in place)" >&2
-            _slop_check "$f"
-            rc=$?; [ $rc -ne 0 ] && exit $rc
+            if [ -n "$sticky" ]; then cnote="; comments on (sticky — drop with --no-comments)"
+            elif [ -n "$cmts" ]; then cnote="; comments on"
+            elif [ -n "$nocmts" ]; then cnote="; comments off"
+            else cnote=""; fi
+            echo "visualize: shared (update) $f -> $dirurl  (stable URL; edit in place$cnote)" >&2
+            # Slop-Gate auf dem, was der Viewer bekommt (bei --comments: die Kopie).
+            _slop_check "$up"
+            rc=$?; [ -n "$updir" ] && rm -rf "$updir"
+            if [ $rc -ne 0 ]; then exit $rc; fi
             exit 0
         fi
         [ $# -eq 1 ] || { echo "visualize share: expected one file" >&2; exit 2; }
@@ -357,6 +453,111 @@ case "$cmd" in
         _slop_check "$f"
         rc=$?; [ $rc -ne 0 ] && exit $rc
         exit 0
+        ;;
+
+    comments)
+        # Rueckweg des Kommentar-Loops: share --update --comments → der Nutzer
+        # kommentiert im Browser → `comments <file>` → Agent baut um →
+        # share --update → `comments --resolve`. Das Pin-Ledger (realpath →
+        # URL) liefert Seite UND Key (/d/<key>/…): die Kommentare liegen neben
+        # der Seite — gleicher Host, gleicher Prefix.
+        # Exit: 0 = offene gedruckt (bzw. alle resolved) · 1 = keine offenen ·
+        # 2 = Nutzung (nicht geteilt, Flag, Datei) · 3 = Upstream (HTTP ≠ 2xx,
+        # nicht erreichbar). stdout-Vertrag: nur Daten — die Liste (TSV-Kopf +
+        # eingerueckter Text) oder --json roh; jede Meldung geht nach stderr.
+        c_all=""; c_json=""; c_resolve=""; c_file=""; c_ids=()
+        while [ $# -gt 0 ]; do
+            case "$1" in
+                --all) c_all=1 ;;
+                --json) c_json=1 ;;
+                --resolve) c_resolve=1 ;;
+                -*) echo "visualize comments: unknown flag: $1" >&2; exit 2 ;;
+                *) if [ -z "$c_file" ]; then c_file="$1"; else c_ids+=("$1"); fi ;;
+            esac
+            shift
+        done
+        [ -n "$c_file" ] || { echo "visualize comments: expected a shared file — see 'visualize --help'" >&2; exit 2; }
+        [ -f "$c_file" ] || { echo "visualize comments: not a file: $c_file" >&2; exit 2; }
+        if [ -n "$c_resolve" ]; then
+            if [ "${#c_ids[@]}" -eq 0 ] || [ -n "$c_all$c_json" ]; then
+                echo "visualize comments --resolve: expected <file> <id>… (no --all/--json)" >&2
+                exit 2
+            fi
+            for cid in "${c_ids[@]}"; do
+                case "$cid" in
+                    *[!A-Za-z0-9_-]*|'') echo "visualize comments --resolve: not a comment id: $cid" >&2; exit 2 ;;
+                esac
+            done
+        elif [ "${#c_ids[@]}" -gt 0 ]; then
+            echo "visualize comments: unexpected argument(s): ${c_ids[*]} — ids need --resolve" >&2
+            exit 2
+        fi
+        crp="$(cd "$(dirname "$c_file")" && pwd)/$(basename "$c_file")"
+        c_url="$(_pin_get "$crp")"
+        [ -n "$c_url" ] || { echo "visualize comments: $c_file is not pinned — share it first: visualize share --update --comments $c_file" >&2; exit 2; }
+        case "$c_url" in
+            */d/*/*) ;;
+            *) echo "visualize comments: pinned URL has no dir ($c_url) — a legacy single upload; re-share with 'share --update --comments'" >&2; exit 2 ;;
+        esac
+        c_base="${c_url%%/d/*}"; c_key="${c_url#*/d/}"; c_key="${c_key%%/*}"
+        c_api="$c_base/d/$c_key/comments"
+        c_tmp="$(mktemp -d)" || { echo "visualize comments: mktemp failed" >&2; exit 1; }
+        trap 'rm -rf "$c_tmp"' EXIT
+        CMT_BODY="$c_tmp/body"
+        if [ -n "$c_resolve" ]; then
+            c_fail=0
+            for cid in "${c_ids[@]}"; do
+                _cmt_call PATCH "$c_api/$cid" '{"status":"done"}' \
+                    || { echo "visualize comments --resolve: unreachable: $c_api/$cid" >&2; c_fail=$((c_fail+1)); continue; }
+                case "$CMT_CODE" in
+                    200) printf 'done\t%s\n' "$cid" ;;
+                    401) echo "visualize comments --resolve: $cid: write-protected dir — the write token is needed (X-Throway-Write)" >&2; c_fail=$((c_fail+1)) ;;
+                    404) echo "visualize comments --resolve: $cid: not found on $c_api" >&2; c_fail=$((c_fail+1)) ;;
+                    *)   echo "visualize comments --resolve: $cid: HTTP $CMT_CODE — $(_cmt_err "$CMT_BODY")" >&2; c_fail=$((c_fail+1)) ;;
+                esac
+            done
+            if [ "$c_fail" -gt 0 ]; then exit 3; fi
+            echo "visualize comments: resolved ${#c_ids[@]} → done. Rebuild the page, then: visualize share --update $c_file" >&2
+            exit 0
+        fi
+        _cmt_call GET "$c_api" || { echo "visualize comments: unreachable: $c_api" >&2; exit 3; }
+        case "$CMT_CODE" in
+            200) ;;
+            404) echo "visualize comments: no such share — expired or deleted: $c_url" >&2; exit 3 ;;
+            *)   echo "visualize comments: HTTP $CMT_CODE — $(_cmt_err "$CMT_BODY")" >&2; exit 3 ;;
+        esac
+        python3 - "$CMT_BODY" "$c_url" ${c_all:+--all} ${c_json:+--json} <<'PYEOF'
+import json
+import sys
+from pathlib import Path
+
+body, url = sys.argv[1], sys.argv[2]
+show_all, raw = "--all" in sys.argv[3:], "--json" in sys.argv[3:]
+try:
+    data = json.loads(Path(body).read_text(encoding="utf-8"))
+except (OSError, ValueError) as err:
+    print(f"visualize comments: unreadable response ({err})", file=sys.stderr)
+    sys.exit(3)
+cs = data.get("comments") or []
+n_open = sum(1 for c in cs if c.get("status") != "done")
+print(f"visualize comments: {n_open} open, {len(cs) - n_open} done — {url}", file=sys.stderr)
+if not n_open:
+    how = f" ({len(cs)} done — --all shows them)" if cs else ""
+    print(f"visualize comments: no open comments{how}", file=sys.stderr)
+if raw:
+    sys.stdout.write(Path(body).read_text(encoding="utf-8"))   # roh, wie geliefert
+else:
+    out = ["id\tstatus\tauthor\tcreated\ttarget"]
+    for c in (cs if show_all else [c for c in cs if c.get("status") != "done"]):
+        head = [str(c.get("id", "")), str(c.get("status", "")), str(c.get("author") or "-"),
+                str(c.get("created", "")), str(c.get("target", ""))]
+        out.append("\t".join(head))
+        out += ["    " + line for line in str(c.get("text", "")).split("\n")]
+        out.append("")
+    print("\n".join(out).rstrip("\n"))
+sys.exit(0 if n_open else 1)
+PYEOF
+        exit $?
         ;;
 
     lint)

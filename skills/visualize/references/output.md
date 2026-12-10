@@ -126,3 +126,89 @@ an unreachable API is the offline-subset path above — a share must not die on 
 Throway is itself progressive — for the full contract (sliding lifetimes, write-tokens,
 edit history) read its own docs: `curl https://skale.dev/throway/write_for_agents` or
 `/help/markdown` / `/help/dirs`.
+
+### Commentable pages — the comment loop
+
+A shared page can collect **pinned comments**: the viewer points at a spot and writes a
+comment; you read them back as data, rebuild the page and re-share it under the same URL.
+
+```
+visualize share --update --comments <file.html>   # share + inject the comment layer
+visualize comments <file.html>                    # open comments: TSV header + indented text (exit 1 = none open)
+visualize comments --all <file.html>              # open + done · --json = the server's JSON, raw
+visualize comments --resolve <file.html> <id>…    # ack the handled ones (→ done); exit 3 if any failed
+```
+
+**What the viewer gets** (commenting is on by default, there is no mode switch):
+
+- the **cursor is the marker** (a pin whose tip is where the comment lands); a **click
+  anywhere** pins a *point* comment, a **drag** draws a *frame* for an area. Links, buttons
+  and inputs stay normal clicks; **Alt (⌥) + drag** selects text instead of drawing.
+- the click opens a **small composer right at the pin** — type, **Enter** sends
+  (Shift+Enter = line break), **Esc** discards. The next click moves the draft instead of
+  stacking a second one. There is **no name field**: a name is opt-in behind the small
+  *Name* button in the list's header (asked once, remembered).
+- **selected text becomes a quote**: select, then click — the composer starts with
+  `> the selected words`. Touch: `+` / **▭** in the list's header open a placement layer
+  that needs no dragging (tap the first corner, then the opposite one — WCAG 2.5.7).
+- pins are numbered, frames dashed; **done** turns them grey and moves the comment into a
+  collapsed *Resolved* row; the dock is only the list (toggle bottom right, or click a pin) and overlays the page (it never reflows it — a frame
+  drawn before would cover other content after).
+
+**Anchoring** follows the W3C Web Annotation model in spirit — an element selector plus a
+geometry — packed into the server's free-form `target` (≤120 chars):
+
+```
+<block-id>                                  the whole block (v1 targets, still valid)
+<block-id>[ <rel-selector>] xywh=x%,y%      a point, in percent of its host's box
+<block-id>[ <rel-selector>] xywh=x%,y%,w%,h%   an area
+step-comment p:nth-of-type(1) xywh=49.8%,49.4%     e.g. card „step-comment", first paragraph
+limits xywh=34.1%,0.4%,65.7%,45.2%                e.g. a frame over two cards of section „limits"
+```
+
+The **host** is the smallest element under the point (a paragraph, heading, cell), addressed
+by a short CSS path from the block — so the pin survives the page reflowing around it. The
+block id is the author's `data-cmt` slug. Anchors are never certain (Hypothesis, *Robust
+Anchoring*): a comment whose block vanished stays listed as "block not on this page" — ask
+the viewer instead of guessing. Read the `target` as *where*, the `@` line of the TSV row's
+owner (the dock) as *what*: an area names the blocks it covers.
+
+**Authoring rule — stable `data-cmt` ids.** Give the main blocks a semantic id
+(`<section data-cmt="kpi-uptime">`), never a position (`section-2`): comments are pinned to
+these blocks and must still resolve after you rebuild the page. Without any `data-cmt` the
+client derives ids from the page itself (element id → the block's heading → tag + position —
+the same on every visit, so pins survive a reload, but not a rewrite of that heading) — a
+fallback, not a plan. Worked example:
+[../examples/comments-demo.html](../examples/comments-demo.html).
+
+**How it works.** The comment client is a **module of the store** (throway ≥ 1.69.0):
+`--comments` adds exactly one tag — `<script src="../../assets/comments.js" defer></script>`
+(`scripts/inject_comments.py`, before `</body>`, idempotent) — to the **uploaded copy**; the
+local file stays the clean, self-contained source that `validate`/`gate` check. The client
+derives its endpoint from the page's own location (`/d/<key>/…`), loads its stylesheet itself
+and does nothing when the file is opened locally. Any page in a throway dir can carry the tag
+by hand — visualize ships no copy of the client. The flag is
+**sticky**: a later bare `share --update` (your rebuild step) keeps the layer;
+`share --update --no-comments` drops it.
+
+**Contract (throway `/help/comments`).** `GET/POST /d/<key>/comments`,
+`PATCH/DELETE /d/<key>/comments/<id>`. Text is immutable — the dock offers done / reopen /
+delete, never an edit, so a comment you read is the comment that was written. Anyone with the
+URL can comment; done/delete follow the dir's write-token rules. Limits: 2000 chars text,
+40 author, 200 per dir, one comment per 20 s and dir (`429` + `Retry-After` — the client
+queues and retries, the text is never lost).
+
+**Exit codes of `comments`:** 0 = open comments printed · 1 = none open (with `--all` the
+done ones are still printed) · 2 = usage (not shared via `--update`, unknown flag, bad id) ·
+3 = upstream (HTTP ≠ 2xx, unreachable, write-protected dir). stdout carries data only — every
+message goes to stderr.
+
+**Make or buy (2026-12).** Checked before building on: the battle-hardened open-source
+modules are text/image annotation frameworks — Hypothesis (BSD, text, own server + accounts),
+Annotator.js (MIT/GPL, text selections), Recogito/Annotorious (BSD, text/images). The one
+matching product, Annotate.js (MIT: pin, rectangle, hover-plus, text-quote re-anchoring), is
+young (first release 2026-06, ~77 stars, single author) and syncs only through its own
+review-server protocol or a send-only JSON POST — not through `{target, text, author, status}`.
+Hence a ~750-line own layer fitted to the contract; the proven *ideas* are adopted (W3C
+selectors, quote as fallback signal, graceful orphans). Revisit the buy option when Annotate.js
+grows a pluggable storage adapter or throway an anchor field.

@@ -5,7 +5,7 @@ description: "Explain or present with the smallest view that makes the point —
 license: MIT
 compatibility: "python3 for the full gate suite; curl for share"
 metadata:
-  version: "1.14.1"
+  version: "1.15.0"
 ---
 
 # visualize — one self-contained HTML for any set of things
@@ -35,6 +35,10 @@ matched-shape diff often answers better and smaller ([code-forms.md](references/
    ([output.md](references/output.md) · [modules.md](references/modules.md) ·
    [html-patterns.md](references/html-patterns.md))
 3. **Deliver** — open it and give the URL. ([output.md](references/output.md) → Sharing)
+4. **Comment loop (opt-in)** — viewers click anywhere (Enter sends) or drag a
+   frame; give the main blocks stable `data-cmt` ids, `share --update --comments <file>`,
+   read back with `visualize comments <file>`, rebuild, `share --update`, `comments --resolve`.
+   ([output.md](references/output.md) → Commentable pages)
 
 ## Design principles
 
@@ -79,4 +83,4 @@ For a global `visualize` command, run this skill's `./install.sh` (Linux/macOS) 
 - **Design:** [structures.md](references/structures.md) (intents → stacks) · [patterns.md](references/patterns.md) (semantic patterns) · [modules.md](references/modules.md) (page modules) · [report.md](references/report.md) (report mode)
 - **Architektur:** [architecture-log.md](dev/architecture-log.md) — Review-Kandidaten, Entscheidungen, Verworfenes (dauerhafte Spur; Maintainer-Log in `dev/`)
 - **Polish:** [promptlib.md](references/promptlib.md) (design moves) · [inspirations.md](references/inspirations.md) (visual references) · [animation.md](references/animation.md) (step-wave workflows, opt-in)
-- **Output:** [output.md](references/output.md) (targets, share/update) · [scaffolds.md](references/scaffolds.md) (template anatomy) · [html-patterns.md](references/html-patterns.md) (scaffold) · [chart-integrity.md](references/chart-integrity.md) (charts)
+- **Output:** [output.md](references/output.md) (targets, share/update, comment loop) · [scaffolds.md](references/scaffolds.md) (template anatomy) · [html-patterns.md](references/html-patterns.md) (scaffold) · [chart-integrity.md](references/chart-integrity.md) (charts)

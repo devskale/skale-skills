@@ -26,6 +26,16 @@ in [../references/scaffolds.md](../references/scaffolds.md).
 | [`skin.html`](skin.html) | Inline CSS, **4 flavors** | The base to build inside | Not a page template: tokens + components + `data-skin="paper\|swiss\|terminal\|blueprint"` — copy this, build inside it ([../references/html-patterns.md](../references/html-patterns.md)) |
 | [`workflow-animated.html`](workflow-animated.html) | Inline CSS + vanilla JS | **Animated workflows** (opt-in) | Step-wave reveal: boxes pop, edges draw left→right, loops wipe last; ends in the full static frame (print/reduced-motion/no-JS) · authoring: [../references/animation.md](../references/animation.md) |
 
+## Not here: the comment layer
+
+The comment client is a module of the store (throway ≥ 1.69.0, `assets/comments.js`), not a
+template. `visualize share --update --comments` adds one `<script>` tag to the uploaded copy
+(`scripts/inject_comments.py`).
+
+| Where | Role |
+|------|------|
+| throway `assets/comments.js` (+ `.css`) | The cursor is the marker, click = pin + a small composer at the pin (Enter sends), drag = frame, a list with done / reopen / delete and a cooldown queue — anchored as W3C-style element + percent geometry, read back with `visualize comments <file>`. Anchoring + authoring rules (stable `data-cmt` ids): [../references/output.md](../references/output.md) → Commentable pages · worked example: [../examples/comments-demo.html](../examples/comments-demo.html) |
+
 ## Two style families
 
 - **Inline-CSS templates** (`cards`, `repo-tree`, `system-map`, `report`) — zero external

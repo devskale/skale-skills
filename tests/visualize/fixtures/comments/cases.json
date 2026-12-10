@@ -1,0 +1,46 @@
+[
+ {
+  "name": "two-open-one-done",
+  "fixture": "two-open-one-done.json",
+  "args": [],
+  "exit": 0,
+  "gold": "two-open-one-done.txt",
+  "why": "2 open, 1 done → only the open ones, exit 0; v2 targets (rel selector + xywh) pass through verbatim"
+ },
+ {
+  "name": "two-open-one-done-all",
+  "fixture": "two-open-one-done.json",
+  "args": [
+   "--all"
+  ],
+  "exit": 0,
+  "gold": "two-open-one-done.all.txt",
+  "why": "--all includes done, in creation order"
+ },
+ {
+  "name": "all-done",
+  "fixture": "all-done.json",
+  "args": [],
+  "exit": 1,
+  "gold": "header-only.txt",
+  "why": "nothing open → exit 1, stdout is just the header"
+ },
+ {
+  "name": "empty",
+  "fixture": "empty.json",
+  "args": [],
+  "exit": 1,
+  "gold": "header-only.txt",
+  "why": "no comments at all → exit 1"
+ },
+ {
+  "name": "empty-all",
+  "fixture": "empty.json",
+  "args": [
+   "--all"
+  ],
+  "exit": 1,
+  "gold": "header-only.txt",
+  "why": "--all on an empty dir → exit 1"
+ }
+]

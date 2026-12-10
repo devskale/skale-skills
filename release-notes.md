@@ -1,5 +1,43 @@
 ## Unreleased
 
+### visualize 1.15.0 — kommentierbare Seiten (Kommentar-Loop, Issue visualize-commentable)
+- **`share --update --comments <file>`** macht die **hochgeladene Kopie** kommentierbar: genau
+  ein Tag (`<script src="../../assets/comments.js" defer>`, `scripts/inject_comments.py`) — der
+  Client ist ein **Modul des Stores** (throway ≥ 1.69.0, `assets/comments.{js,css}`), visualize
+  führt keine Kopie mehr. Die lokale Datei bleibt die saubere Quelle; idempotent (2× = 1×).
+  Kommentieren ist **default an**: der **Cursor ist der Marker** (Pin, Spitze = Ort),
+  **Klick = Punkt-Pin + kleiner Composer direkt am Pin**, **Enter sendet** (Shift+Enter =
+  Umbruch, Esc verwirft), **kein Namensfeld** (Name ist Opt-in hinter einem Knopf im
+  Listenkopf) — Muster wie Figma / Vercel Comments; das Dock ist nur noch die Liste.
+  **Ziehen = Rahmen** (Alt-Ziehen wählt Text aus), Textauswahl wird zum Zitat, auf Touch
+  öffnen ▭ bzw. `+` eine Drag-freie Platzierung (zwei Tippstöße = Ecken, WCAG 2.5.7). Verankerung nach
+  W3C Web Annotation (Element + Prozent-Geometrie, verfeinert aufs kleinste Element unter dem
+  Punkt: `step-comment p:nth-of-type(1) xywh=49.8%,49.4%`) — Pins überleben den Umbroch.
+  Dock mit done / reopen / delete (Text bleibt serverseitig unveränderlich), kollabierter
+  Resolved-Bereich, Cooldown-Queue (429 + `Retry-After` → sendet automatisch wieder, der Text
+  geht nie verloren), 15-s-Poll per ETag, Fallback-Annotation ohne `data-cmt`, verwaiste
+  Targets bleiben gelistet. Endpunkt aus der Seiten-Adresse (same-origin auf jedem
+  Deployment). **Sticky**: ein nacktes `share --update`
+  (Umbau-Schritt) hält das Layer, `--no-comments` nimmt es raus — 3. Spalte im
+  Pin-Ledger, abwärtskompatibel.
+- **`visualize comments <file>`** liest zurück: TSV-Kopf + eingerückter Text, `--all`,
+  `--json` roh; Exit 0/1/2/3 = offene / keine offenen / Nutzung / Upstream.
+  **`comments --resolve <file> <id>…`** PATCHt auf done (gemischte Batches erledigen die
+  guten und exiten trotzdem 3). stdout = nur Daten, Meldungen → stderr.
+- **Seam** `VISUALIZE_THROWAY` (Store; Test / Zweitmaschine) — wie `VISUALIZE_SHARES_FILE`
+  und `SLOP_API_URL`.
+- **Tests**: `tests/visualize/throway_mock.py` als lokaler Stand-in (kein Live-Store),
+  Fälle in `fixtures/comments/cases.json` + `gold/` (config-getrieben); Gates auf der
+  injizierten Seite; Beispiele-Sweep jetzt Glob; **Duplikats-Check für Funktionsnamen**
+  (node --check sieht das nicht). **Browser-Flow** (`LIVE_OK=1`,
+  `tests/visualize/browser_comments.py` + `fixtures/comments/browser/`): echtes Chrome via
+  rodney gegen den Mock (Client aus `.links/throway`, sonst ehrlicher SKIP), 26 Schritte aus der Config — hat beim ersten Lauf drei echte Bugs
+  gefunden (doppeltes `adopt`, Fokus im noch unsichtbaren Dock, „undefined" in der Ortszeile).
+  Beispiel: `examples/comments-demo.html`. Server-Seite: throway 1.66.0 (Vertrag) + 1.69.0 (Client-Modul, stabile Auto-Ids über Reloads).
+- **Make or buy** vor dem Bau geprüft (Fakten im Issue): die erprobten OSS-Module sind Text-/
+  Bild-Frameworks (Hypothesis, Annotator.js, Recogito); das passende Produkt Annotate.js ist
+  jung und synct nicht über unseren Vertrag → eigenes Layer, Ideen übernommen.
+
 ### visualize deep review: Placeholder-Gate + Waisen-Templates (2026-11-18)
 - **validate fängt unfilled `{{...}}`** — der peinlichste Failure-Mode (geteilte
   Seite mit `{{title}}`) war von keinem Gate gedeckt; chartcheck stript Place-

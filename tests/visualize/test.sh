@@ -132,12 +132,15 @@ for tpl in "$SKILL"/templates/*.html; do
     check "jscheck template $t → exit 0" 0 "$SCRIPT" jscheck "$tpl"
 done
 
-# examples must pass the same gates (filled pages, real content)
-for e in pele-gallery workflow-animated auditflow-animated rodney-lifecycle-animated; do
-    check "lint example $e.html → exit 0" 0 "$SCRIPT" lint "$SKILL/examples/$e.html"
-    check "validate example $e.html → exit 0" 0 "$SCRIPT" validate "$SKILL/examples/$e.html"
-    check "jscheck example $e.html → exit 0" 0 "$SCRIPT" jscheck "$SKILL/examples/$e.html"
-    check "boxcheck example $e.html → exit 0" 0 "$SCRIPT" boxcheck "$SKILL/examples/$e.html"
+# examples must pass the same gates (filled pages, real content).
+# GLOB, not a list — an example added later joins the sweep automatically (same
+# lesson as the template sweep below).
+for ex in "$SKILL"/examples/*.html; do
+    e="$(basename "$ex" .html)"
+    check "lint example $e.html → exit 0" 0 "$SCRIPT" lint "$ex"
+    check "validate example $e.html → exit 0" 0 "$SCRIPT" validate "$ex"
+    check "jscheck example $e.html → exit 0" 0 "$SCRIPT" jscheck "$ex"
+    check "boxcheck example $e.html → exit 0" 0 "$SCRIPT" boxcheck "$ex"
 done
 # auto-distribute: engine + opt-in auf den Beispielen (auditflow), Mock bewusst ohne (Fan-Layout)
 grep -q 'data-distribute' "$SKILL/examples/auditflow-animated.html" \
@@ -768,6 +771,190 @@ else
     warn "slop-gate live share tests skipped (no SLOP_TOKEN / credgoo)"
 fi
 
+# ── comments: inject · read · resolve (mock throway — config-driven) ──────
+# Issue visualize-commentable — der Kommentar-Loop: `share --update --comments`
+# injiziert das Layer in eine KOPIE (die Quelle bleibt sauber), `comments <file>`
+# liest zurueck, `--resolve` PATCHt. Faelle + Erwartungen stehen in
+# fixtures/comments/cases.json (Fixture = eingefangene Server-Antwort, Gold =
+# erwartetes stdout) — hier steht nur die Engine. Der Mock (throway_mock.py) ist
+# ein lokaler throway-Stand-in: kein Netz, nie der Live-Store.
+CMTC=tests/visualize/fixtures/comments
+CMTR=$'\t'
+CMTCASE='|'   # case-stream separator: a tab is IFS whitespace, empty fields would collapse
+[ -f "$SKILL/scripts/inject_comments.py" ] && ok || bad "comments: scripts/inject_comments.py missing"
+[ -f "$CMTC/cases.json" ] && ok || bad "comments: fixtures/comments/cases.json missing"
+[ -f tests/visualize/throway_mock.py ] && ok || bad "comments: tests/visualize/throway_mock.py missing"
+# The client is a module of the store since throway 1.69.0 (assets/comments.js): visualize
+# injects ONE tag and ships no copy — one source, next to the contract it speaks.
+for f in templates/comments.js templates/comments.css; do
+    if [ -e "$SKILL/$f" ]; then bad "comments: $f is back — the client lives in throway (assets/comments.js), not here"; else ok; fi
+done
+
+# a real page from the house skin, one hand-annotated block (data-cmt)
+CMDIR="$(mktemp -d)"; CMT_MOCK=""
+CMT_PAGE="$CMDIR/cmt-demo.html"
+python3 - "$SKILL/templates/skin.html" "$CMT_PAGE" <<'PY'
+import re
+import sys
+
+page = re.sub(r"\{\{.*?\}\}", "x", open(sys.argv[1], encoding="utf-8").read())
+block = ('<h2><span class="idx">01</span>Block</h2>\n'
+         '<section id="s1" data-cmt="block-one"><div class="card"><h3>Uptime</h3>'
+         '<p class="val">99.62</p></div></section>\n')
+page = page.replace("<footer>", block + "  <footer>", 1)
+open(sys.argv[2], "w", encoding="utf-8").write(page)
+PY
+cp "$CMT_PAGE" "$CMDIR/source.html"
+INJ="$SKILL/scripts/inject_comments.py"
+if command -v python3 >/dev/null 2>&1; then
+    # injection: once, idempotent, source untouched, fragment-safe
+    out="$(python3 "$INJ" "$CMT_PAGE" "$CMDIR/inj1.html" 2>&1)"; rc=$?
+    if [ $rc -eq 0 ]; then ok; else bad "inject_comments: first injection failed (rc=$rc: $out)"; fi
+    out="$(python3 "$INJ" "$CMDIR/inj1.html" "$CMDIR/inj2.html" 2>&1)"; rc=$?
+    if [ $rc -eq 0 ]; then ok; else bad "inject_comments: second injection failed (rc=$rc: $out)"; fi
+    cmp -s "$CMDIR/inj1.html" "$CMDIR/inj2.html" && ok || bad "injection is not idempotent (2x != 1x)"
+    cmp -s "$CMT_PAGE" "$CMDIR/source.html" && ok || bad "injection modified the source file"
+    n="$(grep -c '<!-- visualize:comments v1 -->' "$CMDIR/inj1.html")"
+    if [ "$n" -eq 1 ]; then ok; else bad "marker not exactly once after injection (found $n)"; fi
+    n="$(grep -c '<script src="../../assets/comments.js" defer></script>' "$CMDIR/inj1.html")"
+    if [ "$n" -eq 1 ]; then ok; else bad "injected page: the client tag not exactly once (found $n)"; fi
+    if [ "$(( $(wc -c < "$CMDIR/inj1.html") - $(wc -c < "$CMT_PAGE") ))" -lt 200 ]; then ok; else bad "injection grew the page by more than one tag — is the client inlined again?"; fi
+    printf '<!doctype html><html><head><title>frag</title></head><body><p>no closing tags' > "$CMDIR/frag.html"
+    python3 "$INJ" "$CMDIR/frag.html" "$CMDIR/frag.out" && ok || bad "inject_comments: fragment without </body> failed"
+    tail -1 "$CMDIR/frag.out" | grep -q 'assets/comments.js' && ok || bad "fragment without </body>: client tag not appended"
+    grep -q 'no closing tags' "$CMDIR/frag.out" && ok || bad "fragment: original content lost"
+    # The injected copy is upload-only: its one tag points at the store (../../assets/…), so
+    # `validate` (one self-contained file) is a gate for the SOURCE, not for the copy. What the
+    # launcher runs on the copy — jscheck-clean markup and the slop lint — must still pass.
+    check "comments: jscheck injected page → exit 0" 0 "$SCRIPT" jscheck "$CMDIR/inj1.html"
+    check "comments: lint injected page (offline) → exit 0" 0 env SLOP_API_URL=http://127.0.0.1:1 "$SCRIPT" lint "$CMDIR/inj1.html"
+    check "comments: gate SOURCE page (offline slop) → exit 0" 0 env SLOP_API_URL=http://127.0.0.1:1 "$SCRIPT" gate "$CMT_PAGE"
+else
+    warn "python3 not installed — comments injection checks skipped"
+fi
+
+# mock throway + run-private pin ledger (never touches ~/.config, never the live store)
+if command -v python3 >/dev/null 2>&1 && command -v curl >/dev/null 2>&1; then
+    mkdir -p "$CMDIR/state"
+    : > "$CMDIR/shares.tsv"
+    python3 tests/visualize/throway_mock.py "$CMDIR/state" "$CMDIR/port" >"$CMDIR/mock.log" 2>&1 &
+    CMT_MOCK=$!
+    trap 'kill "$CMT_MOCK" 2>/dev/null' EXIT   # loud-ok: the mock is ours and may already be gone
+    CMT_PORT=""
+    for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do
+        [ -s "$CMDIR/port" ] && break
+        sleep 0.5
+    done
+    CMT_PORT="$(tr -d ' \n' < "$CMDIR/port" 2>/dev/null)"   # loud-ok: empty until the mock has bound
+    if [ -z "$CMT_PORT" ]; then
+        bad "throway mock did not start (see mock.log)"
+    else
+        CMT_BASE="http://127.0.0.1:$CMT_PORT/throway"
+        CMT_ENV=(env "VISUALIZE_THROWAWAY=$CMT_BASE" "VISUALIZE_SHARES_FILE=$CMDIR/shares.tsv" SLOP_API_URL=http://127.0.0.1:1)
+        CMT_RP="$(cd "$(dirname "$CMT_PAGE")" && pwd)/$(basename "$CMT_PAGE")"
+        cmt_seed() {  # cmt_seed <fixture> → pin the page to a dir seeded with that fixture; echoes the key
+            cp "$CMTC/$1" "$CMDIR/state/$2.json"
+            : > "$CMDIR/shares.tsv"
+            printf '%s\t%s\n' "$CMT_RP" "$CMT_BASE/d/$2/$2.html" >> "$CMDIR/shares.tsv"
+        }
+
+        # case loop — the engine; cases live in cases.json (fixture + gold + exit)
+        n=0
+        while IFS="$CMTCASE" read -r c_name c_fixture c_args c_exit c_gold; do
+            [ -n "$c_name" ] || continue
+            n=$((n+1))
+            cmt_seed "$c_fixture" "cmt-case-$n"
+            read -r -a c_argv <<< "$c_args"
+            "${CMT_ENV[@]}" "$SCRIPT" comments ${c_argv[@]+"${c_argv[@]}"} "$CMT_PAGE" >"$CMDIR/out.txt" 2>"$CMDIR/err.txt"; rc=$?
+            if [ "$rc" -eq "$c_exit" ]; then ok; else bad "comments case '$c_name': want exit $c_exit, got $rc ($(head -c 200 "$CMDIR/err.txt"))"; fi
+            if cmp -s "$CMTC/gold/$c_gold" "$CMDIR/out.txt"; then ok; else bad "comments case '$c_name': stdout != gold/$c_gold"; diff "$CMTC/gold/$c_gold" "$CMDIR/out.txt" | head -8 >&2; fi
+            grep -q '^visualize comments:' "$CMDIR/err.txt" && ok || bad "comments case '$c_name': no summary on stderr"
+            if grep -q '^visualize ' "$CMDIR/out.txt"; then bad "comments case '$c_name': message leaked into stdout (data only)"; else ok; fi
+        done < <(python3 -c '
+import json, sys
+for c in json.load(open(sys.argv[1], encoding="utf-8")):
+    print("|".join([c["name"], c["fixture"], " ".join(c["args"]), str(c["exit"]), c["gold"]]))
+' "$CMTC/cases.json")
+        if [ "$n" -ge 5 ]; then ok; else bad "comments: only $n cases ran — cases.json unreadable?"; fi
+
+        # --json = the server's bytes, raw
+        cmt_seed two-open-one-done.json cmt-json
+        "${CMT_ENV[@]}" "$SCRIPT" comments --json "$CMT_PAGE" >"$CMDIR/out.txt" 2>/dev/null; rc=$?
+        if [ $rc -eq 0 ] && cmp -s "$CMTC/two-open-one-done.json" "$CMDIR/out.txt"; then ok; else bad "comments --json: not the raw server bytes (rc=$rc)"; fi
+
+        # --resolve: PATCH → done, persisted server-side, then nothing open (exit 1)
+        cmt_seed two-open-one-done.json cmt-resolve
+        out="$("${CMT_ENV[@]}" "$SCRIPT" comments --resolve "$CMT_PAGE" 1a2b3c4d 5e6f7a8b 2>"$CMDIR/err.txt")"; rc=$?
+        if [ $rc -eq 0 ] && [ "$out" = "$(printf 'done\t1a2b3c4d\ndone\t5e6f7a8b')" ]; then ok; else bad "--resolve two ids: rc=$rc out=[$out] err=[$(head -c 200 "$CMDIR/err.txt")]"; fi
+        "${CMT_ENV[@]}" "$SCRIPT" comments "$CMT_PAGE" >"$CMDIR/out.txt" 2>"$CMDIR/err.txt"; rc=$?
+        if [ $rc -eq 1 ] && cmp -s "$CMTC/gold/header-only.txt" "$CMDIR/out.txt"; then ok; else bad "--resolve did not persist: comments still reports open (rc=$rc)"; fi
+        "${CMT_ENV[@]}" "$SCRIPT" comments --all "$CMT_PAGE" >"$CMDIR/out.txt" 2>/dev/null; rc=$?
+        # exit code = "are there open ones?" — independent of what --all prints (3 done here → exit 1)
+        if [ $rc -eq 1 ] && [ "$(grep -c -E "^[0-9a-f]{8}${CMTR}done${CMTR}" "$CMDIR/out.txt")" -eq 3 ]; then ok; else bad "--all after --resolve: expected exit 1 + 3 done (rc=$rc, got $(grep -c -E "^[0-9a-f]{8}${CMTR}done${CMTR}" "$CMDIR/out.txt"))"; fi
+        # unknown id → exit 3, nothing resolved; a mixed batch resolves the good ones and still exits 3
+        cmt_seed two-open-one-done.json cmt-resolve
+        "${CMT_ENV[@]}" "$SCRIPT" comments --resolve "$CMT_PAGE" deadbeef >"$CMDIR/out.txt" 2>"$CMDIR/err.txt"; rc=$?
+        if [ $rc -eq 3 ] && [ ! -s "$CMDIR/out.txt" ] && grep -q 'not found' "$CMDIR/err.txt"; then ok; else bad "--resolve unknown id: rc=$rc (want 3 + 'not found', no stdout)"; fi
+        "${CMT_ENV[@]}" "$SCRIPT" comments --resolve "$CMT_PAGE" 1a2b3c4d deadbeef >"$CMDIR/out.txt" 2>"$CMDIR/err.txt"; rc=$?
+        if [ $rc -eq 3 ] && [ "$(cat "$CMDIR/out.txt")" = "$(printf 'done\t1a2b3c4d')" ]; then ok; else bad "--resolve mixed batch: rc=$rc out=[$(cat "$CMDIR/out.txt")] (want 3 + the good one done)"; fi
+        # write-protected dir → 401 → exit 3, loud
+        cmt_seed two-open-one-done.json cmt-resolve
+        touch "$CMDIR/state/cmt-resolve.write_token"
+        "${CMT_ENV[@]}" "$SCRIPT" comments --resolve "$CMT_PAGE" 9c0d1e2f >"$CMDIR/out.txt" 2>"$CMDIR/err.txt"; rc=$?
+        if [ $rc -eq 3 ] && [ ! -s "$CMDIR/out.txt" ] && grep -q 'write-protected' "$CMDIR/err.txt"; then ok; else bad "--resolve on a write-protected dir: rc=$rc (want 3 + 'write-protected')"; fi
+
+        # usage / contract errors → exit 2 before any network; upstream → exit 3
+        : > "$CMDIR/shares.tsv"
+        check "comments without a file → exit 2" 2 "${CMT_ENV[@]}" "$SCRIPT" comments
+        check "comments missing file → exit 2" 2 "${CMT_ENV[@]}" "$SCRIPT" comments /nonexistent.html
+        check "comments unknown flag → exit 2" 2 "${CMT_ENV[@]}" "$SCRIPT" comments --bogus "$CMT_PAGE"
+        check "comments --resolve without ids → exit 2" 2 "${CMT_ENV[@]}" "$SCRIPT" comments --resolve "$CMT_PAGE"
+        check "comments --resolve with --all → exit 2" 2 "${CMT_ENV[@]}" "$SCRIPT" comments --resolve --all "$CMT_PAGE" 1a2b3c4d
+        check "comments ids without --resolve → exit 2" 2 "${CMT_ENV[@]}" "$SCRIPT" comments "$CMT_PAGE" 1a2b3c4d
+        check "comments --resolve bad id chars → exit 2" 2 "${CMT_ENV[@]}" "$SCRIPT" comments --resolve "$CMT_PAGE" 'a/b'
+        check "comments on an unshared file → exit 2" 2 "${CMT_ENV[@]}" "$SCRIPT" comments "$CMT_PAGE"
+        printf '%s\thttps://example.com/throway/0f0f0f0f0f0f0f0f\n' "$CMT_RP" >> "$CMDIR/shares.tsv"
+        check "comments on a legacy pin (no /d/) → exit 2" 2 "${CMT_ENV[@]}" "$SCRIPT" comments "$CMT_PAGE"
+        : > "$CMDIR/shares.tsv"
+        printf '%s\thttp://127.0.0.1:1/throway/d/d/r.html\n' "$CMT_RP" >> "$CMDIR/shares.tsv"
+        check "comments upstream unreachable → exit 3" 3 "${CMT_ENV[@]}" "$SCRIPT" comments "$CMT_PAGE"
+
+        # share --update --comments: the UPLOADED COPY carries the layer, the source stays clean; sticky
+        : > "$CMDIR/shares.tsv"
+        check "share --update --comments → exit 0" 0 "${CMT_ENV[@]}" "$SCRIPT" share --update --comments "$CMT_PAGE"
+        grep -qx "$CMT_BASE/d/cmt-demo" "$OUT" && ok || bad "share --update --comments did not print the mock URL"
+        n="$(grep -c '<!-- visualize:comments v1 -->' "$CMDIR/state/files/cmt-demo/cmt-demo.html" 2>/dev/null)"; n="${n:-0}"
+        if [ "$n" -eq 1 ]; then ok; else bad "uploaded copy carries the layer not exactly once (found $n)"; fi
+        grep -q 'comments on' "$OUT" && ok || bad "share --update --comments: no 'comments on' note on stderr"
+        cmp -s "$CMT_PAGE" "$CMDIR/source.html" && ok || bad "--comments must not inject into the source file"
+        grep -qx "$CMT_RP${CMTR}$CMT_BASE/d/cmt-demo/cmt-demo.html${CMTR}comments" "$CMDIR/shares.tsv" && ok || bad "pin ledger: 3rd column 'comments' missing after --comments"
+        # the rebuild step of the loop is a bare `share --update` — the layer is sticky
+        check "share --update (rebuild step) → exit 0" 0 "${CMT_ENV[@]}" "$SCRIPT" share --update "$CMT_PAGE"
+        n="$(grep -c '<!-- visualize:comments v1 -->' "$CMDIR/state/files/cmt-demo/cmt-demo.html" 2>/dev/null)"; n="${n:-0}"
+        if [ "$n" -eq 1 ]; then ok; else bad "sticky: a bare --update dropped the comment layer (found $n)"; fi
+        grep -q 'sticky' "$OUT" && ok || bad "sticky --update: no 'sticky' note on stderr"
+        [ "$(env "VISUALIZE_SHARES_FILE=$CMDIR/shares.tsv" "$SCRIPT" _pin_flags "$CMT_RP" 2>/dev/null)" = "comments" ] && ok || bad "_pin_flags: 'comments' not readable"
+        check "share --update --no-comments → exit 0" 0 "${CMT_ENV[@]}" "$SCRIPT" share --update --no-comments "$CMT_PAGE"
+        n="$(grep -c 'visualize:comments v1' "$CMDIR/state/files/cmt-demo/cmt-demo.html" 2>/dev/null)"; n="${n:-0}"
+        if [ "$n" -eq 0 ]; then ok; else bad "--no-comments: uploaded copy still carries the layer (found $n)"; fi
+        grep -q 'comments off' "$OUT" && ok || bad "--no-comments: no 'comments off' note on stderr"
+        [ -z "$(env "VISUALIZE_SHARES_FILE=$CMDIR/shares.tsv" "$SCRIPT" _pin_flags "$CMT_RP" 2>/dev/null)" ] && ok || bad "--no-comments: sticky flag not dropped"
+        # flag hygiene
+        check "share --comments without --update → exit 2" 2 "${CMT_ENV[@]}" "$SCRIPT" share --comments "$CMT_PAGE"
+        check "share --no-comments without --update → exit 2" 2 "${CMT_ENV[@]}" "$SCRIPT" share --no-comments "$CMT_PAGE"
+        check "share --comments + --no-comments → exit 2" 2 "${CMT_ENV[@]}" "$SCRIPT" share --update --comments --no-comments "$CMT_PAGE"
+        # ledger stays backward compatible: 2-column rows, _pin_get unchanged
+        env "VISUALIZE_SHARES_FILE=$CMDIR/shares.tsv" "$SCRIPT" _pin_set "$CMDIR/other.html" https://example.com/o 2>/dev/null
+        if [ "$(env "VISUALIZE_SHARES_FILE=$CMDIR/shares.tsv" "$SCRIPT" _pin_get "$CMDIR/other.html" 2>/dev/null)" = "https://example.com/o" ] \
+            && [ -z "$(env "VISUALIZE_SHARES_FILE=$CMDIR/shares.tsv" "$SCRIPT" _pin_flags "$CMDIR/other.html" 2>/dev/null)" ]; then ok
+        else bad "pin ledger: 2-column rows must keep working (_pin_get) with empty flags"; fi
+    fi
+else
+    warn "python3/curl not installed — comments CLI checks (mock throway) skipped"
+fi
+if [ -n "$CMT_MOCK" ]; then kill "$CMT_MOCK" 2>/dev/null; wait "$CMT_MOCK" 2>/dev/null; fi   # loud-ok: ours, and may already be gone
+rm -rf "$CMDIR"
+
 rm -rf "$TMP" "$OUTDIR"
 
 # ── live: the agent path (LIVE_OK=1) — the product, not the plumbing ────────
@@ -775,6 +962,17 @@ rm -rf "$TMP" "$OUTDIR"
 # Proves the claim every other test only assumes: agent + prompt → a page that
 # passes its own gates. Opt-in (tokens, ~1–2 min): LIVE_OK=1 bash tests/visualize/test.sh
 if [ "${LIVE_OK:-0}" = "1" ]; then
+    # browser flow: the real client (throway's module, from .links/throway) in a real Chrome
+    # (rodney) against the mock — the only test here that EXECUTES it. node --check cannot see a duplicate function name, a focus that
+    # lands in a still-hidden dock, or a frame that drifts when the dock opens (all found here,
+    # 2026-12-10). Flow = fixtures/comments/browser/cases.json + *.js; engine = the driver.
+    while IFS= read -r cmtline; do
+        case "$cmtline" in
+            PASS*) ok ;;
+            FAIL*) bad "browser comments: ${cmtline#FAIL }" ;;
+            SKIP*) warn "browser comments: ${cmtline#SKIP }" ;;
+        esac
+    done < <(python3 tests/visualize/browser_comments.py 2>&1)
     if command -v pi >/dev/null 2>&1; then
         LP="$(mktemp -d)"
         out=$(timeout 420 pi --print --skill ./skills/visualize \

@@ -1,0 +1,7 @@
+id	status	author	created	target
+1a2b3c4d	open	Johann	2026-12-10T20:01:00Z	step-comment p:nth-of-type(1) xywh=49.8%,49.4%
+    Bitte den Wert auf 99.9 % korrigieren.
+
+5e6f7a8b	open	-	2026-12-10T20:04:30Z	next-steps
+    Punkt 2 (Pool-Metrics) gehört vor Punkt 1 —
+    er ist die Voraussetzung.

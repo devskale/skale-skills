@@ -1,0 +1,15 @@
+{
+ "id": "cmt-fixture",
+ "comments": [
+  {
+   "id": "1a2b3c4d",
+   "target": "kpi-uptime",
+   "text": "Erledigt.",
+   "author": "Johann",
+   "status": "done",
+   "created": "2026-12-10T20:01:00Z"
+  }
+ ],
+ "total": 1,
+ "open": 0
+}
