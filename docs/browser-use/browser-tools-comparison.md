@@ -270,6 +270,7 @@ For 20–100-step loops, agent-browser is ~20× cheaper than Claude Computer Use
 > Candidates spotted but not yet triaged. Verify against the Chrome 136+ rule, then move to a numbered section or the Graveyard.
 
 - [browse](https://github.com/anomalyco/browse) — MCP server + Chromium extension (221★, TS). Agents drive your *real* browser via Playwright in background tabs, hand off to you for login/2FA/payment, then continue. Works in Chrome/Edge/Brave/Arc/Helium/Vivaldi/Opera/Chromium. Overlaps **surf** (real session, macOS) and **chrome-devtools-mcp**; extension-bridge approach is worth comparing against our session-reuse notes. Added 2026-11-07.
+- [bladebro](https://github.com/dondai44423/bladebro) — one Rust binary, five MCP tools (`act` / `see` / `state` / `run` / `vision`), stealth posture; `pi install npm:bladebro` registers it natively (Apache-2.0, single maintainer, 4.9.1 on 2026-12-02, no postinstall script). Headed only. Chrome 136+: their `profile` mode names the rule itself; `clone` and `attach` are the paths. Self-measured 68 / 80 on Stealth Bench V1, not reproduced. Details: [bladebro.md](bladebro.md).
 
 ## References
 
@@ -282,6 +283,7 @@ For 20–100-step loops, agent-browser is ~20× cheaper than Claude Computer Use
 
 | Version | Date | Changes |
 |---------|------|---------|
+| 0.2.1 | 2026-12-12 | bladebro added to "To look at" + [bladebro.md](bladebro.md) (first look from the npm package and project docs; not installed, not played). |
 | 0.2.0 | 2026-10-11 | **Compacted ~70%** (1,698 → ~330 lines): session-connect section and 11.x session-tool catalog folded into [browser-session-reuse.md](browser-session-reuse.md) (single source of truth); decision flow folded into [which-browser-tool.md](which-browser-tool.md); two feature matrices merged; Playwright-vs-Puppeteer deep dive compressed to verdict; ASCII architecture art dropped (verified binary table kept). All benchmarks, token costs, graveyard data, and per-tool facts preserved. |
 | 0.1.6 | 2026-10-04 | Dead & walking-dead audit (Puppeteer MCP corrected, livemcp rename, graveyard appendix). |
 | 0.1.5 | 2026-06-05 | Benchmark results; rodney architecture; low-RAM flags. |

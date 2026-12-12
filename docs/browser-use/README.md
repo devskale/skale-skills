@@ -12,6 +12,7 @@ Pick by task. Every doc is one click away; each topic has exactly one source of 
 | Set up Chrome DevTools MCP | [chrome-dev.md](chrome-dev.md) |
 | **Fix "Could not connect"** — consent dialog, `404` on `/json/version`, mcp.json tiers | skill [chrome-autoallow](../../skills/chrome-autoallow/SKILL.md) |
 | Set up Vercel agent-browser | [vcl-agent-browser.md](vcl-agent-browser.md) |
+| **Stealth scraping, MCP-native five-tool driver** (watch, unreviewed) | [bladebro.md](bladebro.md) |
 | **surf** — drive my real Chrome on macOS (AppleScript) | [surf.md](surf.md) |
 | Browse in the terminal (w3m, chawan) | [terminal-browsing.md](terminal-browsing.md) |
 | Sniff an API without any browser | [api-sniffing.md](api-sniffing.md) |
@@ -28,4 +29,5 @@ Pick by task. Every doc is one click away; each topic has exactly one source of 
 - Real session, any OS, or read console/perf → **chrome-devtools-mcp**
 - Clean headless browser (scraping, CI, assertions) → **rodney**
 - Everything else (stealth, cloud, frameworks, matrices) → [browser-tools-comparison.md](browser-tools-comparison.md)
+- A stealth driver that installs into pi as a package → [bladebro.md](bladebro.md) (watch, unreviewed)
 - No browser needed at all? Try [api-sniffing.md](api-sniffing.md) first

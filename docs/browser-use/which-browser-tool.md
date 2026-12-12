@@ -54,3 +54,4 @@ These are complementary, not rivals. A typical session mixes them:
 - **rodney** — [guides/rodney-setup.md](../../guides/rodney-setup.md) · skill [`skills/rodney/`](../../skills/rodney/)
 - **chrome-devtools-mcp** — [chrome-dev.md](chrome-dev.md)
 - **All browser tools (feature matrix, token costs)** — [browser-tools-comparison.md](browser-tools-comparison.md)
+- **Stealth or MCP-native loops (unreviewed)** — [bladebro.md](bladebro.md)
