@@ -51,7 +51,8 @@ This is the **evaluation** lane, distinct from the three "not shipped" states in
 [LAYOUT.md](../LAYOUT.md): a testbed skill is neither an idea, under review, nor
 deprecated — it is someone else's code under live trial. Verdict after the trial goes to
 [`watchlist.jsonl`](../watchlist.jsonl) (`status: review → adopted|rejected`, fill `verdict`);
-adopted skills get installed properly (upstream, per [RECOMMENDED-SKILLS.md](../RECOMMENDED-SKILLS.md)),
+adopted skills get installed properly (upstream, per [RECOMMENDED-SKILLS.md](../RECOMMENDED-SKILLS.md) —
+one-liner: `skillbert install <owner/repo>`),
 not copied into this repo.
 
 ### The playgrounding regime
@@ -81,7 +82,7 @@ target skill's `references/inspirations.md`. Then `rm -rf .pi/skills/<name>` —
 - The entertainment test: a session that produced no verdict line wasn't playgrounding.
 - **Trying ≠ adopting.** A play wires skills into the *ephemeral* testbed only —
   installing anything permanently is a separate, explicit user decision; never vendor
-  (adoption would mean installing from upstream: `npx skills add`, `openskills`).
+  (adoption would mean installing from upstream: `skillbert install <owner/repo>`, `npx skills add`, `openskills`).
 
 ### Der Roster: `scripts/playground.sh`
 

@@ -5,6 +5,7 @@ Skills not maintained here. Install from upstream sources.
 ## Quick Install
 
 ```bash
+skillbert install <org>/<repo>        # skillbert: npx skills add -g, upstream registered
 openskills install <org>/<repo>     # openskills CLI
 npx @anthropic-ai/skills add <name> # Anthropic skills
 ```

@@ -4,7 +4,7 @@ description: "Manage pi skill enablement — list, enable, disable skills across
 license: MIT
 compatibility: "Python 3.11+ (uv), pi settings.json"
 metadata:
-  version: "0.5.1"
+  version: "0.5.2"
 ---
 
 # Skillbert
@@ -36,6 +36,7 @@ uv run scripts/skillbert.py rank               # usage ranking
 uv run scripts/skillbert.py sources            # per-skill update path (package/upstream/local)
 uv run scripts/skillbert.py update <name>      # update via the right path (pi update / npx skills)
   source-register <name> <url>            # register an upstream for a skill/group
+uv run scripts/skillbert.py install <owner/repo> [--skill <s>] [--agent <a>] [--list]   # adopt a third-party skill (npx skills add -g)
 uv run scripts/skillbert.py cleanup [--apply]  # sweep: dangling symlinks, stale patterns/counters, empty dirs
 uv run scripts/skillbert.py recommend list    # curated interesting skills
   recommend add <n> [--type s] [--cat c] [--why "..."]
@@ -50,7 +51,7 @@ A group is a **subdirectory of a skills dir without its own SKILL.md** (e.g. `~/
 
 **Timed groups** (`--uses N`): for "ab und wann dazuschalten" sets. One calendar day = one use; every skillbert run ticks the counter (`~/.skillbert/state.json`) and auto-disables the group at 0. No hook needed — self-healing on next run.
 
-**Trial sandbox** (`trial install <path> [--days N]`): newest hype skills land in `~/.agents/skills/.trial/`, enabled with auto-expiry. Expired trials are DELETED — no permanent clutter. `trial keep <name>` promotes a winner to permanent. `recommend` keeps a curated list of interesting skills/groups; `recommend trial <name>` sandboxes one.
+**Trial sandbox** (`trial install <path> [--days N]`): newest hype skills land in `~/.agents/skills/.trial/`, enabled with auto-expiry. Expired trials are DELETED — no permanent clutter. `trial keep <name>` promotes a winner to permanent. `recommend` keeps a curated list of interesting skills/groups; `recommend trial <name>` sandboxes one. **Adoption** (`install <owner/repo>`): the explicit step after a verdict — runs the real `npx skills add -g` (security audit on) into `~/.agents/skills/`, registers the upstream for `update`; only on the user's explicit wish (trying ≠ adopting, see `references/sources.md`).
 
 ## Agent shares
 

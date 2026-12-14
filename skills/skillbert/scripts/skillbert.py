@@ -32,7 +32,7 @@ from skillbert_lib.groups import named_groups, tick_counters
 from skillbert_lib.parking import cmd_park
 from skillbert_lib.recommend import cmd_recommend
 from skillbert_lib.share import cmd_share, cmd_shares, cmd_unshare
-from skillbert_lib.sources import cmd_source_register, cmd_sources, cmd_update
+from skillbert_lib.sources import cmd_install, cmd_source_register, cmd_sources, cmd_update
 
 USAGE = """usage: skillbert <command> [args]
 
@@ -47,13 +47,26 @@ USAGE = """usage: skillbert <command> [args]
     [--uses N]                      timed: auto-off after N days
   trial install <path> [--days N]   sandbox a skill, auto-removed at 0
   trial keep <name>                 promote trial → permanent
+  install <owner/repo> [--skill s]   adopt a third-party skill: npx skills add -g → ~/.agents/skills
+    [--agent a] [--list]            list only shows what the repository offers
   rank                              usage ranking
   share <name>                     expose a skill/group to Claude Code (symlink)
   unshare <name>                   remove the share (symlink only)
   shares                           list Claude Code shares
   doctor                            sanity: stale, duplicates, budget
   audit                             one-page management summary
+  sources                           per-skill update path (package / upstream / local)
+  update <name>                     update via the right path (pi update / npx skills)
+  source-register <name> <url>      register an upstream for a skill/group
+  cleanup [--apply]                 sweep: dangling symlinks, stale patterns, empty dirs
 """
+
+
+def _flag_value(args: list[str], flag: str) -> str | None:
+    """Value after `flag` in args, or None when the flag is absent or last."""
+    if flag in args and args.index(flag) + 1 < len(args):
+        return args[args.index(flag) + 1]
+    return None
 
 
 def main(argv: list[str]) -> None:
@@ -122,6 +135,9 @@ def main(argv: list[str]) -> None:
         cmd_update(rest[0])
     elif cmd == "source-register" and len(rest) >= 2:
         cmd_source_register(rest[0], rest[1])
+    elif cmd == "install" and rest:
+        cmd_install(rest[0], _flag_value(rest, "--skill"), _flag_value(rest, "--agent"),
+                    "--list" in rest)
     elif cmd == "recommend":
         cmd_recommend(rest)
     elif cmd == "rank":

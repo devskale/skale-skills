@@ -57,3 +57,18 @@ fetch-url     — package skill, managed via skill-filter.sh
 ```
 
 Everything else: opt-in per project via `skillbert enable <name> --project`.
+
+## Third-party skills (upstream)
+
+`skillbert install <owner/repo> [--skill <s>]` = `npx -y skills@latest add <owner/repo> -g -y`
+(security audit on) → the skill lands as a real directory in `~/.agents/skills/<name>`: source
+`user:.agents`, state via the global `skills[]` filter like any local skill. The upstream goes to
+`~/.skillbert/state.json` (`upstreams`), so `sources` reports `upstream` and `update <name>` runs
+`npx skills update <name>`. Trying ≠ adopting: `install` is the explicit user decision after a
+testbed verdict ([development.md](../../../docs/development.md)).
+
+**Pi packages of other repos are invisible to skillbert.** `scan_packages` only evaluates
+`packages[]` entries that are dicts with a `skills` filter, and only finds skills under
+`<package>/skills/`. `pi install git:owner/repo` writes a plain string entry — pi loads the
+package's skills, `skillbert list` does not show them. Install such skills individually with
+`skillbert install owner/repo` (verified 2026-12-14 with `devskale/apisniffer`).

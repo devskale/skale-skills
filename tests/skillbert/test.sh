@@ -153,6 +153,64 @@ assert_grep "cleanup finds dangling agent share" "dangling-share" "sb cleanup"
 sb cleanup --apply >/dev/null
 assert "cleanup removed dangling agent share" "[ ! -e '$FIX/.claude/skills/dead-share' ]"
 
+# ── 13. install: third-party skill via the npx-skills route (stubbed, offline) ──
+# install is the adoption step: real `npx skills add` (stubbed here) into
+# ~/.agents/skills + upstream registered, so list/sources/update all know it.
+UPSTREAM="$(dirname "$FIX")/upstream"
+BIN="$(dirname "$FIX")/bin"
+mkdir -p "$UPSTREAM/skills/zeta" "$UPSTREAM/skills/eta" "$BIN"
+printf -- '---\nname: zeta\ndescription: "Third-party skill zeta."\n---\nBody.\n' > "$UPSTREAM/skills/zeta/SKILL.md"
+printf -- '---\nname: eta\ndescription: "Third-party skill eta."\n---\nBody.\n' > "$UPSTREAM/skills/eta/SKILL.md"
+# stub for: npx -y skills@latest add <source> [-l | -g -y [-s <skill>] [-a <agents>]]
+cat > "$BIN/npx" <<'STUB'
+#!/usr/bin/env bash
+[ "$1" = "-y" ] && [ "$2" = "skills@latest" ] && [ "$3" = "add" ] || { echo "stub npx: unexpected args: $*" >&2; exit 2; }
+src="$4"
+[ "$src" = "acme/broken" ] && { echo "stub npx: simulated network failure" >&2; exit 3; }
+echo "skills in $src:"; ls "$UPSTREAM/skills"
+if [ "$5" = "-l" ]; then exit 0; fi
+[ "$5" = "-g" ] && [ "$6" = "-y" ] || { echo "stub npx: expected -g -y, got: $5 $6" >&2; exit 2; }
+only=""; [ "$7" = "-s" ] && only="$8"
+for d in "$UPSTREAM"/skills/*; do
+  n="$(basename "$d")"
+  [ -n "$only" ] && [ "$n" != "$only" ] && continue
+  [ -f "$HOME/.agents/skills/$n/SKILL.md" ] && { echo "• $n already installed"; continue; }
+  mkdir -p "$HOME/.agents/skills/$n"; cp -r "$d/." "$HOME/.agents/skills/$n/"
+  echo "✓ ~/.agents/skills/$n"
+done
+exit 0
+STUB
+chmod +x "$BIN/npx"
+sbi() { PATH="$BIN:$PATH" UPSTREAM="$UPSTREAM" HOME="$FIX" uv run "$SB" "$@" 2>&1; }
+
+assert_grep "usage lists install" "install <owner/repo>" "sb"
+assert_grep "install --list shows the repository's skills" "zeta" "sbi install acme/upstream --list"
+assert "install --list installs nothing" "[ ! -e '$FIX/.agents/skills/zeta' ]"
+assert_grep "install --skill installs only that skill" "installed: zeta" "sbi install https://github.com/acme/upstream.git --skill zeta"
+assert "installed skill dir exists" "[ -f '$FIX/.agents/skills/zeta/SKILL.md' ]"
+assert "--skill left the other skill alone" "[ ! -e '$FIX/.agents/skills/eta' ]"
+assert_grep "installed skill is listed and on" "| zeta .*ON" "sb list"
+assert_grep "install registered the upstream" "zeta .*upstream .*acme/upstream" "sb sources"
+assert_grep "re-install is idempotent" "already installed: zeta" "sbi install acme/upstream --skill zeta"
+# assert_grep pipes the command into grep -q; under pipefail a non-zero exit of the
+# command would fail the pipeline even on a match — capture first, then grep.
+OUT_BROKEN="$(sbi install acme/broken)"
+assert_grep "npx failure is loud" "exit 3" "echo \"\$OUT_BROKEN\""
+assert "failed install exits non-zero" "! sbi install acme/broken"
+assert "failed install left nothing behind" "[ ! -e '$FIX/.agents/skills/eta' ]"
+# npx missing: PATH stripped inside the process, message must name the cause
+cat > "$FIX/nonpx.py" <<'PY'
+import os
+import sys
+sys.path.insert(0, "skills/skillbert/scripts")
+os.environ["PATH"] = "/nonexistent"
+from skillbert_lib.sources import cmd_install
+cmd_install("acme/upstream")
+PY
+OUT_NONPX="$( { HOME="$FIX" uv run --no-project python "$FIX/nonpx.py"; } 2>&1 )"
+assert_grep "install without npx fails with a clear message" "npx not found" "echo \"\$OUT_NONPX\""
+assert "install without npx exits non-zero" "! HOME='$FIX' uv run --no-project python '$FIX/nonpx.py'"
+
 echo
 echo "PASS=$PASS FAIL=$FAIL"
 [ "$FAIL" -eq 0 ]
