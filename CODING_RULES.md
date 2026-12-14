@@ -503,8 +503,9 @@ bash scripts/lint.sh --lint     # Biome lint only
 - **Two gates:** `tsc --noEmit` (strict) + Biome lint (`biome check`, scoped to `extensions/`).
 - **Self-healing toolchain:** deps install into `~/.cache/skale-skills/lint/`
   (NOT the repo) — same `git clean -fdx` protection as `UV_PROJECT_ENVIRONMENT`.
-- **Type symlinks:** `scripts/lint.sh` recreates `node_modules/@earendil-works/*`
-  symlinks and a local `tsconfig.json` if missing — both gitignored, never commit.
+- **Type symlinks:** `scripts/lint.sh` recreates `node_modules/@earendil-works/*` and
+  `node_modules/@types/node` from the installed pi package when missing or dangling,
+  and fails loudly when that package ships no `@types/node` (TS2688 otherwise).
 - **Biome config** is a correctness gate (unused imports/params/vars = errors),
   not a reformatter.
 - **Exit code** non-zero on any error — use it in CI or a pre-push hook.

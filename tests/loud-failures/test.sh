@@ -9,6 +9,8 @@
 #     whole AUTO_UPDATE_DAYS window)
 # Plus: bare `except Exception: pass` in skill python scripts, unless the line
 # carries an explicit `# loud-ok` opt-out marker.
+# Plus: scripts/lint.sh must repair — or loudly report — a missing @types/node
+# (a dangling link into the lint cache gave every fresh checkout TS2688, 2026-12-14).
 
 set -u
 cd "$(dirname "$0")/../.." || exit 1
@@ -75,6 +77,60 @@ while IFS= read -r file; do
         fi
     done < <(grep -nE "^\s*except[^:]*:\s*$" "$file" | cut -d: -f1)
 done < <(git ls-files 'skills/*.py' 'skills/*/*.py' 'skills/*/*/*.py' 'skills/*/*/*/*.py')
+
+echo ""
+echo "[4] scripts/lint.sh: dangling @types/node link is repaired — or fails loudly..."
+# Stubbed toolchain (biome/tsc present in the cache → no npm), a fake pi package,
+# and a scratch repo holding a copy of lint.sh (REPO is derived from the script path).
+LF="$(mktemp -d)"
+mkdir -p "$LF/repo/scripts" "$LF/cache/node_modules/.bin" \
+         "$LF/pi/node_modules/@types/node" "$LF/pi/node_modules/typebox" \
+         "$LF/bare/node_modules/@earendil-works"
+for t in pi-ai pi-tui pi-agent-core; do
+    mkdir -p "$LF/pi/node_modules/@earendil-works/$t" "$LF/bare/node_modules/@earendil-works/$t"
+done
+printf 'declare const process: unknown\n' > "$LF/pi/node_modules/@types/node/index.d.ts"
+cp scripts/lint.sh "$LF/repo/scripts/lint.sh"
+for b in biome tsc; do
+    printf '#!/usr/bin/env bash\ntouch "%s/%s.called"\n' "$LF" "$b" > "$LF/cache/node_modules/.bin/$b"
+    chmod +x "$LF/cache/node_modules/.bin/$b"
+done
+lint_stub() { ( cd "$LF/repo" && PI_PACKAGE="$1" LINT_CACHE="$LF/cache" bash scripts/lint.sh --type 2>&1 ); }
+
+# (a) the incident: pi links fine, @types/node dangling into the cache
+mkdir -p "$LF/repo/node_modules/@types" "$LF/repo/node_modules/@earendil-works"
+ln -s "$LF/pi/node_modules/@earendil-works/pi-agent-core" "$LF/repo/node_modules/@earendil-works/pi-agent-core"
+ln -s "$LF/cache/node_modules/@types/node" "$LF/repo/node_modules/@types/node"
+OUT="$(lint_stub "$LF/pi")"; rc=$?
+if [ $rc -eq 0 ] && [ -f "$LF/repo/node_modules/@types/node/index.d.ts" ] && [ -e "$LF/tsc.called" ]; then
+    ok "lint.sh repairs a dangling @types/node link from the pi package"
+else
+    bad "lint.sh did not repair the dangling @types/node link (exit $rc)"
+fi
+
+# (b) pi package without @types/node: loud, and tsc is never reached
+rm -rf "$LF/repo/node_modules" "$LF/tsc.called"
+OUT="$(lint_stub "$LF/bare")"; rc=$?
+if [ $rc -ne 0 ] && echo "$OUT" | grep -q "@types/node missing" && [ ! -e "$LF/tsc.called" ]; then
+    ok "lint.sh fails loudly when pi ships no @types/node (no silent TS2688)"
+else
+    bad "lint.sh missing-@types/node path is not loud (exit $rc)"
+fi
+
+# (c) fresh checkout: no node_modules at all → every type link gets created
+rm -rf "$LF/repo/node_modules" "$LF/tsc.called"
+OUT="$(lint_stub "$LF/pi")"; rc=$?
+links_ok=1
+for l in @earendil-works/pi-ai @earendil-works/pi-tui @earendil-works/pi-agent-core \
+         @earendil-works/pi-coding-agent @types/node typebox; do
+    [ -e "$LF/repo/node_modules/$l" ] || links_ok=0
+done
+if [ $rc -eq 0 ] && [ $links_ok -eq 1 ] && [ -e "$LF/tsc.called" ]; then
+    ok "lint.sh bootstraps every type link on a fresh checkout"
+else
+    bad "lint.sh fresh-checkout bootstrap incomplete (exit $rc, links_ok=$links_ok)"
+fi
+rm -rf "$LF"
 
 echo ""
 echo "=== Results ==="

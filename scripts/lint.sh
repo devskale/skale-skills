@@ -36,12 +36,17 @@ ensure_toolchain() {
 	if [ ! -x "$BIN/biome" ] || [ ! -x "$BIN/tsc" ]; then
 		echo "→ installing lint toolchain (biome + typescript) into $CACHE …"
 		mkdir -p "$CACHE"
-		( cd "$CACHE" && npm init -y >/dev/null 2>&1 && npm install --no-save @biomejs/biome typescript@5.2 @types/node >/dev/null 2>&1 )
+		( cd "$CACHE" && npm init -y >/dev/null 2>&1 && npm install --no-save @biomejs/biome typescript@5.2 >/dev/null )
 	fi
-	# Ensure the pi type symlinks exist for tsc to resolve @earendil-works/*.
-	if [ ! -e "$REPO/node_modules/@earendil-works/pi-agent-core" ]; then
+	# Ensure the pi type symlinks exist for tsc to resolve @earendil-works/* and
+	# `node`. Re-run when one of them is dangling: the old link pointed @types/node
+	# into the lint cache, which never held it (the install above only runs when
+	# biome/tsc are missing) — every fresh checkout died with TS2688 until someone
+	# re-linked by hand (found 2026-12-14). The pi package ships @types/node next
+	# to its own types, so that is the one source.
+	if [ ! -e "$REPO/node_modules/@earendil-works/pi-agent-core" ] || [ ! -e "$REPO/node_modules/@types/node/index.d.ts" ]; then
 		if [ -z "$PI" ] || [ ! -d "$PI" ]; then
-			echo "✖ cannot find the installed pi package (needed for @earendil-works types)." >&2
+			echo "✖ cannot find the installed pi package (needed for @earendil-works and node types)." >&2
 			echo "  Set PI_PACKAGE=/path/to/pi-coding-agent and re-run." >&2
 			exit 1
 		fi
@@ -51,9 +56,15 @@ ensure_toolchain() {
 		ln -sfn "$PI/node_modules/typebox"                        "$REPO/node_modules/typebox"
 		ln -sfn "$PI/node_modules/@earendil-works/pi-agent-core" "$REPO/node_modules/@earendil-works/pi-agent-core"
 		ln -sfn "$PI"                                            "$REPO/node_modules/@earendil-works/pi-coding-agent"
-		ln -sfn "$CACHE/node_modules/@types/node"                "$REPO/node_modules/@types/node"
+		rm -rf "$REPO/node_modules/@types/node"
+		ln -sfn "$PI/node_modules/@types/node"                   "$REPO/node_modules/@types/node"
 	fi
-	# Local tsconfig (not committed) scoped to extensions.
+	if [ ! -e "$REPO/node_modules/@types/node/index.d.ts" ]; then
+		echo "✖ @types/node missing in the pi package ($PI/node_modules/@types/node) — tsc would fail with TS2688." >&2
+		echo "  Reinstall pi, or point PI_PACKAGE at an install that ships it." >&2
+		exit 1
+	fi
+	# tsconfig.json is tracked; this only rebuilds it in a partial checkout.
 	if [ ! -f "$REPO/tsconfig.json" ]; then
 		cat > "$REPO/tsconfig.json" <<'EOF'
 { "compilerOptions": { "target": "ES2022", "module": "commonjs", "moduleResolution": "node", "strict": true, "skipLibCheck": true, "noEmit": true, "esModuleInterop": true, "types": ["node"] }, "include": ["extensions/**/*.ts"] }
