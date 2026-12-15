@@ -6,7 +6,7 @@
 
 [![built for pi](https://img.shields.io/badge/built_for-pi-7c3aed?style=flat-square)](https://pi.dev)
 [![agents](https://img.shields.io/badge/works_with-pi_·_Claude_Code_·_Codex_·_OpenCode-1f6feb?style=flat-square)](#selective--other-agents)
-[![skills](https://img.shields.io/badge/skills-13_·_extensions-6-success?style=flat-square)](#whats-included)
+[![skills](https://img.shields.io/badge/skills-15_·_extensions-6-success?style=flat-square)](#whats-included)
 [![platform](https://img.shields.io/badge/platform-macOS_·_Linux_·_Windows-lightgrey?style=flat-square)](#install)
 [![creds](https://img.shields.io/badge/credentials-credgoo-critical?style=flat-square)](#credentials--credgoo)
 
@@ -199,6 +199,10 @@ visualize gate page.html && visualize share page.html
 | **[visualize](skills/visualize)** ⭐ | One self-contained HTML per topic — house skin (4 flavors), parallel gates, share with a stable URL (re-share = PUT in place) |
 | **[peep](skills/peep)** | Read X/Twitter via the `peep` CLI (timelines, threads, search, bookmarks) |
 | **[improve-ux](skills/improve-ux)** | UI/UX improvements grounded in curated reference sites, with a rating loop |
+| **[skillbert](skills/skillbert)** | List, enable and disable skills across global, project and package scopes |
+| **[pdf2mark](skills/pdf2mark)** | PDF → clean Markdown: local extraction, cloud-OCR fallback for scans |
+| **[chrome-autoallow](skills/chrome-autoallow)** | Auto-clicks Chrome's "Allow remote debugging?" dialog so the chrome-devtools MCP connects |
+| **[issues](skills/issues)** | Cross-machine shared issue kanban (`works/<project>/issues/`) — create, triage, review, archive |
 
 _Retired: 6 skills (todo, agent-skill-creator, agents-md-init, command-creator, improve-skill, readme-write) moved to [`deprecated/`](deprecated/)._
 
