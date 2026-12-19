@@ -1,5 +1,24 @@
 ## Unreleased
 
+### imagegen 1.1.2 — Modellwechsel heilt automatisch (Vorfall 2026-12-18: tu stellt z-image-turbo ein)
+- **Erkenner:** „Modell weg“ zählt jetzt in beiden Wortstellungen. Aqueduct antwortet auf
+  `tu@z-image-turbo` mit `400 Unknown public model …` — gematcht war nur `model … unknown`,
+  der Fehler galt als terminal statt als Probe-Signal. Jeder Aufruf ohne `--model` scheiterte,
+  bis man den neuen Namen von Hand fand (`qwen-image-2-1-turbo`).
+- **Last-Good gegen den Live-Katalog** (`resolveDefaultModel`): das gemerkte Default-Modell
+  wird nur benutzt, solange der Katalog es führt; sonst läuft das erste Live-Modell — ohne
+  den sonst fälligen Request in die Leere. Explizit gewünschte Modelle bleiben zuerst
+  (der Katalog kann unvollständig sein). Help- und Settings-Label zeigen, was wirklich läuft.
+- **Diagnose vom Relais-Fehler:** pollinations' Free-Tier rate-limitet seit 2026-12-18
+  (402, 1 Bild / 45 s). Der Notpfad scheitert damit mit 402 — und dieser 402 verschluckte
+  den Token-Rotations-Hinweis nach einem 401 (Offline-Test [8] rot). Jetzt: Auth schlägt
+  Kredit, der Notpfad-Fehler wird nur noch angehängt.
+- **Tests:** `tests/imagegen/test.sh --offline` raucht ohne Netz (kein LLM, keine Bilder).
+  Fälle config-getrieben in `tests/imagegen/fixtures/` — `unavailable-cases.json` (Erkenner),
+  `fallback-cases.json` (Szenarien am Mock-Relay `mock_relay.py`, Treiber `fallback_runner.cjs`).
+  Alter Stand: 9/11 Erkenner, Rotations-Hinweis fehlt, kein Fallback. Abschnitt [6] nimmt das
+  tu-Modell aus dem Live-Katalog statt aus einem festen Namen.
+
 ### visualize 1.15.0 — kommentierbare Seiten (Kommentar-Loop, Issue visualize-commentable)
 - **`share --update --comments <file>`** macht die **hochgeladene Kopie** kommentierbar: genau
   ein Tag (`<script src="../../assets/comments.js" defer>`, `scripts/inject_comments.py`) — der

@@ -8,8 +8,8 @@ Pi extension with two entry points, both backed by one shared core (`generateAnd
   adjust style, try variants.
 - **`/imagegen` command** (alias `/img`) — direct, no-LLM generation:
   ```
-  /imagegen a red cube on white --model tu@z-image-turbo --size 512x512
-  /img a fox logo, flat vector            # alias; default model tu@z-image-turbo
+  /imagegen a red cube on white --model pollinations@flux --size 512x512
+  /img a fox logo, flat vector            # alias; default = last working model (auto)
   /imagegen                               # no args → usage/help panel
   /imagegen settings                      # interactive menu: default model/size/count
   ```
@@ -68,7 +68,7 @@ The proxy splits the `model` field on `@`:
 
 ```
 pollinations@dreamshaper →  GET  gen.pollinations.ai/image/<prompt>?model=dreamshaper&...
-tu@z-image-turbo        →  POST aqueduct.ai.datalab.tuwien.ac.at/v1/images/generations
+tu@qwen-image-2-1-turbo →  POST aqueduct.ai.datalab.tuwien.ac.at/v1/images/generations
 openai@gpt-image-1       →  POST <openai>/images/generations
 ```
 
@@ -97,8 +97,8 @@ GET https://uniinfer.skale.dev/v1/models                     (no auth, fallback)
   every call.
 
 **Auto-probing on unavailable models.** When a requested model is gone
-(renamed/removed — the proxy returns `400 Invalid model or alias`), the
-extension treats it as a **probe signal**: it falls through to the provider's
+(renamed/removed — the proxy answers `400 Invalid model or alias`, Aqueduct
+`400 Unknown public model …`), the extension treats it as a **probe signal**: it falls through to the provider's
 other available models instead of failing. Combined with the 402 balance
 fallback below, the requested model is tried first, then the live catalog is
 probed cheapest-first. The winning model becomes the cached last-good default,
@@ -125,6 +125,12 @@ emergency pollinations-free path, and — if that also fails — returns an erro
 with a rotation hint (`auth.json unii.key` + `credgoo --add unii <token>`).
 The gateway key is memoized per session; a restart re-resolves.
 
+**Failure behaviour (1.1.2):** the auth/credit diagnosis comes from the RELAY
+error alone. The emergency attempt has its own failures — pollinations' free tier
+rate-limits to 1 image / 45 s and answers 402 — and that 402 used to be read as
+"out of credits", swallowing the rotation hint after a 401. The emergency failure
+is now appended to the error text, nothing more.
+
 ---
 
 ## Tool design (proposed)
@@ -134,7 +140,7 @@ pi.registerTool({
   name: "generate_image",
   parameters: Type.Object({
     prompt: Type.String(),
-    model:  Type.Optional(Type.String()),  // "tu@z-image-turbo" (default)
+    model:  Type.Optional(Type.String()),  // "provider@modelid"; omitted = auto
     size:   Type.Optional(Type.String()),  // "512x512" (default)
     n:      Type.Optional(Type.Number()),  // 1–4
     seed:   Type.Optional(Type.Number()),
@@ -174,7 +180,7 @@ cat <file>.txt                 # sidecar (WebP/GIF/BMP)
 
 | Param | Default | Reason |
 |---|---|---|
-| `model` | `tu@z-image-turbo` | relay quality model — real model selection, high quality (pollinations free tier ignores `model` and is a last-resort fallback) |
+| `model` | auto | `/imagegen settings` choice → provider's last working model, but only while the live catalog still lists it → first catalog entry → seed `IMAGEGEN_MODEL` (pollinations free tier ignores `model` and is a last-resort fallback) |
 | `size` | `512x512` | compact, broadly supported (512–640px range keeps files small) |
 | output dir | `~/.cache/generated/` (or `./uploads/` if present in cwd for πui web URLs; `./generated/` elsewhere) | XDG-standard home (`$XDG_CACHE_HOME/generated`) for generated images; override with `IMAGEGEN_OUTPUT_DIR` |
 
@@ -209,9 +215,21 @@ On a **402 insufficient balance** or a **400 model-unavailable** (renamed/remove
 the extension falls back through the provider's other available models
 automatically instead of failing hard — and the winning model becomes the new
 remembered default, so the next call self-heals. The static `DEFAULT_MODEL`
-(`tu@z-image-turbo`) is only the initial seed; it's overridden by
-learned state after the first success. Other failures (auth, network, timeout)
-of the requested model are surfaced as-is, not masked.
+(seed; override with `IMAGEGEN_MODEL`) is only the first choice before learned
+state exists. Other failures (auth, network, timeout) of the requested model are
+surfaced as-is, not masked.
+
+**Stale last-good (1.1.2).** The remembered model is validated against the live
+catalog on every call (`resolveDefaultModel`). Once the catalog no longer lists
+it — `tu` retired `z-image-turbo` on 2026-12-18 and serves `qwen-image-2-1-turbo`
+only — the catalog's first entry is used instead, without a doomed request. An
+explicitly requested model is always tried first (the catalog can be incomplete)
+and only probed away on a 400. "Model gone" is recognised in both word orders —
+`model … unknown` and Aqueduct's `Unknown public model. Use a configured model
+name, its Aqueduct alias, …`; the latter ended every call as a terminal error
+before. Pinned config-driven by `tests/imagegen/fixtures/unavailable-cases.json`
+and `fallback-cases.json` (mock relay + runner); `tests/imagegen/test.sh --offline`
+is the smoke for it.
 
 ### pollinations-free (direct API fallback)
 
@@ -371,11 +389,12 @@ curl -s -X POST https://uniinfer.skale.dev/v1/images/generations \
   -H "Authorization: Bearer $TOKEN" \
   -d '{"model":"pollinations@lykon/dreamshaper-8-lcm","prompt":"a tiny red cube on white, centered","size":"512x512"}'
 
-# TU — high quality
+# TU — model names change (z-image-turbo was retired 2026-12-18): read the live catalog first
+#   curl -s https://uniinfer.skale.dev/v1/image/models/tu
 curl -s -X POST https://uniinfer.skale.dev/v1/images/generations \
   -H "Content-Type: application/json" \
   -H "Authorization: Bearer $TOKEN" \
-  -d '{"model":"tu@z-image-turbo","prompt":"a tiny red cube on white, centered","size":"512x512"}'
+  -d '{"model":"tu@qwen-image-2-1-turbo","prompt":"a tiny red cube on white, centered","size":"512x512"}'
 ```
 
 ---

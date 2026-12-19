@@ -62,7 +62,7 @@ const execFileAsync = promisify(execFile);
 // ── Version ──────────────────────────────────────────────────────────────────
 // Shipped in the notify lines and the /imagegen help so a bug report can name the
 // build. Bump on any behaviour change (same convention as xmodel/image-slim).
-const VERSION = "1.1.1";
+const VERSION = "1.1.2";
 
 // ── Config ───────────────────────────────────────────────────────────────────
 
@@ -92,10 +92,11 @@ function fetchSignal(user?: AbortSignal, timeoutMs: number = GEN_TIMEOUT_MS): Ab
 	return ctrl.signal;
 }
 
-// Default model per provider. pollinations@lykon/dreamshaper-8-lcm is the
-// cheapest pollinations model (~0.0001 pollen vs flux's 0.0020) — the catalog
-// namespaced its IDs 2026-10-17 ('dreamshaper' alone is gone); tu@z-image-turbo
-// is TU's only model. Override with IMAGEGEN_MODEL (a full provider@modelid).
+// Initial seed only — never a promise that this model exists. The effective default is
+// resolved per call (resolveDefaultModel): user setting → last-good model that the
+// live catalog still lists → first catalog entry → this seed. tu's z-image-turbo was
+// retired 2026-12-18 (catalog: qwen-image-2-1-turbo only); a hardcoded name here must
+// never be the reason a call fails. Override with IMAGEGEN_MODEL (a full provider@modelid).
 const DEFAULT_MODEL = process.env.IMAGEGEN_MODEL || "tu@z-image-turbo";
 const DEFAULT_SIZE = process.env.IMAGEGEN_SIZE || "512x512";
 
@@ -167,6 +168,24 @@ function lastGoodModel(provider: string): string | undefined {
 	return loadState().lastGoodModel?.[provider];
 }
 
+/**
+ * Effective model when the caller names none (tool call without `model`, /imagegen
+ * without --model, help/settings labels): the user's settings-menu choice, else the
+ * provider's last-good model — but only while the live catalog still lists it. A
+ * remembered model that vanished from the catalog (renamed/retired) is replaced by
+ * the catalog's first entry instead of costing a doomed request. Without a catalog
+ * answer the remembered model is trusted; the fallback loop still probes on a 400.
+ */
+async function resolveDefaultModel(): Promise<string> {
+	const settings = getSettings();
+	if (settings.model) return settings.model.trim();
+	const defaultProvider = DEFAULT_MODEL.split("@")[0];
+	const stored = lastGoodModel(defaultProvider);
+	if (!stored) return DEFAULT_MODEL;
+	const live = await imageModelsForProvider(defaultProvider);
+	return `${defaultProvider}@${live.length && !live.includes(stored) ? live[0] : stored}`;
+}
+
 /** Remember this provider/model as the next default (persisted). */
 function rememberLastGood(provider: string, modelId: string): void {
 	const state = loadState();
@@ -196,10 +215,19 @@ export function parseCost(error: string): number | undefined {
  * Whether an error means the requested model is unavailable (renamed/removed)
  * rather than some other failure. These are "probe" signals: the model is
  * gone, so we should fall back to an available one instead of failing hard.
- * Matches the uniinfer proxy's 400 responses for bad model names/aliases.
+ * Matches the uniinfer proxy's 400 responses for bad model names/aliases and the
+ * upstream wordings seen in the wild — the noun may come first or last:
+ *   "Invalid model or alias" (proxy) · "model ... not found" · "model ... does not exist"
+ *   "Unknown public model. Use a configured model name, its Aqueduct alias, …"
+ *   (Aqueduct 2026-12-18 — z-image-turbo retired; this exact string ended calls
+ *   as a terminal error before, because only "model … unknown" was matched).
  */
 export function isModelUnavailable(error: string): boolean {
-	return /invalid model or alias|invalid provider_model format|model[^\n]*(not found|does not exist|unknown|unavailable)/i.test(error);
+	return (
+		/invalid model or alias|invalid provider_model format/i.test(error) ||
+		/\bmodel[^\n]*(not found|does not exist|unknown|unavailable)/i.test(error) ||
+		/(unknown|unavailable|not found|does not exist|no longer)[^\n"]{0,40}\bmodel/i.test(error)
+	);
 }
 
 /**
@@ -626,12 +654,10 @@ export async function generateAndSave(opts: GenOpts): Promise<GenResult> {
 	const nReq = Math.floor(opts.n ?? settings.n ?? 1);
 	const n = Number.isFinite(nReq) ? Math.max(1, Math.min(4, nReq)) : 1;
 
-	// Resolve the model. Explicit --model wins; then the user's settings-menu
-	// choice; then the stored last-good model for the provider; else the
-	// env/compile-time default.
-	const defaultProvider = DEFAULT_MODEL.split("@")[0];
-	const stored = lastGoodModel(defaultProvider);
-	const configured = settings.model || (stored ? `${defaultProvider}@${stored}` : undefined);
+	// Resolve the model. Explicit --model wins; then the stored last-good model
+	// (validated against the live catalog, see resolveDefaultModel); else the
+	// env/compile-time seed.
+	const configured = await resolveDefaultModel();
 	const model = (opts.model || configured || DEFAULT_MODEL).trim();
 	const { provider, modelId } = splitProviderModel(model);
 
@@ -733,7 +759,9 @@ export async function generateAndSave(opts: GenOpts): Promise<GenResult> {
 	// as a last resort so generation still succeeds even when the relay is
 	// completely unusable. This only fires after the provider's own fallback
 	// loop is exhausted.
-	if (provider !== "pollinations" && lastError) {
+	const relayError = lastError;
+	let emergencyError: string | undefined;
+	if (provider !== "pollinations" && relayError) {
 		const direct = await generatePollinationsFree({
 			provider,
 			modelId,
@@ -750,18 +778,21 @@ export async function generateAndSave(opts: GenOpts): Promise<GenResult> {
 			direct.fromModel = model;
 			return direct;
 		}
-		lastError = direct.error;
+		emergencyError = direct.error;
 	}
-	const creditExhausted = lastError ? isCreditExhausted(lastError) : false;
-	// sawAuthRejection, not just lastError: a failed emergency attempt overwrites
-	// lastError with its own (non-auth) error — the rotation hint must survive.
-	const authRejected = sawAuthRejection || (lastError ? isAuthRejected(lastError) : false);
-	const suggested = creditExhausted
-		? await suggestSwitch(provider, modelId)
-		: authRejected
-			? "rotate the gateway token: update auth.json (unii.key) and `credgoo --add unii <token>`"
+	// The diagnosis comes from the RELAY error — the root cause — never from the
+	// emergency attempt's own failure: pollinations' free tier answers 402 when
+	// rate-limited, and that 402 used to swallow the rotation hint after a 401
+	// (offline test [8] dead leg, 2026-12-18; fixture case auth-rejected-hint).
+	const authRejected = sawAuthRejection || (relayError ? isAuthRejected(relayError) : false);
+	const creditExhausted = !authRejected && !!relayError && isCreditExhausted(relayError);
+	const suggested = authRejected
+		? "rotate the gateway token: update auth.json (unii.key) and `credgoo --add unii <token>`"
+		: creditExhausted
+			? await suggestSwitch(provider, modelId)
 			: "";
-	return { ok: false, error: lastError ?? "generation failed", creditExhausted, suggested };
+	const error = (relayError ?? "generation failed") + (emergencyError ? ` — emergency pollinations-free also failed: ${emergencyError.slice(0, 200)}` : "");
+	return { ok: false, error, creditExhausted, suggested };
 }
 
 interface GenerateOnceOpts {
@@ -907,7 +938,8 @@ export default function imagegenExtension(pi: ExtensionAPI) {
 		label: "Generate Image",
 		description:
 			"Generate an image from a text prompt. Returns the image inline (the model can see it and iterate) plus an ASCII preview. " +
-			'Model is any available "provider@modelid" from the proxy catalog, e.g. "pollinations@lykon/dreamshaper-8-lcm" (cheap) or "tu@z-image-turbo" (high quality, default). ' +
+			'Model is any available "provider@modelid" from the proxy catalog, e.g. "pollinations@lykon/dreamshaper-8-lcm". ' +
+			"Omit the model to auto-pick: the provider's last working model, checked against the live catalog on every call, so renamed or retired models self-heal. " +
 			"Images are saved to ~/.cache/generated/ (./uploads/ if present, or ./generated/ otherwise); the prompt is embedded in the file metadata.",
 		promptSnippet: "Generate an image from a text prompt; model sees the result and can iterate",
 		promptGuidelines: [
@@ -918,7 +950,7 @@ export default function imagegenExtension(pi: ExtensionAPI) {
 			prompt: Type.String({ description: "Text-to-image prompt. Be vivid: subject, style, composition, lighting, mood." }),
 			model: Type.Optional(
 				Type.String({
-					description: `Any available "provider@modelid" image model from the proxy catalog (default: ${DEFAULT_MODEL}). Omit to auto-pick; discover options via the catalog.`,
+					description: `Any available "provider@modelid" image model from the proxy catalog. Omit to auto-pick the provider's last working model (validated against the live catalog).`,
 				}),
 			),
 			size: Type.Optional(Type.String({ description: `Image size WxH (default: ${DEFAULT_SIZE}).` })),
@@ -1031,9 +1063,9 @@ export default function imagegenExtension(pi: ExtensionAPI) {
 	}
 
 	/** Render the /imagegen usage panel inline (no-args / "help"). */
-	function showHelp(ctx: ExtensionContext): void {
+	async function showHelp(ctx: ExtensionContext): Promise<void> {
 		const s = getSettings();
-		const effective = s.model || (lastGoodModel(DEFAULT_MODEL.split("@")[0]) ? `${DEFAULT_MODEL.split("@")[0]}@${lastGoodModel(DEFAULT_MODEL.split("@")[0])}` : DEFAULT_MODEL);
+		const effective = await resolveDefaultModel();
 		const lines = [
 			`🖼 imagegen v${VERSION} — generate an image directly (no LLM round-trip)`,
 			"",
@@ -1064,8 +1096,8 @@ export default function imagegenExtension(pi: ExtensionAPI) {
 			return;
 		}
 		let settings = getSettings();
-		const defaultProvider = DEFAULT_MODEL.split("@")[0];
-		const lastGood = lastGoodModel(defaultProvider);
+		// Label stands or falls with the live catalog: a retired last-good model is shown as what will really run.
+		const autoLabel = `auto (${await resolveDefaultModel()})`;
 
 		/** Search-driven model picker: type a term, then pick from a short capped list. */
 		const pickModel = async (): Promise<string | undefined> => {
@@ -1098,7 +1130,7 @@ export default function imagegenExtension(pi: ExtensionAPI) {
 		};
 
 		for (;;) {
-			const modelLabel = settings.model ?? (lastGood ? `auto (${defaultProvider}@${lastGood})` : `auto (${DEFAULT_MODEL})`);
+			const modelLabel = settings.model ?? autoLabel;
 			const action = await ctx.ui.select(
 				"imagegen settings — what to change?",
 				[
@@ -1153,7 +1185,7 @@ export default function imagegenExtension(pi: ExtensionAPI) {
 	async function runImagegenCommand(args: string, ctx: ExtensionContext): Promise<void> {
 		const raw = (args ?? "").trim();
 		if (!raw || /^(help|-h|--help)$/i.test(raw)) {
-			showHelp(ctx);
+			await showHelp(ctx);
 			return;
 		}
 		if (/^settings$/i.test(raw)) {

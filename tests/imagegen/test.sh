@@ -13,7 +13,14 @@
 # (matching the repo convention from fetch-url / web-search tests).
 set -e
 
-cd "$(dirname "${BASH_SOURCE[0]}")/../../extensions"
+# --offline: nur die hermetischen Abschnitte (1, 3, 4, 8, 9) — kein LLM-Aufruf,
+# keine Bild-Generierung. Der Smoke für Änderungen an Erkenner und Fallback.
+OFFLINE=0
+[ "${1:-}" = "--offline" ] && OFFLINE=1
+
+TEST_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+
+cd "$TEST_DIR/../../extensions"
 
 PASS=0
 FAIL=0
@@ -65,6 +72,9 @@ assert "imagegen uses shared chafa"  "grep -q 'lib/chafa' imagegen.ts"
 echo ""
 
 # === 2. pi loads the extension =======================================
+if [ "$OFFLINE" = 1 ]; then
+    echo "[2] Extension loads in pi... — übersprungen (--offline)"
+else
 echo "[2] Extension loads in pi..."
 # Print mode + trivial prompt. If the extension fails to compile/import,
 # pi prints a load error mentioning the file path.
@@ -74,6 +84,7 @@ echo "[2] Extension loads in pi..."
 pi --no-extensions -e ./imagegen.ts -p "say hi" >"$TMP/load.out" 2>&1 || true
 assert_soft "pi loads imagegen.ts (no parse error)" \
     "grep -qi 'hi' $TMP/load.out && ! grep -qiE 'Failed to load extension|ParseError|cannot find module' $TMP/load.out"
+fi
 echo ""
 
 # === 3. Proxy reachability ===========================================
@@ -107,6 +118,9 @@ assert_soft "unii gateway key resolvable (credgoo unii / UNIINFER_API_KEY)" "[ -
 echo ""
 
 # === 5. Live generation: pollinations@lykon/dreamshaper-8-lcm =========
+if [ "$OFFLINE" = 1 ]; then
+    echo "[5] Generate via pollinations — übersprungen (--offline)"
+else
 echo "[5] Generate via pollinations@lykon/dreamshaper-8-lcm (cheap)..."
 if [ -n "$POLL_KEY" ]; then
     curl -s -m 90 -X POST "$PROXY_BASE/images/generations" \
@@ -125,26 +139,35 @@ else
     WARN=$((WARN + 1))
     echo "  WARN: no pollinations key, skipped"
 fi
+fi
 echo ""
 
-# === 6. Live generation: tu@z-image-turbo ============================
-echo "[6] Generate via tu@z-image-turbo (quality)..."
-if [ -n "$TU_KEY" ]; then
+# === 6. Live generation: tu (Modell aus dem Live-Katalog) ============
+# Kein festgeschriebener Modellname: 2026-12-18 zog tu von z-image-turbo auf
+# qwen-image-2-1-turbo um — der Test nimmt den ersten Eintrag des Live-Katalogs.
+if [ "$OFFLINE" = 1 ]; then
+    echo "[6] Generate via tu — übersprungen (--offline)"
+else
+echo "[6] Generate via tu (first model of the live catalog)..."
+TU_MODEL=$(curl -s -m 10 "$PROXY_BASE/image/models/tu" 2>/dev/null | python3 -c "import json,sys; print(json.load(sys.stdin)['data'][0]['id'])" 2>/dev/null || true)
+if [ -n "$TU_KEY" ] && [ -n "$TU_MODEL" ]; then
+    PAYLOAD=$(python3 -c "import json; print(json.dumps({'model':'tu@$TU_MODEL','prompt':'a small red cube on white background','size':'1024x1024'}))")
     curl -s -m 150 -X POST "$PROXY_BASE/images/generations" \
         -H "Content-Type: application/json" -H "Authorization: Bearer $TU_KEY" \
-        -d '{"model":"tu@z-image-turbo","prompt":"a small red cube on white background","size":"1024x1024"}' \
+        -d "$PAYLOAD" \
         -o "$TMP/tu.json" 2>/dev/null || true
     if python3 -c "import json,sys; d=json.load(open('$TMP/tu.json')); assert d['data'][0]['b64_json']" 2>/dev/null; then
         PASS=$((PASS + 1))
-        echo "  ok: tu@z-image-turbo returned a b64 image"
+        echo "  ok: tu@$TU_MODEL returned a b64 image"
         python3 -c "import json,base64; d=json.load(open('$TMP/tu.json')); open('$TMP/tu.png','wb').write(base64.b64decode(d['data'][0]['b64_json']))" 2>/dev/null
     else
         WARN=$((WARN + 1))
-        echo "  WARN: tu@z-image-turbo returned no image (network/slow?)"
+        echo "  WARN: tu@$TU_MODEL returned no image (network/slow?)"
     fi
 else
     WARN=$((WARN + 1))
-    echo "  WARN: no tu key, skipped"
+    echo "  WARN: no tu key or no tu model in the catalog, skipped"
+fi
 fi
 echo ""
 
@@ -269,7 +292,7 @@ const cwd = fs.mkdtempSync(path.join(os.tmpdir(), "imgen-out-"));
         const r = await generateAndSave({ prompt: "a tiny red cube", model: "tu@z-image-turbo", size: "64x64", cwd });
         const okViaEmergency = r.ok === true;
         const hinted = r.ok !== true && /rotate the gateway token/.test(r.suggested || "");
-        console.log(`auth-path: ok=${r.ok} hinted=${hinted}`);
+        console.log(`auth-path: ok=${r.ok} hinted=${hinted}${r.ok ? "" : ` error=${String(r.error).slice(0, 200)}`}`);
         if (!okViaEmergency && !hinted) bad++;
     } else {
         // Success path (offline-deterministic): file written + prompt embedded.
@@ -302,6 +325,63 @@ UTEOF
             sed 's/^/    /' "$TMP/ut-good.out" | head -5
         fi
     fi
+fi
+echo ""
+
+# === 9. Offline integration: model fallback (config-getrieben) ==========
+# Modellwechsel ohne Handarbeit (2026-12-18: tu zog z-image-turbo auf
+# qwen-image-2-1-turbo um). Die Fälle stehen in fixtures/fallback-cases.json,
+# die Erkenner-Strings in fixtures/unavailable-cases.json — Mock-Relay und
+# Treiber kennen keine Fälle. Der Vorfall endete als terminaler Fehler, weil
+# „Unknown public model“ nicht als „Modell weg“ galt und das gemerkte
+# Last-Good-Modell nie gegen den Live-Katalog geprüft wurde; mit dem alten
+# Code scheitern der Erkenner-Fall und die ersten beiden Fallback-Fälle.
+echo "[9] Offline integration: model fallback (fixtures)..."
+FIX="$TEST_DIR/fixtures"
+if [ ! -x "$TSC" ] || ! command -v pi >/dev/null 2>&1; then
+    WARN=$((WARN + 1))
+    echo "  WARN: tsc/pi fehlen — übersprungen"
+elif ! "$TSC" imagegen.ts --outDir "$TMP/js9" --module commonjs --moduleResolution node \
+    --target ES2022 --strict --esModuleInterop --skipLibCheck --types node >"$TMP/tsc9.out" 2>&1; then
+    FAIL=$((FAIL + 1))
+    echo "  FAIL: tsc compile error"; sed 's/^/    /' "$TMP/tsc9.out" | head -8
+else
+    PI_REAL="$(realpath "$(command -v pi)")"
+    while [ "$PI_REAL" != "/" ] && [ ! -d "$(dirname "$PI_REAL")/node_modules" ]; do
+        PI_REAL="$(dirname "$PI_REAL")"
+    done
+    PI_NODE_MODULES="$(dirname "$PI_REAL")/node_modules"
+
+    python3 "$FIX/mock_relay.py" "$TMP/mock9.json" "$TMP/mock9.log" >"$TMP/mock9.port" 2>/dev/null &
+    MPID=$!
+    for _ in 1 2 3 4 5 6 7 8 9 10; do [ -s "$TMP/mock9.port" ] && break; sleep 0.3; done
+    MPORT="$(cat "$TMP/mock9.port" 2>/dev/null)"
+
+    rc=0
+    NODE_PATH="$PI_NODE_MODULES" node "$FIX/fallback_runner.cjs" "$TMP/js9" "$MPORT" "$FIX" classifier >"$TMP/fb-classifier.out" 2>&1 || rc=$?
+    if [ "$rc" -eq 0 ]; then
+        PASS=$((PASS + 1)); echo "  ok: $(tail -1 "$TMP/fb-classifier.out")"
+    else
+        FAIL=$((FAIL + 1)); echo "  FAIL: Erkenner-Fälle"; sed 's/^/    /' "$TMP/fb-classifier.out" | head -8
+    fi
+
+    N=$(python3 -c "import json; print(len(json.load(open('$FIX/fallback-cases.json'))))")
+    i=0
+    while [ "$i" -lt "$N" ]; do
+        python3 - "$FIX/fallback-cases.json" "$TMP/mock9.json" "$i" <<'PYEOF'
+import json, sys
+case = json.load(open(sys.argv[1]))[int(sys.argv[3])]
+json.dump(case.get("mock", {}), open(sys.argv[2], "w"))
+PYEOF
+        if NODE_PATH="$PI_NODE_MODULES" node "$FIX/fallback_runner.cjs" "$TMP/js9" "$MPORT" "$FIX" "$i" "$TMP/mock9.log" >"$TMP/fb-$i.out" 2>&1; then
+            PASS=$((PASS + 1)); echo "  ok: $(tail -1 "$TMP/fb-$i.out")"
+        else
+            FAIL=$((FAIL + 1)); echo "  FAIL: $(tail -1 "$TMP/fb-$i.out")"; sed 's/^/    /' "$TMP/fb-$i.out" | head -8
+        fi
+        i=$((i + 1))
+    done
+    kill "$MPID" 2>/dev/null || true
+    wait "$MPID" 2>/dev/null || true
 fi
 echo ""
 

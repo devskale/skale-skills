@@ -1,0 +1,57 @@
+[
+  {
+    "name": "aqueduct: Unknown public model (Vorfall 2026-12-18, z-image-turbo eingestellt)",
+    "unavailable": true,
+    "error": "proxy returned 400 Bad Request — {\"detail\":\"{\\\"error\\\": {\\\"message\\\": \\\"Unknown public model. Use a configured model name, its Aqueduct alias, or a configured deployment ID.\\\", \\\"param\\\": \\\"model\\\", \\\"type\\\": \\\"invalid_request_error\\\"}}\"}"
+  },
+  {
+    "name": "proxy: Invalid model or alias",
+    "unavailable": true,
+    "error": "proxy returned 400 Bad Request — {\"detail\":\"Invalid model or alias\"}"
+  },
+  {
+    "name": "model … not found",
+    "unavailable": true,
+    "error": "proxy returned 404 Not Found — {\"detail\":\"model tu@foo not found\"}"
+  },
+  {
+    "name": "Model does not exist",
+    "unavailable": true,
+    "error": "Model does not exist"
+  },
+  {
+    "name": "unknown model (Substantiv zuerst, klein)",
+    "unavailable": true,
+    "error": "unknown model: tu@foo"
+  },
+  {
+    "name": "model … currently unavailable",
+    "unavailable": true,
+    "error": "The requested model is currently unavailable"
+  },
+  {
+    "name": "402 Kosten",
+    "unavailable": false,
+    "error": "proxy returned 402 Payment Required — Insufficient balance: costs ~0.0020 pollen"
+  },
+  {
+    "name": "401 revoked token",
+    "unavailable": false,
+    "error": "proxy returned 401 Unauthorized — {\"detail\": \"Unknown or revoked token. Request a current token from the operator.\"}"
+  },
+  {
+    "name": "500",
+    "unavailable": false,
+    "error": "proxy returned 500 Internal Server Error"
+  },
+  {
+    "name": "openrouter: Parameter n wird nicht unterstützt",
+    "unavailable": false,
+    "error": "proxy returned 400 Bad Request — {\"detail\":\"{\\\"error\\\": {\\\"message\\\":\\\"No provider for google/gemini-3.1-flash-image supports the requested parameter(s): n \\\"2\\\". Provider rejections: Google AI Studio: n: must be exactly 1 | Google: n: must be exactly 1\\\"\"}"
+  },
+  {
+    "name": "unknown parameter",
+    "unavailable": false,
+    "error": "proxy returned 400 Bad Request — {\"detail\":\"Unknown parameter: size\"}"
+  }
+]

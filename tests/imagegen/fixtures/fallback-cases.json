@@ -1,0 +1,111 @@
+[
+  {
+    "name": "stale-last-good: gemerktes Modell nicht mehr im Katalog → erstes Live-Modell, kein verschwendeter Request",
+    "stored": {
+      "tu": "z-image-turbo"
+    },
+    "model": null,
+    "mock": {
+      "catalog": [
+        "qwen-image-2-1-turbo"
+      ],
+      "dead": {
+        "tu@z-image-turbo": "proxy returned 400 Bad Request — {\"detail\":\"{\\\"error\\\": {\\\"message\\\": \\\"Unknown public model. Use a configured model name, its Aqueduct alias, or a configured deployment ID.\\\", \\\"param\\\": \\\"model\\\", \\\"type\\\": \\\"invalid_request_error\\\"}}\"}"
+      }
+    },
+    "expect": {
+      "ok": true,
+      "modelId": "qwen-image-2-1-turbo",
+      "fellBack": false,
+      "lastGood": "qwen-image-2-1-turbo",
+      "posts": [
+        "tu@qwen-image-2-1-turbo"
+      ]
+    }
+  },
+  {
+    "name": "renamed-explicit: gewünschtes Modell weg → Fallback durch den Katalog, als Fallback gemeldet",
+    "stored": {},
+    "model": "tu@z-image-turbo",
+    "mock": {
+      "catalog": [
+        "qwen-image-2-1-turbo",
+        "another-model"
+      ],
+      "dead": {
+        "tu@z-image-turbo": "proxy returned 400 Bad Request — {\"detail\":\"{\\\"error\\\": {\\\"message\\\": \\\"Unknown public model. Use a configured model name, its Aqueduct alias, or a configured deployment ID.\\\", \\\"param\\\": \\\"model\\\", \\\"type\\\": \\\"invalid_request_error\\\"}}\"}"
+      }
+    },
+    "expect": {
+      "ok": true,
+      "modelId": "qwen-image-2-1-turbo",
+      "fellBack": true,
+      "fromModel": "z-image-turbo",
+      "lastGood": "qwen-image-2-1-turbo",
+      "posts": [
+        "tu@z-image-turbo",
+        "tu@qwen-image-2-1-turbo"
+      ]
+    }
+  },
+  {
+    "name": "explicit-not-listed: Katalog unvollständig → expliziter Wunsch wird trotzdem zuerst probiert",
+    "stored": {},
+    "model": "tu@z-image-turbo",
+    "mock": {
+      "catalog": [
+        "qwen-image-2-1-turbo"
+      ],
+      "dead": {}
+    },
+    "expect": {
+      "ok": true,
+      "modelId": "z-image-turbo",
+      "fellBack": false,
+      "lastGood": "z-image-turbo",
+      "posts": [
+        "tu@z-image-turbo"
+      ]
+    }
+  },
+  {
+    "name": "retired-no-catalog: kein Katalog → gemerktes Modell wird probiert, Fehler ehrlich (kein Kredit-/Auth-Fall)",
+    "stored": {
+      "tu": "z-image-turbo"
+    },
+    "model": null,
+    "mock": {
+      "catalog": null,
+      "dead": {
+        "tu@z-image-turbo": "proxy returned 400 Bad Request — {\"detail\":\"{\\\"error\\\": {\\\"message\\\": \\\"Unknown public model. Use a configured model name, its Aqueduct alias, or a configured deployment ID.\\\", \\\"param\\\": \\\"model\\\", \\\"type\\\": \\\"invalid_request_error\\\"}}\"}"
+      }
+    },
+    "expect": {
+      "ok": false,
+      "creditExhausted": false,
+      "lastGood": "z-image-turbo",
+      "posts": [
+        "tu@z-image-turbo"
+      ]
+    }
+  },
+  {
+    "name": "auth-rejected-hint: 401 vom Relais, Notpfad scheitert mit 402 → Rotations-Hinweis statt Kredit-Diagnose",
+    "stored": {},
+    "model": "tu@z-image-turbo",
+    "mock": {
+      "catalog": [],
+      "dead": {},
+      "auth": "reject"
+    },
+    "expect": {
+      "ok": false,
+      "creditExhausted": false,
+      "suggested": "rotate the gateway token",
+      "error": "revoked token",
+      "posts": [
+        "tu@z-image-turbo"
+      ]
+    }
+  }
+]
