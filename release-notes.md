@@ -1,5 +1,17 @@
 ## Unreleased
 
+### issues — agent-sichtbar: disable-model-invocation entfernt (v1.6.0)
+- Der Skill erscheint jetzt in pi's available_skills — frische Sessions beantworten
+  „Gibt es hier ein Issue?" mit `issues todo` / `issues ls`, statt im Works-Verzeichnis
+  zu greppen (retro 2026-12-19: die Frage kam auf Deutsch, der Agent kannte den Skill
+  nicht — MANUAL seit 8f8a902 „non-core skills"). Die CLI selbst las fehlerfrei.
+- **Kein Must-have:** skillbert darf ihn weiter abschalten; Standard ist an.
+- Description neu (596 Zeichen, gequotet — sie enthält jetzt `: `): deutsche Trigger
+  (Issue, Ticket, Aufgabe, offene Punkte) und die Regel „Board zuerst, nicht grep";
+  Quick Start nennt das Rezept für „gibt es ein Issue zu X?".
+- Offen: die CLI hat keine Freitextsuche (`--module` ist der engste Filter) → Issue
+  `issues-find-free-text-search`.
+
 ### imagegen 1.1.2 — Modellwechsel heilt automatisch (Vorfall 2026-12-18: tu stellt z-image-turbo ein)
 - **Erkenner:** „Modell weg“ zählt jetzt in beiden Wortstellungen. Aqueduct antwortet auf
   `tu@z-image-turbo` mit `400 Unknown public model …` — gematcht war nur `model … unknown`,
