@@ -327,6 +327,7 @@ See [`RECOMMENDED-SKILLS.md`](RECOMMENDED-SKILLS.md) for the full list of source
 | Release notes | [release-notes.md](release-notes.md) |
 | Rodney headless Chrome setup | [guides/rodney-setup.md](guides/rodney-setup.md) |
 | Impeccable setup notes | [guides/impeccable-setup.md](guides/impeccable-setup.md) |
+| Google Drive MCP (official, `drive_*` tools) — config schema, re-auth by hand, troubleshooting | [guides/gdrive-mcp-setup.md](guides/gdrive-mcp-setup.md) |
 
 ### Repo layout
 
