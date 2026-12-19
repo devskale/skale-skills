@@ -39,7 +39,7 @@ bash -n "$SCRIPT" && ok || bad "bash -n syntax check failed"
 # every command: listed in --help AND exercised in this suite (explicit list —
 # a new command fails here until both are true; trimmed from the central
 # mirror 2026-10-15: explicit lists read trivially, misparse nothing)
-for c in board board-html init doctor new ls todo mine done show set start review cancel triage archive purge pull push; do
+for c in board board-html init doctor new ls todo find mine done show set start review cancel triage archive purge pull push; do
     if "$SCRIPT" --help 2>&1 | grep -q "issues $c " && grep -qw "$c" "$0"; then ok
     else bad "command '$c' must be in --help AND exercised in this suite"; fi
 done
@@ -114,6 +114,28 @@ cp "$TEST_ROOT/works/testproj/issues/backlog/live-one.md" "$TEST_ROOT/works/test
 out=$(run_in "$REPO" show live-one); rc=$?
 [ "$rc" -eq 1 ] && echo "$out" | grep -q "duplicate slug" && ok || bad "duplicate live slug must die loudly (live_dup_guard)"
 rm "$TEST_ROOT/works/testproj/issues/active/live-one.md"
+
+# ── find: full-text search — cases in fixtures/find-cases.tsv (pattern|flags|expected slugs) ─
+run_in "$REPO" new find-body >/dev/null
+FIND="$TEST_ROOT/works/testproj/issues/backlog/find-body.md"
+printf '\nFix the *Silent* 401 on the relay.\n' >> "$FIND"
+sed -i.bak 's|^module: .*|module: sttts/lausch-mac|' "$FIND" && rm -f "$FIND.bak"
+while IFS='|' read -r pat flags want; do
+    case "$pat" in ''|'#'*) continue ;; esac
+    out=$(run_in "$REPO" find "$pat" $flags --tsv); rc=$?
+    got=$(echo "$out" | awk -F'\t' 'NR>1{print $4}' | paste -sd' ' -)
+    [ "$got" = "$want" ] && ok || bad "find '$pat' ${flags:-(live)} → expected '$want', got '$got' (rc=$rc)"
+done < "$PWD/tests/issues/fixtures/find-cases.tsv"
+out=$(run_in "$REPO" find 401); rc=$?
+[ "$rc" -eq 0 ] && echo "$out" | grep -q '^.*MATCH$' && echo "$out" | grep -q 'Silent' && ok || bad "find (table) must exit 0 and carry a MATCH column with the hit line (rc=$rc)"
+out=$(run_in "$REPO" find nosuchthing-xyz); rc=$?
+[ "$rc" -eq 1 ] && echo "$out" | grep -q "No issues match 'nosuchthing-xyz'" && ok || bad "find without a hit must exit 1 and say so (rc=$rc: $out)"
+out=$(run_in "$REPO" find); rc=$?
+[ "$rc" -eq 1 ] && echo "$out" | grep -q 'find <pattern>' && ok || bad "find without a pattern must die with usage (rc=$rc: $out)"
+out=$(run_in "$REPO" find 401 --json); echo "$out" | grep -q '"match":"' && ok || bad "find --json must carry the hit as 'match'"
+rm -f "$FIND"
+n=$(find "$TEST_ROOT/works/testproj/issues" -name '*.md' | wc -l | tr -d ' ')
+[ "$n" -eq 2 ] && ok || bad "find tests must leave the board as found (found $n .md files, expected 2)"
 
 # set with bad state
 out=$(run_in "$REPO" set happy-path BLOED); rc=$?

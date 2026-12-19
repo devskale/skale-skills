@@ -1,10 +1,10 @@
 ---
 name: issues
-description: "Manage the cross-machine shared issue kanban (works/<project>/issues/): create, triage, start, review, cancel, archive or purge work items — one synced dir per project (repo .work → ~/code/skaleshare/works/<project>/). Use when creating, reading, picking up, triaging or cleaning up tickets — and whenever asked whether an issue exists for a topic or what is open (issues todo / issues ls first, not grep). Also for handing work off to another machine, repo or person. Triggers: issue, ticket, task, backlog, kanban, board, triage, assign, hand off; German: Issue, Ticket, Aufgabe, offene Punkte."
+description: "Manage the cross-machine shared issue kanban (works/<project>/issues/): create, triage, start, review, cancel, archive or purge work items — one synced dir per project (repo .work → ~/code/skaleshare/works/<project>/). Use when creating, reading, picking up, triaging or cleaning up tickets — and whenever asked whether an issue exists for a topic or what is open (issues todo / ls / find first, not grep). Also for handing work off to another machine, repo or person. Triggers: issue, ticket, task, backlog, kanban, board, triage, assign, hand off; German: Issue, Ticket, Aufgabe, offene Punkte."
 license: MIT
 metadata:
   author: skale
-  version: "1.6.0"
+  version: "1.7.0"
 ---
 
 ## What this is
@@ -59,13 +59,14 @@ issues board                 # overview
 issues doctor [--fix]        # setup check; --fix migrates legacy roots + safe fixes
 issues new <slug> [to]       # create (from = me@<repo>)
 issues todo                  # what's waiting on you
+issues find <text>             # full-text: is there an issue for X?
 issues start <slug> → work → issues review <slug> → issues done <slug>
 ```
 
 **As a worker:** `issues todo` → `issues start <slug>` → work → `issues review <slug>`.
 **As a requester:** `issues mine review` → review → `issues done <slug>` (sets DONE → archive/).
 
-**"Is there an issue for X?" / "what's open?"** — answer from the board, never by grepping `works/`: `issues todo` + `issues ls` first, narrow with `--module X`; the CLI has no free-text search yet, stopgap `grep -ril '<stichwort>' "$(readlink .work)/issues"` (retro 2026-12-19: the question came in German, the agent had never seen this skill and grepped the shared root by hand).
+**"Is there an issue for X?" / "what's open?"** — answer from the board, never by grepping `works/`: `issues find <stichwort>` for a topic (slug, title, module, body; fixed string, case-insensitive; `--all` includes archive/cancelled; exit 1 = no match), `issues todo` / `issues ls` for what is open, `--module X` to narrow (retro 2026-12-19: the agent had never seen this skill and grepped the shared root by hand).
 
 **Commit referencing an issue ⇒ update the issue in the same session** (check off the step, note the hash). A stale issue claiming "uncommitted" while the work is pushed sends the next session re-verifying done work (retro 2026-10-08: `ai-chat-2b-sse-finish` described a `3fecaff9`-already-landed state as uncommitted).
 

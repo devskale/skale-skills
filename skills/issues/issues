@@ -552,6 +552,7 @@ EOF2
 # Listing engine: filter (LS_* vars) → sort → emit (table|tsv|json).
 # Column order everywhere: date state module slug triage from to.
 LS_COL=""; LS_MODULE=""; LS_TRIAGE=""; LS_TO=""; LS_FROM=""; LS_STATE="";
+LS_FIND=""; LS_COUNT=0; LS_EMPTY_MSG="No issues."
 LS_JSON=0; LS_TSV=0; LS_SORT="date"
 
 # ls_opts <args...> — parse listing flags into global LS_* vars.
@@ -564,6 +565,7 @@ ls_opts() {
   while [ $# -gt 0 ]; do
     case "$1" in
       all|live|backlog|active|review|archive|cancelled) LS_COL="$1"; shift ;;
+      --all)   LS_COL=all; shift ;;
       --module) [ $# -ge 2 ] || die "--module needs a value"; LS_MODULE="$2"; shift 2 ;;
       --triage) [ $# -ge 2 ] || die "--triage needs a value"; LS_TRIAGE="$2"; shift 2 ;;
       --to)     [ $# -ge 2 ] || die "--to needs a value"; LS_TO="$2"; shift 2 ;;
@@ -630,7 +632,42 @@ row_of() {
   if [ -n "$LS_FROM" ]; then
     [ "$(machine_of "$from")" = "$LS_FROM" ] || return 1
   fi
-  printf '%s|%s|%s|%s|%s|%s|%s' "$date" "$st" "$module" "$slug" "$from" "$to" "$triage"
+  if [ -n "$LS_FIND" ]; then
+    # 8th field = first hit (only in find mode — every other consumer's rows stay 7-wide)
+    local match
+    match=$(find_match "$f" "$slug" "$module") || return 1
+    printf '%s|%s|%s|%s|%s|%s|%s|%s' "$date" "$st" "$module" "$slug" "$from" "$to" "$triage" "$match"
+  else
+    printf '%s|%s|%s|%s|%s|%s|%s' "$date" "$st" "$module" "$slug" "$from" "$to" "$triage"
+  fi
+}
+
+# find_match <file> <slug> <module> — first hit of LS_FIND (fixed string, case-
+# insensitive) in slug, module, title (first # heading) or body; echoes the hit
+# line (trimmed, ≤160 chars, no | or tab) or returns 1. The other front-matter
+# fields are NOT searched — they have their own filters (--from/--to/--state/--triage).
+find_match() {
+  local f="$1" slug="$2" module="$3"
+  if printf '%s %s\n' "$slug" "$module" | grep -qiF -- "$LS_FIND"; then
+    printf '%s\n' "$slug"
+    return 0
+  fi
+  ISSUE_FIND_PAT="$LS_FIND" awk '
+    BEGIN { fm = 0; found = 0 }
+    NR == 1 && $0 == "---" { fm = 1; next }
+    fm && $0 == "---" { fm = 0; next }
+    fm { next }
+    {
+      if (index(tolower($0), tolower(ENVIRON["ISSUE_FIND_PAT"]))) {
+        line = $0
+        gsub(/\t/, " ", line); gsub(/\|/, "/", line)
+        gsub(/^[ \t#>*+-]+/, "", line); sub(/[ \t]+$/, "", line)
+        print substr(line, 1, 160)
+        found = 1
+        exit
+      }
+    }
+    END { if (!found) exit 1 }' "$f"
 }
 
 # list_emit — iterate (per LS_COL), filter, sort, print in LS_JSON/LS_TSV/table.
@@ -650,7 +687,8 @@ list_emit() {
       r=$(row_of "$f" "$st") && rows+=("$r")
     done < <("$iter")
   fi
-  [ ${#rows[@]} -eq 0 ] && { echo "No issues."; return; }
+  LS_COUNT=${#rows[@]}
+  [ ${#rows[@]} -eq 0 ] && { echo "$LS_EMPTY_MSG"; return; }
   if [ "$LS_SORT" = "slug" ]; then
     IFS=$'\n' sorted=($(printf '%s\n' "${rows[@]}" | sort -t'|' -k4))
   else
@@ -663,10 +701,12 @@ list_emit() {
 
 emit_table() {
   local rows=("$@")
-  local wd=4 ws=5 wm=6 wsl=4 wtr=6 wf=4 wt=4 r
+  local wd=4 ws=5 wm=6 wsl=4 wtr=6 wf=4 wt=4 r match
+  local tail_fmt="" tail_hdr=""
+  [ -n "$LS_FIND" ] && { tail_fmt="  %s"; tail_hdr="  MATCH"; }
   for r in "${rows[@]}"; do
     local date state module slug from to triage
-    IFS='|' read -r date state module slug from to triage <<< "$r"
+    IFS='|' read -r date state module slug from to triage match <<< "$r"
     [ ${#date} -gt $wd ]   && wd=${#date}
     [ ${#state} -gt $ws ]  && ws=${#state}
     [ ${#module} -gt $wm ] && wm=${#module}
@@ -675,34 +715,44 @@ emit_table() {
     [ ${#from} -gt $wf ]   && wf=${#from}
     [ ${#to} -gt $wt ]     && wt=${#to}
   done
-  printf "%-*s  %-*s  %-*s  %-*s  %-*s  %-*s  %-*s\n" "$wd" DATE "$ws" STATE "$wm" MODULE "$wsl" SLUG "$wtr" TRIAGE "$wf" FROM "$wt" TO
+  printf "%-*s  %-*s  %-*s  %-*s  %-*s  %-*s  %-*s%b\n" "$wd" DATE "$ws" STATE "$wm" MODULE "$wsl" SLUG "$wtr" TRIAGE "$wf" FROM "$wt" TO "$tail_hdr"
   for r in "${rows[@]}"; do
     local date state module slug from to triage
-    IFS='|' read -r date state module slug from to triage <<< "$r"
+    IFS='|' read -r date state module slug from to triage match <<< "$r"
     [ -n "$to" ] || to="(unassigned)"
-    printf "%-*s  %-*s  %-*s  %-*s  %-*s  %-*s  %-*s\n" "$wd" "$date" "$ws" "$state" "$wm" "$module" "$wsl" "$slug" "$wtr" "$triage" "$wf" "$from" "$wt" "$to"
+    # MATCH is clipped to 72 chars here (TSV/JSON carry the whole hit line). Extra args
+    # only in find mode: a leftover arg would make printf repeat the format.
+    local args=("$wd" "$date" "$ws" "$state" "$wm" "$module" "$wsl" "$slug" "$wtr" "$triage" "$wf" "$from" "$wt" "$to")
+    [ -n "$LS_FIND" ] && args+=("${match:0:72}")
+    printf "%-*s  %-*s  %-*s  %-*s  %-*s  %-*s  %-*s$tail_fmt\n" "${args[@]}"
   done
 }
 
 emit_tsv() {
-  local rows=("$@") r
-  printf 'date\tstate\tmodule\tslug\ttriage\tfrom\tto\n'
+  local rows=("$@") r match
+  printf 'date\tstate\tmodule\tslug\ttriage\tfrom\tto'
+  [ -n "$LS_FIND" ] && printf '\tmatch'
+  printf '\n'
   for r in "${rows[@]}"; do
     local date state module slug from to triage
-    IFS='|' read -r date state module slug from to triage <<< "$r"
-    printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$date" "$state" "$module" "$slug" "$triage" "$from" "$to"
+    IFS='|' read -r date state module slug from to triage match <<< "$r"
+    printf '%s\t%s\t%s\t%s\t%s\t%s\t%s' "$date" "$state" "$module" "$slug" "$triage" "$from" "$to"
+    [ -n "$LS_FIND" ] && printf '\t%s' "$match"
+    printf '\n'
   done
 }
 
 emit_json() {
-  local rows=("$@") r n=${#rows[@]} i=1
+  local rows=("$@") r n=${#rows[@]} i=1 match
   echo '['
   for r in "${rows[@]}"; do
     local date state module slug from to triage
-    IFS='|' read -r date state module slug from to triage <<< "$r"
-    printf '  {"date":"%s","state":"%s","module":"%s","slug":"%s","triage":"%s","from":"%s","to":"%s"}%s\n' \
+    IFS='|' read -r date state module slug from to triage match <<< "$r"
+    printf '  {"date":"%s","state":"%s","module":"%s","slug":"%s","triage":"%s","from":"%s","to":"%s"' \
       "$(json_esc "$date")" "$(json_esc "$state")" "$(json_esc "$module")" "$(json_esc "$slug")" \
-      "$(json_esc "$triage")" "$(json_esc "$from")" "$(json_esc "$to")" "$([ $i -lt $n ] && echo ,)"
+      "$(json_esc "$triage")" "$(json_esc "$from")" "$(json_esc "$to")"
+    [ -n "$LS_FIND" ] && printf ',"match":"%s"' "$(json_esc "$match")"
+    printf '}%s\n' "$([ $i -lt $n ] && echo ,)"
     i=$((i+1))
   done
   echo ']'
@@ -749,6 +799,16 @@ cmd_todo() {  # [flags…] — issues waiting on me (to == me, live)
   ls_opts "$@"
   LS_TO=$(me)
   list_emit
+}
+
+cmd_find() {  # <pattern> [flags…] — full-text: slug, title, module, body (live; --all adds history)
+  need_issues_dir
+  [ -n "${1:-}" ] || die "find <pattern> [--all] [--sort date|slug] [--json] [--tsv] [--module X] …"
+  LS_FIND="$1"; shift
+  ls_opts "$@"
+  LS_EMPTY_MSG="No issues match '$LS_FIND'."
+  list_emit
+  [ "$LS_COUNT" -gt 0 ] || return 1
 }
 
 cmd_show() {  # <slug>
@@ -1360,10 +1420,14 @@ repo-side container link: .work, configurable)
   issues purge [-y] [slug...]     permanently delete (from archive/cancelled)
   issues mine [flags]             issues I created (from == me)
   issues todo [flags]             issues waiting on me (to == me, live)
+  issues find <pattern> [flags]   full-text search: slug, title, module, body
+                                  (fixed string, case-insensitive; live columns,
+                                  --all adds archive/cancelled; exit 1 = no match;
+                                  all ls flags; output gains a MATCH column)
   issues done <slug>              mark DONE → archive/ (same as set DONE)
   issues archive                 sweep stray DONE → archive/ (not set DONE — see done)
 
-LS FLAGS (issues ls|mine|todo)
+LS FLAGS (issues ls|mine|todo|find)
   --module X    filter by module substring, case-insensitive (agentos, pdf2md, …)
   --triage X    filter by triage label substring (needs-triage, ready-for-agent, …)
   --to X        filter by assigned machine (live only)
@@ -1645,6 +1709,7 @@ case "$cmd" in
   new|n)           cmd_new "$@"; works_autopush ;;
   ls|list)         cmd_ls "$@" ;;
   todo)            cmd_todo "$@" ;;
+  find|search)     cmd_find "$@" ;;
   mine)            cmd_mine "$@" ;;
   done)            cmd_done "$@"; works_autopush ;;
   show|cat)        cmd_show "$@" ;;

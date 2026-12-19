@@ -1,0 +1,18 @@
+# find-cases for tests/issues/test.sh — one case per line: pattern|flags|expected slugs
+# Board at test time: happy-path (archive/DONE, module testproj), live-one (backlog),
+# find-body (backlog, module sttts/lausch-mac, body "Fix the *Silent* 401 on the relay.").
+# Expected slugs in output order (date desc, then slug asc); empty = no match (exit 1).
+live-one||live-one
+401||find-body
+SILENT||find-body
+*Silent*||find-body
+lausch||find-body
+o||find-body live-one
+happy-path||
+happy-path|--all|happy-path
+happy-path|all|happy-path
+PATH|--all|happy-path
+find-body|--state OPEN|find-body
+find-body|--state DONE|
+find-body|--module nowhere|
+find-body|--module LAUSCH|find-body

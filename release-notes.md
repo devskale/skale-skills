@@ -1,5 +1,19 @@
 ## Unreleased
 
+### issues 1.7.0 — `issues find <text>`: Freitextsuche über Slug, Titel, Module und Text
+- Schließt `issues-find-free-text-search`. `issues find 401`, `issues find lausch`,
+  `issues find z-image --all` (inkl. Archiv/Cancelled): fester String, Groß-/Kleinschreibung
+  egal; Exit 1 bei keinem Treffer. Alle `ls`-Flags gelten (`--module`, `--state`, `--sort`,
+  `--json`, `--tsv`), `--all` ist jetzt auch als Flag-Schreibweise akzeptiert.
+- Ausgabe gewinnt eine MATCH-Spalte (Tabelle auf 72 Zeichen gekürzt, TSV/JSON mit ganzer
+  Trefferzeile als `match`). Die übrigen Frontmatter-Felder werden nicht durchsucht —
+  dafür gibt es `--from`/`--to`/`--state`/`--triage`.
+- Retrospektive 2026-12-19: die Frage „gibt es ein Issue zu X?" wurde per `grep -ril` über
+  das Works-Verzeichnis beantwortet, weil die CLI nur filtern, nicht suchen konnte.
+- Tests: 14 Fälle config-getrieben in `tests/issues/fixtures/find-cases.tsv`
+  (Slug, Titel, Body, Module, Fixed-String `*Silent*`, Groß/klein, `--all`, Live-only,
+  kombinierte Filter, kein Treffer). Suite 113 → 133.
+
 ### issues — agent-sichtbar: disable-model-invocation entfernt (v1.6.0)
 - Der Skill erscheint jetzt in pi's available_skills — frische Sessions beantworten
   „Gibt es hier ein Issue?" mit `issues todo` / `issues ls`, statt im Works-Verzeichnis
