@@ -284,7 +284,7 @@ For 20–100-step loops, agent-browser is ~20× cheaper than Claude Computer Use
 
 | Version | Date | Changes |
 |---------|------|---------|
-| 0.2.2 | 2026-12-16 | Canvas browser added to "To look at" (watchlist, not played). |
+| 0.2.2 | 2026-12-20 | Canvas browser added to "To look at" (watchlist, not played). |
 | 0.2.1 | 2026-12-12 | bladebro added to "To look at" + [bladebro.md](bladebro.md) (first look from the npm package and project docs; not installed, not played). |
 | 0.2.0 | 2026-10-11 | **Compacted ~70%** (1,698 → ~330 lines): session-connect section and 11.x session-tool catalog folded into [browser-session-reuse.md](browser-session-reuse.md) (single source of truth); decision flow folded into [which-browser-tool.md](which-browser-tool.md); two feature matrices merged; Playwright-vs-Puppeteer deep dive compressed to verdict; ASCII architecture art dropped (verified binary table kept). All benchmarks, token costs, graveyard data, and per-tool facts preserved. |
 | 0.1.6 | 2026-10-04 | Dead & walking-dead audit (Puppeteer MCP corrected, livemcp rename, graveyard appendix). |
