@@ -202,6 +202,8 @@ visualize gate page.html && visualize share page.html
 
 _Retired: 6 skills (todo, agent-skill-creator, agents-md-init, command-creator, improve-skill, readme-write) moved to [`deprecated/`](deprecated/)._
 
+_Naming-brainstorm archive: [SKILL-NAMES.md](SKILL-NAMES.md) — every candidate name from the December 2026 session._
+
 ### Extensions (pi)
 
 | Extension | What it does |
