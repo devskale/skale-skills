@@ -1,0 +1,115 @@
+#!/usr/bin/env bash
+# tts-prep launcher — symlink resolution + auto-update.
+# Die Intelligenz lebt im LLM (SKILL.md + references/). Dieser Launcher ist nur
+# der Einstiegspunkt für den shell-Befehl `tts-prep`; er orchestriert
+# fetch-url / web-search / youtube / speak.sh und übergibt das Schreiben + Ordnen
+# vollständig an das LLM. Kein Regex, kein Clustering, kein hardcoded Sortieren.
+
+SELF="${BASH_SOURCE[0]}"
+while [ -L "$SELF" ]; do
+    DIR="$(cd "$(dirname "$SELF")" && pwd)"
+    SELF="$(readlink "$SELF")"
+    [[ "$SELF" != /* ]] && SELF="$DIR/$SELF"
+done
+SKILL_DIR="$(cd "$(dirname "$SELF")" && pwd)"
+
+# Enclosing git repo root (pi-package layout: <repo>/skills/<skill>/,
+# .git lives at ../.. — not inside the skill dir).
+GIT_ROOT="$SKILL_DIR"
+while [ -n "$GIT_ROOT" ] && [ ! -d "$GIT_ROOT/.git" ]; do
+    GIT_ROOT="$(dirname "$GIT_ROOT" 2>/dev/null)"
+    [ "$GIT_ROOT" = "/" ] && GIT_ROOT=""
+done
+GIT_ROOT="${GIT_ROOT:-$SKILL_DIR}"
+
+# Dependency environment kept OUTSIDE the repo (pi runs `git clean -fdx` on
+# package update, which wipes anything untracked inside the package).
+ENV_DIR="${UV_PROJECT_ENVIRONMENT:-$HOME/.cache/skale-skills/tts-prep}"
+export UV_PROJECT_ENVIRONMENT="$ENV_DIR"
+
+STAMP_FILE="$SKILL_DIR/.last-update"
+AUTO_UPDATE_DAYS=7
+
+case "${1:-}" in
+    --update)
+        echo "Updating tts-prep..."
+        cd "$GIT_ROOT" || exit 1
+        if ! git -c pull.rebase=false pull --ff-only; then
+            echo "✗ git pull failed — staying on current code, stamp NOT updated" >&2
+            exit 1
+        fi
+        date +%s > "$STAMP_FILE"
+        echo "✓ Updated $(date)"
+        exit 0
+        ;;
+    --selfcheck)
+        version=$(grep -o 'version.*"[^"]*"' "$SKILL_DIR/SKILL.md" 2>/dev/null | head -1 | grep -o '[0-9][^"]*' || echo "?")
+        last="never"
+        [ -f "$STAMP_FILE" ] && last=$(date -r "$STAMP_FILE" "+%Y-%m-%d %H:%M" 2>/dev/null || cat "$STAMP_FILE")
+        echo "tts-prep v${version}"
+        echo "  dir:  $SKILL_DIR"
+        echo "  last: $last"
+        exit 0
+        ;;
+    --help|-h)
+        cat <<EOF
+tts-prep — News & Deep-Dive für TTS aufbereiten und sprechen
+
+Usage:
+  tts-prep --lang de --speak              # HN Daily lesen, ordnen, vorlesen (Deutsch)
+  tts-prep --lang en --speak --voice dylan # HN Daily auf Englisch
+  tts-prep --topic "Relativitätstheorie" --length lang --speak  # Thema recherchieren + sprechen
+  tts-prep --topic "KI" --length serie --speak   # Serie: mehrere Teile, einzeln speakbar
+
+Options:
+  --topic THEMA     Schweres Thema recherchieren (web + YouTube) statt HN
+  --lang de|en      Sprache (Default: de)
+  --length kurz|mittel|lang|serie  Textlänge (Default: mittel)
+  --speak           Direkt vorlesen über speak.sh (sonst nur Text ausgeben)
+  --voice STIMME    Stimme (z. B. sohee, dylan, de_female)
+  --update          Skill aktualisieren
+  --selfcheck       Version + letztes Update anzeigen
+  --help            Diese Hilfe
+
+Alles macht das LLM: lesen, ordnen, strukturieren, schreiben.
+Kein Regex, kein Clustering, kein hardcoded Sortieren.
+EOF
+        exit 0
+        ;;
+esac
+
+# Auto-update check (non-blocking, failures loud on stderr, no stamp on failure)
+if [ -d "$GIT_ROOT/.git" ]; then
+    needs_update=false
+    if [ ! -f "$STAMP_FILE" ]; then
+        needs_update=true
+    else
+        last_ts=$(cat "$STAMP_FILE" 2>/dev/null || echo 0)
+        now_ts=$(date +%s)
+        [ $(( (now_ts - last_ts) / 86400 )) -ge "$AUTO_UPDATE_DAYS" ] && needs_update=true
+    fi
+    if $needs_update; then
+        (
+            cd "$GIT_ROOT" || exit 1
+            ok=true
+            if ! git -c pull.rebase=false pull --ff-only --quiet; then
+                echo "tts-prep: auto-update git pull failed — staying on current code, will retry next run" >&2
+                ok=false
+            fi
+            $ok && date +%s > "$STAMP_FILE"
+        ) >/dev/null &
+    fi
+fi
+
+# ── Run: delegate to the LLM via the skill ──
+# Der Launcher selbst führt keine Logik aus. Er zeigt an, wie der Skill
+# verwendet wird, und verweist auf SKILL.md. Die eigentliche Arbeit (fetch-url,
+# web-search, youtube, speak.sh) wird vom LLM ausgeführt, das SKILL.md liest.
+echo "tts-prep — Skill geladen. Siehe SKILL.md für den Workflow."
+echo ""
+echo "Beispiele:"
+echo "  fetch-url \"https://news.ycombinator.com/\" | tts-prep --lang de --speak"
+echo "  tts-prep --topic \"Relativitätstheorie\" --length lang --speak"
+echo ""
+echo "Verfügbare Flags: --lang, --length, --speak, --voice, --topic, --update, --selfcheck, --help"
+exit 0

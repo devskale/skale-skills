@@ -23,7 +23,7 @@ Pre-push depth ladder: `git push` = lint + typecheck (~2s) · `CHECK=1 git push`
 Suites (PASS/FAIL/WARN — WARN = network-skip, never a hidden pass): statusline, fetch-url, web-search,
 youtube, video-transcript-downloader, rodney, surf, chrome-autoallow, pdf2mark, improve-ux, visualize, d2, figure, peep,
 issues, imagegen, heartbeat, loud-failures, skill-filter, skill-metadata, link-agents, docs, gdocs,
-image-slim, image-normalize, xmodel, skillbert, ladybird, stale-deps, model-updater.
+image-slim, image-normalize, xmodel, skillbert, ladybird, stale-deps, model-updater, tts-prep.
 (This list is checked against `tests/*/` by the docs gate — a suite without a listing fails it.)
 
 **Test cadence:** focused tests during dev (only what you changed), full regression only pre-release.

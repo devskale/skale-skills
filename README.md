@@ -199,6 +199,7 @@ visualize gate page.html && visualize share page.html
 | **[visualize](skills/visualize)** ⭐ | One self-contained HTML per topic — house skin (4 flavors), parallel gates, share with a stable URL (re-share = PUT in place) |
 | **[peep](skills/peep)** | Read X/Twitter via the `peep` CLI (timelines, threads, search, bookmarks) |
 | **[improve-ux](skills/improve-ux)** | UI/UX improvements grounded in curated reference sites, with a rating loop |
+| **[tts-prep](skills/tts-prep)** | Read Hacker News or research a heavy topic, structure it for TTS, speak it via the STT/TTS stack |
 
 _Retired: 6 skills (todo, agent-skill-creator, agents-md-init, command-creator, improve-skill, readme-write) moved to [`deprecated/`](deprecated/)._
 
