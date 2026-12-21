@@ -45,6 +45,25 @@
   Alter Stand: 9/11 Erkenner, Rotations-Hinweis fehlt, kein Fallback. Abschnitt [6] nimmt das
   tu-Modell aus dem Live-Katalog statt aus einem festen Namen.
 
+### visualize 1.16.0 — Liefer-Default: throway, kommentierbar
+- **`share --update --comments` ist der Standard** (Nutzer, 2026-12-11: skale.dev/throway und
+  kommentierbar sind der Default, „unless mandated otherwise“). Opt-out: die Seite darf das
+  Gerät nicht verlassen, oder der Nutzer will nur lokal → `visualize open`.
+- **Zwei Fallen dokumentiert** (`references/output.md` → Defaults): `--update` druckt den
+  Verzeichniseintrag (`/d/<slug>`, JSON), die Seite liegt eine Ebene tiefer (`<dir url>/<file>`);
+  `visualize open` öffnet die lokale Datei, die kein Kommentar-Layer trägt.
+- **Ziel ist `skale.dev/throway`** (Nutzer, 2026-12-20): Der Launcher stand seit Wochen auf
+  `lubu.skale.dev/throway`, die Doku nannte `skale.dev`. Default, elf Template-Fußzeilen und
+  zwei Referenzseiten heißen jetzt durchgängig `skale.dev/throway`; `lubu` bleibt per
+  `VISUALIZE_THROWAY` wählbar. Ein geteiltes Dir ist offen (7 d, gleitend): editierbar und
+  kommentierbar für jeden mit der URL.
+- **Launcher-Fix `--update`:** Ein abgelaufener Stempel startete den Auto-Update im Hintergrund
+  und `--update` sofort einen zweiten Pull im Vordergrund. Beide schrieben `FETCH_HEAD`
+  („Cannot fast-forward to multiple branches“), keiner stempelte, bei jedem Aufruf. Ein
+  explizites `--update`/`--self-update` lässt den Hintergrund-Lauf jetzt weg.
+- **Tests:** Die `--update`-Checks sind hermetisch (lokaler Bare-Mirror per `insteadOf`, ein
+  Git-Shim zählt die Pulls): „Stempel abgelaufen + `--update` → exit 0, genau ein Pull“.
+
 ### visualize 1.15.0 — kommentierbare Seiten (Kommentar-Loop, Issue visualize-commentable)
 - **`share --update --comments <file>`** macht die **hochgeladene Kopie** kommentierbar: genau
   ein Tag (`<script src="../../assets/comments.js" defer>`, `scripts/inject_comments.py`) — der

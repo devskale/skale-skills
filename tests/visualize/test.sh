@@ -22,6 +22,12 @@ check() { # check <desc> <expected-exit> <cmd...>
     if [ "$got" -eq "$want" ]; then ok; else bad "$desc (want exit $want, got $got)"; fi
 }
 
+# Fresh stamp for the whole run (1.16.0): no launcher call may spawn the background
+# auto-update. It inherits this run's stderr and wrote late into the shared $OUT
+# (GitHub timeout after a minute) — a flake that garbled an unrelated check. The
+# stale-stamp path itself is covered below ("--update with a stale stamp").
+date +%s > "$SKILL/.last-update"
+
 echo "visualize tests"
 echo "---------------"
 
@@ -43,6 +49,8 @@ grep -q 'GIT_ROOT/.git' "$SCRIPT" && ok || bad "auto-update guard must use GIT_R
 [ -f "$SKILL/references/code-forms.md" ] && ok || bad "code-forms.md missing"
 # SKILL.md convention: under 100 lines (routing depth lives in references/)
 [ "$(wc -l < "$SKILL/SKILL.md" | tr -d ' ')" -le 99 ] && ok || bad "SKILL.md over 99 lines — disclose detail to references/ (progressive disclosure), don't compress"
+# delivery default (user mandate 2026-12-11): throway + commentable, not opt-in
+grep -q 'share --update --comments' "$SKILL/SKILL.md" && ok || bad "SKILL.md: delivery default (share --update --comments) not named"
 
 # modules.md — class-based catalog (instantiate blocks, don't hand-roll inline CSS)
 grep -q 'class="card"' "$SKILL/references/modules.md" && ok || bad "modules.md card pattern is class-based"
@@ -207,13 +215,32 @@ check "open missing file → exit 2" 2 "$SCRIPT" open /nonexistent.html
 check "share missing file → exit 2" 2 "$SCRIPT" share /nonexistent.html
 check "--help → exit 0" 0 "$SCRIPT" --help
 
-# launcher flags (convention: --update/--selfcheck)
+# launcher flags (convention: --update/--selfcheck). Hermetic since 1.16.0: the remote is
+# redirected to a local bare mirror (insteadOf), so these need no GitHub — and a git shim
+# on PATH counts what the launcher really starts.
+REPO="$(pwd)"; GIT_REAL="$(command -v git)"; ORM="$(git rev-parse origin/main)"
+UPD="$(mktemp -d)"; MIRROR="$UPD/mirror.git"
+git clone --quiet --bare "file://$REPO" "$MIRROR" 2>/dev/null
+mkdir -p "$UPD/shim"
+printf '#!/bin/sh\necho "$*" >> "%s/git.log"\nexec "%s" "$@"\n' "$UPD" "$GIT_REAL" > "$UPD/shim/git"
+chmod +x "$UPD/shim/git"
+OFFLINE=(env PATH="$UPD/shim:$PATH" GIT_CONFIG_COUNT=1
+         "GIT_CONFIG_KEY_0=url.file://$MIRROR.insteadOf"
+         "GIT_CONFIG_VALUE_0=$(git remote get-url origin)")
 check "--selfcheck → exit 0" 0 "$SCRIPT" --selfcheck
 grep -q "visualize v" "$OUT" && ok || bad "selfcheck shows version"
 grep -q "dir:" "$OUT" && ok || bad "selfcheck shows dir"
-check "--update → exit 0" 0 "$SCRIPT" --update
+check "--update → exit 0" 0 "${OFFLINE[@]}" "$SCRIPT" --update
 grep -q "Updated" "$OUT" && ok || bad "--update reports Updated"
 [ -f "$SKILL/.last-update" ] && ok || bad "stamp file created"
+# 1.16.0 regression: a stale stamp used to start the background auto-update AND the explicit
+# --update — two pulls wrote FETCH_HEAD together ("Cannot fast-forward to multiple branches"),
+# neither stamped, every run repeated it. The mirror is the local HEAD: pulls are no-ops.
+echo 0 > "$SKILL/.last-update"; : > "$UPD/git.log"
+check "--update with a stale stamp → exit 0" 0 "${OFFLINE[@]}" "$SCRIPT" --update
+n="$(grep -c ' pull ' "$UPD/git.log")"
+[ "$n" = "1" ] && ok || bad "stale stamp + --update started $n pulls (want 1: the explicit one)"
+git update-ref refs/remotes/origin/main "$ORM"   # the mirror pull moved the tracking ref
 
 # build a self-contained file and validate it
 TMP=$(mktemp -d)
@@ -365,7 +392,7 @@ rm -rf "$STUB_BIN"
 
 # share — live upload to throway (network). Skip if offline / curl missing.
 if command -v curl >/dev/null 2>&1; then
-    if curl -sf --max-time 10 "https://lubu.skale.dev/throway/api" >/dev/null 2>&1; then
+    if curl -sf --max-time 10 "https://skale.dev/throway/api" >/dev/null 2>&1; then
         out="$("$SCRIPT" share "$TMP/good.html" 2>/dev/null)"
         if printf '%s' "$out" | grep -qE '^https://(lubu\.)?skale\.dev/throway/'; then
             ok

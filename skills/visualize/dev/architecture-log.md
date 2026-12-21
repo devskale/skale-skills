@@ -4,6 +4,53 @@ Dauerhafte Spur der Architektur-Reviews (Kandidaten, Entscheidungen, Verworfenen
 Der HTML-Report (before/after-Diagramme) lebt auf throway (~4h); diese Datei ist
 die Wahrheit, die überlebt. Neue Reviews oben anfügen.
 
+## Review 2026-12-21 (Launcher: `--update` gegen den Hintergrund-Auto-Update, Ziel skale.dev)
+
+**Ausgangslage:** `visualize --update` scheiterte neun Tage lang an „Cannot fast-forward to
+multiple branches“. Der Auto-Update lief bei abgelaufenem Stempel im Hintergrund, `--update`
+startete parallel einen zweiten Pull: zwei Fetches schrieben dieselbe `FETCH_HEAD`.
+
+| # | Kandidat | Empfehlung | Status |
+|---|----------|-----------|--------|
+| 1 | Hintergrund- und Vordergrund-Pull serialisieren (Lock, Warten) | Robust, aber Mechanik für einen Fall | verworfen |
+| 2 | Bei explizitem `--update`/`--self-update` den Hintergrund-Lauf auslassen | Eine Zeile; der Vordergrund-Pull stempelt selbst | **umgesetzt** |
+| 3 | Ziel `lubu.skale.dev` behalten | Sauberer Host, aber Doku und Nutzer-Default sagen `skale.dev/throway` | verworfen (`VISUALIZE_THROWAY` bleibt) |
+
+**Folgen:** Die `--update`-Checks im Test laufen gegen einen lokalen Bare-Mirror (kein GitHub
+nötig), ein Git-Shim zählt die Pulls. Offen fürs Render-Gate (throway 1.71.0): Sobald es
+scharf geschaltet wird, muss der Share zum Show-Dir mit Token werden, sonst ist ein geteiltes
+Dir „retained“ und nicht mehr editierbar.
+
+## Review 2026-12-11 (Liefer-Default: throway, kommentierbar)
+
+**Ausgangslage:** Der Workflow sagte „open it and give the URL“ und führte den Kommentar-Loop
+als opt-in. Erste Seite durch die Fabrik (npng): geteilt war sie, aber `open` zeigte die lokale
+Kopie ohne Layer, und die gedruckte URL war der Verzeichniseintrag (JSON), nicht die Seite.
+
+| # | Kandidat | Empfehlung | Status |
+|---|----------|-----------|--------|
+| 1 | throway als Standard-Ziel, `share --update --comments` als Standard-Lieferung | Top | ✅ festgeschrieben (1.16.0, Nutzervorgabe) |
+| 2 | „Gedruckte URL = Verzeichniseintrag, Seite = `<dir>/<file>`“ und „`open` öffnet lokal“ dokumentieren | Top | ✅ dokumentiert (output.md → Defaults) |
+| 3 | Launcher: `share --update` gibt die Seiten-URL mit aus; `open` öffnet die geteilte Seite, wenn die Datei im Ledger steht | Worth exploring | offen (Launcher-Verhalten → braucht Integrationstest) |
+
+### Entscheidungen
+
+- **Standard statt Opt-in:** skale.dev/throway und das Kommentar-Layer sind der Default,
+  „unless mandated otherwise“ (Nutzer, 2026-12-11). Opt-out bleibt: die Seite darf das Gerät
+  nicht verlassen, oder der Nutzer will nur lokal — dann `visualize open`.
+- **Nur dokumentiert, Launcher nicht angefasst:** die beiden Fallen stehen in output.md;
+  Drucken und Öffnen verhalten sich wie bisher.
+
+### Verworfen
+
+- **Kommentar-Loop als Opt-in belassen** — verworfen: Nutzervorgabe.
+
+### Beobachtet, nicht entschieden
+
+- Safe Browsing (Chrome) zeigte am 11.12.2026 die rote Warnung für `skale.dev` (Marker im
+  Transparency Report für die Apex-Domain und `/throway/`, nicht für `www.skale.dev`). Der
+  Default bleibt; solange das steht, kann ein Viewer die geteilte Seite nicht öffnen.
+
 ## Review 2026-10-15 (Gate-Integrität — jscheck)
 
 **Ausgangslage:** jscheck hatte zwei Definitionen von „Script-Block" (Syntax-Pass

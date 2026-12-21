@@ -237,7 +237,7 @@ makes the page feel intentional and trustworthy.
 ```html
 <div class="footer">
   Built with the <code>visualize</code> skill · one self-contained HTML file ·
-  shared via <code>lubu.skale.dev/throway</code> · expires ~4h
+  shared via <code>skale.dev/throway</code> · expires ~4h
 </div>
 ```
 

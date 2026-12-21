@@ -97,6 +97,28 @@ For **print**, capture at 3× for a clean A4/Letter raster.
 edits it in place, so the URL never changes. This is throway's `&share=` + PUT-edit
 pattern; the local file stays the durable copy.
 
+### Defaults — throway, and commentable
+
+**skale.dev/throway is the default target, and a shared page is commentable by default**
+(user mandate, 2026-12-11) — unless mandated otherwise: a page that must not leave the
+machine, or a user who asks for local only (then `visualize open`, no share). The standard
+delivery is one command:
+
+```bash
+visualize share --update --comments page.html   # stable URL + comment layer
+```
+
+Two traps between that command and the viewer:
+
+- **The printed URL is the directory record, not the page.** `--update` stores under
+  `/d/<slug>` and prints `https://skale.dev/throway/d/<slug>`; that address answers with the
+  directory's JSON (`files[].url`). The page is `<dir url>/<file name>`, for example
+  `https://skale.dev/throway/d/npng-fabrik/npng-fabrik.html` (checked 2026-12-11: `200`,
+  one `comments.js` tag, every `data-cmt` block present).
+- **`visualize open` opens the local file**, and the local file carries no comment layer (the
+  client is injected into the uploaded copy only). To read with comments, open the shared
+  page URL in the browser.
+
 ### The slop gate — throw → lint → update
 
 Every share lints the HTML against the **slop API** (`amd.skale.dev/api/slop/lint` —

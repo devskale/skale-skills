@@ -263,7 +263,7 @@ Provenance footer.
 
 ```html
 <div class="footer">
-  Built with the <code>visualize</code> skill · shared via <code>lubu.skale.dev/throway</code> · expires ~4h
+  Built with the <code>visualize</code> skill · shared via <code>skale.dev/throway</code> · expires ~4h
 </div>
 ```
 

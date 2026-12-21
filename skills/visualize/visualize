@@ -26,7 +26,7 @@ GIT_ROOT="${GIT_ROOT:-$SKILL_DIR}"
 
 # Der Store. VISUALIZE_THROWAY ueberschreibt ihn (Tests: Mock-Server; Zweit-
 # maschinen) — derselbe Seam wie VISUALIZE_SHARES_FILE / SLOP_API_URL.
-THROWAWAY="${VISUALIZE_THROWAWAY:-https://lubu.skale.dev/throway}"
+THROWAWAY="${VISUALIZE_THROWAWAY:-https://skale.dev/throway}"
 
 # slop gate — every shared HTML gets linted against the amd slop API
 # (fuzzy static AI-slop linter, /api/slop/lint). Findings after the upload:
@@ -139,6 +139,12 @@ if [ -d "$GIT_ROOT/.git" ]; then
         now_ts=$(date +%s)
         [ $(( (now_ts - last_ts) / 86400 )) -ge "$AUTO_UPDATE_DAYS" ] && needs_update=true
     fi
+    # 1.16.0: Ein explizites --update/--self-update zieht selbst im Vordergrund. Der
+    # Hintergrund-Lauf daneben schrieb dieselbe FETCH_HEAD (zwei Merge-Zeilen), beide
+    # scheiterten an "Cannot fast-forward to multiple branches", der Stempel blieb alt.
+    for _a in "$@"; do
+        case "$_a" in --update|--self-update) needs_update=false ;; esac
+    done
     if $needs_update; then
         # Hard rule (AGENTS.md): failures are loud, never silenced. stdout is
         # discarded, stderr stays attached; NO stamp on failure → next run retries.
