@@ -6,7 +6,7 @@
 
 [![built for pi](https://img.shields.io/badge/built_for-pi-7c3aed?style=flat-square)](https://pi.dev)
 [![agents](https://img.shields.io/badge/works_with-pi_·_Claude_Code_·_Codex_·_OpenCode-1f6feb?style=flat-square)](#selective--other-agents)
-[![skills](https://img.shields.io/badge/skills-13_·_extensions-6-success?style=flat-square)](#whats-included)
+[![skills](https://img.shields.io/badge/skills-15_·_extensions-6-success?style=flat-square)](#whats-included)
 [![platform](https://img.shields.io/badge/platform-macOS_·_Linux_·_Windows-lightgrey?style=flat-square)](#install)
 [![creds](https://img.shields.io/badge/credentials-credgoo-critical?style=flat-square)](#credentials--credgoo)
 
