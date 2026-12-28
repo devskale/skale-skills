@@ -1,0 +1,8 @@
+# skillbert skill
+.venv/
+.env
+uv.lock
+*.egg-info/
+.last-update
+__pycache__/
+*.pyc

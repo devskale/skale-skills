@@ -61,11 +61,23 @@ Everything else: opt-in per project via `skillbert enable <name> --project`.
 ## Third-party skills (upstream)
 
 `skillbert install <owner/repo> [--skill <s>]` = `npx -y skills@latest add <owner/repo> -g -y`
-(security audit on) → the skill lands as a real directory in `~/.agents/skills/<name>`: source
+→ the skill lands as a real directory in `~/.agents/skills/<name>`: source
 `user:.agents`, state via the global `skills[]` filter like any local skill. The upstream goes to
 `~/.skillbert/state.json` (`upstreams`), so `sources` reports `upstream` and `update <name>` runs
 `npx skills update <name>`. Trying ≠ adopting: `install` is the explicit user decision after a
 testbed verdict ([development.md](../../../docs/development.md)).
+
+**What `npx skills add` really does** (vercel-labs/skills, read from source 2026-12-15 — not from
+its README, which is silent on both):
+
+- It **wipes and recreates** an existing `~/.agents/skills/<name>` (`cleanAndCreateDirectory`):
+  no backup, no prompt. So `install` lists the repo first (`-l`) and refuses a name that is
+  already there from anywhere else; a skill that this very upstream installed is never handed to
+  npx again. An unreadable listing is a refusal too, and a digest check after the write reports
+  anything the listing missed.
+- Its security audit is **advisory**: it runs for public GitHub repos and prints
+  `Security Risk Assessments`, but `-y` skips the only gate (`confirmProceed` returns at once) —
+  a flagged skill installs with a warning. `install` says so after every run.
 
 **Pi packages of other repos are invisible to skillbert.** `scan_packages` only evaluates
 `packages[]` entries that are dicts with a `skills` filter, and only finds skills under

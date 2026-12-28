@@ -75,6 +75,9 @@ def main(argv: list[str]) -> None:
     if not args:
         print(USAGE, end="")
         return
+    if args[0] in ("--help", "-h", "help"):
+        print(USAGE, end="")
+        return
     cmd, rest = args[0], args[1:]
     agent = DEFAULT_SHARE_AGENT
     for i, a in enumerate(rest):
