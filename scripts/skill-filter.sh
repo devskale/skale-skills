@@ -5,7 +5,12 @@
 # Manages the three resource surfaces that pi loads from this repo:
 #   1. Package filters in ~/.pi/agent/settings.json (the git:github.com/devskale/
 #      skale-skills package object) — skills[] and extensions[].
-#   2. Global MCP servers in ~/.config/mcp/mcp.json (chrome-devtools, ...).
+#   2. Global MCP servers in ~/.pi/agent/mcp.json — the file pi's BUILT-IN MCP reads
+#      (0.99.0+; verified on 1.12.0). Not ~/.config/mcp/mcp.json or .mcp.json: those
+#      belong to Cursor/Claude Code and the retired pi-mcp-adapter, which pi ignores
+#      (an installed adapter even REPLACES the built-in). enable/disable toggles the
+#      built-in's own "enabled" flag and never deletes an entry — the user-level file
+#      holds OAuth clients and header tokens.
 #
 # WHY THIS EXISTS (the "-" vs "!" gotcha):
 #   - `-path`  force-excludes an EXACT path. It does NOT expand globs, so
@@ -30,11 +35,11 @@
 #   scripts/skill-filter.sh disable skill deprecated      # → !skills/deprecated/**  (whole tree)
 #   scripts/skill-filter.sh enable  skill viewimg         # → +skills/deprecated/viewimg/SKILL.md
 #   scripts/skill-filter.sh disable extension imagegen    # → -extensions/imagegen.ts
-#   scripts/skill-filter.sh disable mcp chrome-devtools   # remove from ~/.config/mcp/mcp.json
+#   scripts/skill-filter.sh disable mcp chrome-devtools   # → "enabled": false in ~/.pi/agent/mcp.json
 set -u
 
 SETTINGS="$HOME/.pi/agent/settings.json"
-MCP_CONFIG="$HOME/.config/mcp/mcp.json"
+MCP_CONFIG="$HOME/.pi/agent/mcp.json"
 PKG_SOURCE="git:github.com/devskale/skale-skills"
 
 die() { echo "error: $*" >&2; exit 1; }
@@ -91,11 +96,13 @@ mcp_list() {
   if [ ! -f "$MCP_CONFIG" ]; then echo "  (no $MCP_CONFIG)"; return; fi
   python3 - "$MCP_CONFIG" <<'PY'
 import json,sys
-p=json.load(open(sys.argv[1]))
+with open(sys.argv[1],encoding="utf-8") as fh:
+    p=json.load(fh)
 for name,cfg in p.get("mcpServers",{}).items():
-    cmd=cfg.get("command","")
-    args=" ".join(cfg.get("args",[]))
-    print(f"  {name}: {cmd} {args}".rstrip())
+    cmd=(cfg.get("command","")+" "+" ".join(cfg.get("args",[]))).strip()
+    what=cmd or cfg.get("url","") or "(override only)"
+    state="" if cfg.get("enabled",True) else " [disabled]"
+    print(f"  {name}: {what}{state}")
 PY
 }
 
@@ -103,27 +110,36 @@ mcp_set() {
   local name="$1" enable="$2"
   python3 - "$MCP_CONFIG" "$name" "$enable" <<'PY'
 import json,sys,os
-path,name,enable=sys.argv[1],sys.argv[2],sys.argv[3]
+path,name,enable=sys.argv[1],sys.argv[2],sys.argv[3]=="1"
 p={}
 if os.path.exists(path):
-    p=json.load(open(path))
-p.setdefault("mcpServers",{})
-if enable=="1":
-    # enable = ensure present. If not configured, we can't guess the command.
-    if name not in p["mcpServers"]:
-        print(f"  mcp {name}: NOT configured, nothing to enable (add it manually to {path})")
-        sys.exit(0)
-    print(f"  mcp {name}: already enabled")
+    with open(path,encoding="utf-8") as fh:
+        p=json.load(fh)
+servers=p.get("mcpServers",{})
+cfg=servers.get(name)
+if not isinstance(cfg,dict):
+    # nothing to flip — we cannot guess command/url/oauth. No file is written.
+    hint=(f"  mcp {name}: not configured" if not enable else
+          f"  mcp {name}: NOT configured, nothing to enable (add it with `pi mcp add`, or by hand in {path})")
+    print(hint)
+    sys.exit(0)
+# toggle the built-in's own switch; the entry (and any oauth/env/headers in it) stays
+changed=False
+if enable:
+    if cfg.get("enabled") is False:
+        del cfg["enabled"]; changed=True
+    print(f"  mcp {name}: enabled" if changed else f"  mcp {name}: already enabled")
 else:
-    if name in p["mcpServers"]:
-        del p["mcpServers"][name]
-        print(f"  mcp {name}: disabled")
-    else:
-        print(f"  mcp {name}: not configured")
-if not p["mcpServers"]:
-    p.pop("mcpServers",None)
-os.makedirs(os.path.dirname(path),exist_ok=True)
-json.dump(p,open(path,"w"),indent=2)
+    if cfg.get("enabled") is not False:
+        cfg["enabled"]=False; changed=True
+    print(f"  mcp {name}: disabled (entry kept)" if changed else f"  mcp {name}: already disabled")
+if changed:
+    os.makedirs(os.path.dirname(path),exist_ok=True)
+    new=not os.path.exists(path)
+    with open(path,"w",encoding="utf-8") as fh:
+        json.dump(p,fh,indent=2,ensure_ascii=False); fh.write("\n")
+    if new:
+        os.chmod(path,0o600)   # user-level mcp.json may hold OAuth client secrets
 PY
 }
 

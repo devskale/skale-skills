@@ -1,7 +1,7 @@
 ---
 disable-model-invocation: true
 name: chrome-autoallow
-description: "Bash skill — chrome-devtools-mcp entrypoint that auto-clicks Chrome's „Allow remote debugging?“ consent dialog (`chrome-autoallow run --autoConnect --channel=beta …` in mcp.json). Use when the chrome-devtools MCP cannot connect (Could not connect to Chrome, 404 on localhost:9222/json/version), after a Chrome restart, when that consent dialog blocks a session, or when writing the chrome-devtools mcp.json block for any tier."
+description: "Bash skill — chrome-devtools-mcp entrypoint that auto-clicks Chrome's „Allow remote debugging?“ consent dialog (`chrome-autoallow run --autoConnect --channel=beta …` in mcp.json). Use when the chrome-devtools MCP cannot connect (Could not connect to Chrome, 404 on localhost:9222/json/version), after a Chrome restart, when that consent dialog blocks a session, or when writing the chrome-devtools mcp.json block for any MCP client (pi built-in, Cursor, Claude Code)."
 license: MIT
 compatibility: "macOS only (AppleScript + System Events Accessibility); Chrome 144+; node/npx or a cached chrome-devtools-mcp"
 metadata:
@@ -33,7 +33,9 @@ chrome-autoallow --selfcheck              # version, server binary, watcher stat
 chrome-autoallow status                   # armed? + last log lines
 ```
 
-mcp.json — **identical in every tier** (global `~/.config/mcp/mcp.json` AND project `.mcp.json`):
+mcp.json — **byte-identical in every file that needs it**: pi's built-in MCP reads `~/.pi/agent/mcp.json`
+(global) and `.pi/mcp.json` (project); Cursor / Claude Code read `~/.config/mcp/mcp.json` and
+`.mcp.json`. pi reads neither of the latter — and no `pi-mcp-adapter` (it *replaces* the built-in):
 
 ```json
 {"mcpServers":{"chrome-devtools":{"command":"chrome-autoallow","args":["run","--autoConnect","--channel=beta"]}}}
@@ -83,4 +85,4 @@ Run it as a CLI via bash — it is not an MCP tool.
 
 ## References
 
-- [chrome-dev.md](../../docs/browser-use/chrome-dev.md) — config tiers, flags, and the full troubleshooting ladder (source of truth for the MCP setup).
+- [chrome-dev.md](../../docs/browser-use/chrome-dev.md) — config locations, flags, and the full troubleshooting ladder (source of truth for the MCP setup).

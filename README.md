@@ -158,7 +158,7 @@ The `mcp.json` entrypoint for `chrome-devtools-mcp --autoConnect`: arms an Acces
 {"mcpServers":{"chrome-devtools":{"command":"chrome-autoallow","args":["run","--autoConnect","--channel=beta"]}}}
 ```
 
-📖 [skill](skills/chrome-autoallow/SKILL.md) · [setup guide + config tiers](docs/browser-use/chrome-dev.md) · [tests](tests/chrome-autoallow/test.sh)
+📖 [skill](skills/chrome-autoallow/SKILL.md) · [setup guide + config locations](docs/browser-use/chrome-dev.md) · [tests](tests/chrome-autoallow/test.sh)
 
 ## Quick start
 

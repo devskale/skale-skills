@@ -61,7 +61,7 @@ scripts/skill-filter.sh list                          # show package filters + M
 scripts/skill-filter.sh disable skill youtube         # → -skills/youtube/SKILL.md
 scripts/skill-filter.sh enable  skill youtube         # → +skills/youtube/SKILL.md
 scripts/skill-filter.sh disable extension imagegen    # → -extensions/imagegen.ts
-scripts/skill-filter.sh disable mcp chrome-devtools   # remove from ~/.config/mcp/mcp.json
+scripts/skill-filter.sh disable mcp chrome-devtools   # → "enabled": false in ~/.pi/agent/mcp.json (entry kept)
 ```
 
 It writes the correct `!` glob for tree excludes and `-`/`+` exact paths for single

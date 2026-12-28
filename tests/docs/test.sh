@@ -97,8 +97,8 @@ echo ""
 # broken cross-reference inside docs/ (e.g. ../skills/x/ from docs/browser-use/) is
 # invisible — four such links shipped for months. This walks every .md we publish.
 #
-# Skipped: skills/deprecated/ (archived vendor docs with spaces in filenames, kept
-# verbatim for archaeology) and testbed/ (local, gitignored).
+# Skipped: deprecated/ (archived skills and vendor docs, some with spaces in
+# filenames, kept verbatim for archaeology) and testbed/ (local, gitignored).
 dead_all=0
 while IFS= read -r f; do
     while IFS= read -r target; do
@@ -120,6 +120,20 @@ print(os.path.normpath(os.path.join(sys.argv[1], urllib.parse.unquote(sys.argv[2
     done < <(grep -oE '\]\([^)]+\)' "$f" | sed 's/](//;s/)$//')
 done < <(git ls-files '*.md' | grep -vE '^deprecated/|^testbed/|^node_modules/')
 if [ "$dead_all" -eq 0 ]; then ok; else bad "$dead_all dead relative link(s) outside the hubs"; fi
+
+echo ""
+# ── 4. retired MCP adapter: no shipped doc may recommend installing it ──
+# pi has MCP built in (0.99.0+). An extension that registers /mcp REPLACES the
+# built-in and pi stops reading mcp.json. RECOMMENDED-SKILLS.md sold
+# `pi install npm:pi-mcp-adapter` as "the one install we suggest for every Pi
+# setup" until 2026-12-28 — following it switched MCP off. A doc may NAME the
+# adapter (migration notes do); none may tell anyone to install it.
+echo "[mcp] no shipped doc recommends installing pi-mcp-adapter"
+adapter_hits=0
+while IFS= read -r f; do
+    if grep -nE 'pi install (npm:)?pi-mcp-adapter' "$f"; then adapter_hits=$((adapter_hits+1)); fi
+done < <(git ls-files '*.md' | grep -vE '^deprecated/|^release-notes\.md$')
+if [ "$adapter_hits" -eq 0 ]; then ok; else bad "a shipped doc recommends installing pi-mcp-adapter — it replaces pi's built-in MCP (see watchlist.jsonl)"; fi
 
 echo ""
 # ── N. AGENTS.md suite list == tests/*/ (both directions) ─────────────

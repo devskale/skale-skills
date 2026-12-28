@@ -1521,7 +1521,7 @@ Before shipping an extension, verify:
 |--------|------------|--------|
 | [context-mode](https://github.com/mksglu/context-mode) | 131K | MCP plugin, FTS5 knowledge base |
 | [pi-subagents](https://github.com/nicobailon/pi-subagents) | 103K | Sub-agent delegation, TUI clarification |
-| [pi-mcp-adapter](https://github.com/nicobailon/pi-mcp-adapter) | 99K | MCP protocol bridge |
+| [pi-mcp-adapter](https://github.com/nicobailon/pi-mcp-adapter) | 99K | MCP protocol bridge — superseded by pi's built-in MCP (0.99.0+); an installed copy *replaces* it, so do not install (rejected, see `watchlist.jsonl`) |
 | [rpiv-ask-user-question](https://github.com/juicesharp/rpiv-mono) | 52K | Structured questionnaire, pure reducer state |
 | [rpiv-todo](https://github.com/juicesharp/rpiv-mono) | 46K | Stateful task list, session replay, overlay |
 | [pi-permission-system](https://github.com/gotgenes/pi-packages) | 17K | Deep permission gates, OOP decomposition |
