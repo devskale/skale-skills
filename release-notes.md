@@ -1,5 +1,25 @@
 ## Unreleased
 
+### 2026-12-28 — pi-MCP ist eingebaut: pi-mcp-adapter raus
+- **`pi-mcp-adapter` ist abgelöst — und schadet, wenn er noch installiert ist.** pi bringt MCP seit
+  0.99.0 mit (1.12.0 verifiziert: `pi mcp list` → `drive: connected, 18 tools`): stdio + streamable
+  HTTP, OAuth, `/mcp`, `pi mcp add|list`, Konfig in `~/.pi/agent/mcp.json` / `.pi/mcp.json`. Eine
+  Extension, die `/mcp` registriert, *ersetzt* den Built-in — pi liest dann `mcp.json` nicht mehr
+  (pi `docs/mcp.md`). `RECOMMENDED-SKILLS.md` pries die Installation bislang als „the one install we
+  suggest for every Pi setup“. Jetzt: Watchlist-Eintrag `rejected`, Warnhinweis statt Empfehlung,
+  und die Docs-Suite schlägt an, sobald ein ausgeliefertes Dokument die Installation des Adapters
+  empfiehlt (`tests/docs` Abschnitt 4).
+- **`skill-filter.sh` verwaltet die Datei, die pi liest.** `MCP_CONFIG` → `~/.pi/agent/mcp.json`
+  statt `~/.config/mcp/mcp.json` (Adapter-Tier-1 bzw. Cursor-Pfad — pi ignoriert beides).
+  `disable mcp` setzt `"enabled": false` (den Schalter des Built-in) statt den Eintrag zu löschen —
+  die User-Datei trägt OAuth-Clients; `enable` nimmt die Flag wieder heraus, `list mcp` zeigt
+  URL-Server und `[disabled]`, eine neu angelegte Datei ist 0600. Die Suite läuft gegen eine
+  Temp-Kopie (7 MCP-Asserts).
+- **Doku auf Built-in-Syntax umgeschrieben:** `chrome-dev.md` (zwei Konfig-Orte statt vier
+  Adapter-Tiers, `pi mcp add`, Tools als `tools.mcp__chrome_devtools__<tool>` aus Codemode statt
+  `mcp({tool:…})`, kein „lazy“ — pi verbindet beim Session-Start, der Watcher wird einmal armed),
+  `chrome-autoallow/SKILL.md`, `docs/browser-use/README.md`, `docs/pi-extensions-best-practices.md`.
+
 ### issues 1.7.0 — `issues find <text>`: Freitextsuche über Slug, Titel, Module und Text
 - Schließt `issues-find-free-text-search`. `issues find 401`, `issues find lausch`,
   `issues find z-image --all` (inkl. Archiv/Cancelled): fester String, Groß-/Kleinschreibung
@@ -63,6 +83,124 @@
   explizites `--update`/`--self-update` lässt den Hintergrund-Lauf jetzt weg.
 - **Tests:** Die `--update`-Checks sind hermetisch (lokaler Bare-Mirror per `insteadOf`, ein
   Git-Shim zählt die Pulls): „Stempel abgelaufen + `--update` → exit 0, genau ein Pull“.
+
+### Repo-Review 2026-12-15 — das Gate kriegt Zähne, die Suiten werden ehrlich
+- **`check.sh`: das JSON-Gate hatte keine Zähne.** Ungültiges JSON wurde zehn Wochen lang
+  nur auf stderr gemeldet, `RESULT: PASS` und Exit 0 blieben. Jetzt setzt jeder Fund
+  `FAIL=1` und nennt den Grund des Parsers. Tombstone mit Klassenscope:
+  `tests/loud-failures` [5] prüft statisch, dass **jede** `FAIL:`-Zeile in `check.sh`
+  auch das Gate rot machen kann — die alte Fassung wird genau an der zahnlosen Zeile
+  getroffen. Ungetrackte Dateien zählen jetzt mit: eine neue Fixture war für das Gate
+  unsichtbar, bis sie gestaged war — und hat es beim Frisch-Checkout-Probe dann rot
+  gemacht (eigene visualize-Fixture mit rohen Steuerzeichen, jetzt `.body`).
+- **`playground clean` löschte außerhalb der Farm.** Im Scratch-Clone nahm `clean
+  ../skills` real `skills/` mit; `clean ..` meldete „✓ entfernt“ bei Exit 0 (GNU `rm`
+  verweigert nur Pfade, die auf `..` *enden*). Jetzt: Namens-Guard für `.`/`..`, `/`,
+  Leerzeichen und führendes `-` (Exit 2) vor `list`/`play`/`clean`, der Exit von `rm`
+  wird geprüft, die Farm ist per `PLAYGROUND_FARM` austauschbar. Suite hermetisch
+  (Scratch-Farm, `HOME` übersteuert): 27/0.
+- **Vier Suiten hingen endlos.** `image-slim`, `statusline`, `xmodel` und `imagegen`
+  riefen `pi -p "say hi"` ohne Timeout — bricht die Modell-Anfrage ab („Request
+  aborted“), exitet pi nie. Jetzt 60 s Timeout, Ausgabe in eine Datei, drei ehrliche
+  Fälle: Parse-Fehler → FAIL · rc ≠ 0 oder Timeout → WARN (Round Trip nicht verifiziert) ·
+  sauber → PASS.
+- **chrome-autoallow 1.1.1 — „armed“ heißt armed.** `arm()` spawnte den Watcher und
+  schrieb den Stempel, egal ob der Prozess überlebte. Jetzt Vorab-Check auf `osascript`,
+  Zugriffs-Probe im AppleScript (`UI elements enabled`), Lebend-Prüfung 0,5 s nach dem
+  Start, PID-File erst danach; alles Scheitern laut mit Exit 1 („NOT armed“). `run`
+  startet den MCP-Server trotzdem und warnt auf stderr — der Dialog ist dann
+  Handarbeit. SKILL.md sagt, was Auto-Klicken kostet: der Watcher bestätigt den Dialog
+  für jeden, der ihn auslöst, CDP sieht Cookies und Sessions, nie als Dämon.
+- **chrome-autoallow-Suite hermetisch.** [7] lief mit dem vollen `$PATH`; auf Ubuntu
+  liegt `npx` in `/usr/bin` — die Suite lud das echte `chrome-devtools-mcp@latest`. Jetzt
+  PATH mit nur `bash`. Neu: sterbender Stub („died at start — NOT armed“, Log-Zeile wird
+  durchgereicht, kein PID-File), `run` ohne Watcher (stdout bleibt sauber), lebender
+  Stub (arm → status → disarm). 48/0.
+- **skillbert 0.5.3 — `install` überschreibt nichts mehr.** `npx skills add` wischt ein
+  bestehendes `~/.agents/skills/<name>` und legt es neu an, und mit `-y` ist das
+  „Security-Audit“ nur beratend (Quelle gelesen, Upstream `cleanAndCreateDirectory` /
+  `confirmProceed`). Jetzt: Vorab-`-l` (unlesbar → „refusing to install blind“),
+  Kollisionsprüfung gegen lokale Skills, Idempotenz ohne schreibenden Aufruf,
+  Digest-Check nach dem Install, ehrlicher Hinweis statt „Audit bleibt an“. Dazu Launcher
+  im Hausvertrag (`--selfcheck`/`--update`), `install.sh`/`install.bat`, `--help` → Exit 0,
+  kein `readlink -f` mehr. 82/0.
+- **visualize 1.16.1 — `comments` gibt nichts Ungefiltertes aus.** Am 15.12. als 1.15.1
+  begonnen, nach dem Pull drei Wege mit 1.16.0 zusammengeführt (Liefer-Default und
+  `--update`-Fix bleiben, das Hardening sitzt darauf; Launcher + Suite gemeinsam geprüft).
+  Kommentare sind
+  Fremdeingabe: Steuerzeichen, ESC, OSC 52, CR und BiDi-Overrides werden zu `U+FFFD`.
+  Eine Antwort, die keine `comments`-Liste ist, exitet 3 mit „upstream contract
+  changed?“ statt mit einem Array-Zugriff. Der Write-Token reist als `X-Throway-Write`
+  (`VISUALIZE_THROWAY_WRITE`), 401 unterscheidet „Token nicht akzeptiert“ von „kein
+  Token gegeben“. Fälle in `fixtures/comments/`, der Mock verlangt den Header. 402/0.
+- **`lint.sh` findet pi über die Binary.** Mit pis eigenem Node endet die Symlink-Kette
+  von `pi` *im* Paket, und `npm root -g` zeigt auf ein anderes — jeder frische Checkout
+  scheiterte am Gate. Jetzt: `PI_PACKAGE` → Binary auf `PATH` (Kette bis zum
+  Paket-Root) → Homebrew → `npm root -g`. Test [4d] in `tests/loud-failures`.
+- **Versions-Wahrheit über `package.json`.** `tests/skill-metadata` vergleicht SKILL.md
+  mit jedem Versions-Träger; Fund: figure 1.2.1 (SKILL.md) gegen 1.2.0 (`package.json`) →
+  1.2.1.
+- **`index-skills.py`.** Extensions indexierten als `/**` (Markdown-Leser auf `.ts`), und
+  das Paket-Label zählte Filter-Einträge als Skills. Beides behoben, Regression in
+  `tests/skill-metadata`.
+- **Doku nachgezogen.** README (15 statt 12 Skills, Tabelle, Repo-Layout ohne das seit
+  Juni verschobene `api/`, Test-Einstieg über `check.sh`), AGENTS.md (skillbert),
+  CODING_RULES. Der Move von 2026-10-06 (`skills/deprecated/` → `deprecated/`) war in
+  sechs Dokumenten nur search-replaced: LAYOUT.md, deprecation.md, SKILLS-README, ideas,
+  under-review, zcode-plugin erklärten zwei Ordner und ein Manifest-Exclude, das es nicht
+  gibt. Jetzt: Lage ist der Mechanismus, kein Exclude.
+
+### `lint.sh` — TS2688 auf frischen Checkouts (2026-12-14)
+- `@types/node` kommt aus dem pi-Paket. Der alte Link zeigte in den Lint-Cache, der es nie
+  hielt — jede frische Checkout-Prüfung starb an TS2688, bis jemand von Hand neu verlinkte.
+  `lint.sh` repariert den Link selbst und scheitert laut, wenn das Paket kein
+  `@types/node` mitbringt.
+
+### skillbert 0.5.2 — `install <owner/repo>` (2026-12-14)
+- Der Adoptions-Schritt des Playground-Regimes (trying ≠ adopting), nur auf ausdrücklichen
+  Nutzer-Wunsch: ruft `npx -y skills@latest add <owner/repo> -g -y`, neue Skills landen als
+  echte Verzeichnisse in `~/.agents/skills/<name>` (Source `user:.agents` — `list`, `enable`,
+  `disable`, `share` greifen), der Upstream wird in `state.json` registriert (`sources`,
+  `update <name>`). `--skill` und `--agent` werden durchgereicht, `--list` zeigt nur. Laut
+  bei fehlendem `npx`, bei Exit ≠ 0 und wenn nichts Neues installiert wurde.
+- Befund mit dokumentiert: Pi-Pakete fremder Repos sind für skillbert unsichtbar
+  (String-Eintrag, kein `skills/`-Ordner) — verifiziert an `devskale/apisniffer`.
+
+### chrome-autoallow — der Wrapper wird ein Skill (2026-12-09)
+- Lebte als `docs/browser-use/chrome-autoallow.sh` mit „von Hand kopieren“ — eine Kopie
+  driftet: der installierte Launcher trug einen RAM-Patch, der in keinem Checkout existierte.
+- Jetzt `skills/chrome-autoallow/`: Launcher, `install.sh` (Symlink → `~/.local/bin`, eine
+  ersetzte Kopie bleibt als `.bak-*`), SKILL.md, `install.bat` — vom Root-Installer per Glob
+  mitgenommen wie jeder andere Skill.
+- `run` schreibt nichts mehr auf stdout (das ist der MCP-Protokollkanal), Meldungen →
+  stderr; RAM-Patch zurückportiert (`CHROME_DEVTOOLS_MCP_BIN`,
+  `CHROME_DEVTOOLS_MCP_REFRESH_DAYS`).
+
+### model-updater — pi-nativer Modell-Katalog (2026-12-07 … 12-09)
+- **Neue Extension** `extensions/model-updater.ts` (+ `extensions/lib/model-updater-*.ts`):
+  pi hält die kuratierte Modellliste selbst frisch — `refreshModels`-Hook, Persistenz in
+  `models-store.json`; kein Generator schreibt mehr `~/.pi/agent/models.json`.
+  `/model-sync plan|apply|explain|import-excludes`, Opt-in über
+  `~/.pi/agent/model-updater.json`. Suite `tests/model-updater/`.
+- `--dry` (apply läuft als Plan); Mirror-Blöcke mit eigenem Credential (`apiKeyEnv`,
+  `existingApiKeyFrom`, `piAuth`), laute Rückmeldung bei fehlendem Credential;
+  `/model-sync` zeigt den Probe-Fortschritt vor dem Plan.
+- **Validierung gegen den Python-Updater (2026-12-09):** 83/83 Tests, gleiche ID-Mengen
+  (51 == 51). Ein echter Unterschied gefunden und behoben: ein Fallback-Name ist kein
+  kuratiertes Label — 9 von 51 Modellen zeigten ihre ID im Picker.
+- Plan + Log: [extensions/model-updater.md](extensions/model-updater.md).
+
+### skillbert — neu im Paket (2026-12-02 … 12-03)
+- **pi-Skill-Enablement-Manager**: `list`/`enable`/`disable` in drei Scopes (global,
+  Projekt, Paket), `why <name>` (welcher Filter-Eintrag den Status erklärt), Gruppen (ein
+  Tree-Glob für einen ganzen Satz, `--uses N` mit Ablaufdatum), `rank` (Nutzungsranking),
+  `trial install/keep` (Empfehlungen im Sandkasten), `sources`/`update` (Update-Pfad pro
+  Skill), `doctor`/`audit`/`cleanup`. Die drei Skill-Zustände sind gegen die pi-Quelle
+  verifiziert.
+- Versionslinie bewusst auf 0.4 zurückgesetzt (pre-1.0: „API may still shift“); 0.4.1
+  entfernte den Must-have-Schutz („user decides, no guard rails“).
+- 0.5.0 `share` (Claude Code), 0.5.1 Agent-Registry (`share <name> --agent`), 0.5.2
+  `install` (siehe oben).
 
 ### visualize 1.15.0 — kommentierbare Seiten (Kommentar-Loop, Issue visualize-commentable)
 - **`share --update --comments <file>`** macht die **hochgeladene Kopie** kommentierbar: genau
