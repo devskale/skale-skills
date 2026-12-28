@@ -804,7 +804,9 @@ fi
 # liest zurueck, `--resolve` PATCHt. Faelle + Erwartungen stehen in
 # fixtures/comments/cases.json (Fixture = eingefangene Server-Antwort, Gold =
 # erwartetes stdout) — hier steht nur die Engine. Der Mock (throway_mock.py) ist
-# ein lokaler throway-Stand-in: kein Netz, nie der Live-Store.
+# ein lokaler throway-Stand-in: kein Netz, nie der Live-Store. Eine Fixture mit
+# absichtlich kaputten Bytes heisst .body, nicht .json — das Gate parst jedes
+# getrackte *.json (found 2026-12-15: der Commit haette das Gate rot gemacht).
 CMTC=tests/visualize/fixtures/comments
 CMTR=$'\t'
 CMTCASE='|'   # case-stream separator: a tab is IFS whitespace, empty fields would collapse
@@ -879,7 +881,11 @@ if command -v python3 >/dev/null 2>&1 && command -v curl >/dev/null 2>&1; then
         CMT_BASE="http://127.0.0.1:$CMT_PORT/throway"
         CMT_ENV=(env "VISUALIZE_THROWAWAY=$CMT_BASE" "VISUALIZE_SHARES_FILE=$CMDIR/shares.tsv" SLOP_API_URL=http://127.0.0.1:1)
         CMT_RP="$(cd "$(dirname "$CMT_PAGE")" && pwd)/$(basename "$CMT_PAGE")"
-        cmt_seed() {  # cmt_seed <fixture> → pin the page to a dir seeded with that fixture; echoes the key
+        cmt_seed() {  # cmt_seed <fixture> → pin the page to a dir seeded with that fixture
+            # A missing fixture must fail the case: the mock then serves nothing and
+            # `comments` exits 3 with empty stdout — exactly what the invalid-* cases
+            # expect (mutation 2026-12-15: the suite stayed green over a dangling reference).
+            [ -f "$CMTC/$1" ] || { bad "comments: fixture '$1' missing — the case cannot run"; return 1; }
             cp "$CMTC/$1" "$CMDIR/state/$2.json"
             : > "$CMDIR/shares.tsv"
             printf '%s\t%s\n' "$CMT_RP" "$CMT_BASE/d/$2/$2.html" >> "$CMDIR/shares.tsv"
@@ -890,7 +896,7 @@ if command -v python3 >/dev/null 2>&1 && command -v curl >/dev/null 2>&1; then
         while IFS="$CMTCASE" read -r c_name c_fixture c_args c_exit c_gold; do
             [ -n "$c_name" ] || continue
             n=$((n+1))
-            cmt_seed "$c_fixture" "cmt-case-$n"
+            cmt_seed "$c_fixture" "cmt-case-$n" || continue   # missing fixture = FAIL above, not a run on stale state
             read -r -a c_argv <<< "$c_args"
             "${CMT_ENV[@]}" "$SCRIPT" comments ${c_argv[@]+"${c_argv[@]}"} "$CMT_PAGE" >"$CMDIR/out.txt" 2>"$CMDIR/err.txt"; rc=$?
             if [ "$rc" -eq "$c_exit" ]; then ok; else bad "comments case '$c_name': want exit $c_exit, got $rc ($(head -c 200 "$CMDIR/err.txt"))"; fi
@@ -929,6 +935,17 @@ for c in json.load(open(sys.argv[1], encoding="utf-8")):
         touch "$CMDIR/state/cmt-resolve.write_token"
         "${CMT_ENV[@]}" "$SCRIPT" comments --resolve "$CMT_PAGE" 9c0d1e2f >"$CMDIR/out.txt" 2>"$CMDIR/err.txt"; rc=$?
         if [ $rc -eq 3 ] && [ ! -s "$CMDIR/out.txt" ] && grep -q 'write-protected' "$CMDIR/err.txt"; then ok; else bad "--resolve on a write-protected dir: rc=$rc (want 3 + 'write-protected')"; fi
+        if grep -q 'VISUALIZE_THROWAY_WRITE' "$CMDIR/err.txt"; then ok; else bad "--resolve on a write-protected dir: the 401 message does not say how to pass the token"; fi
+        # the same dir with its write token in VISUALIZE_THROWAY_WRITE: the header unlocks it
+        printf '%s' 'tok-s3cr3t' > "$CMDIR/state/cmt-resolve.write_token"
+        out="$("${CMT_ENV[@]}" "VISUALIZE_THROWAY_WRITE=tok-s3cr3t" "$SCRIPT" comments --resolve "$CMT_PAGE" 9c0d1e2f 2>"$CMDIR/err.txt")"; rc=$?
+        if [ $rc -eq 0 ] && [ "$out" = "$(printf 'done\t9c0d1e2f')" ]; then ok; else bad "--resolve with the write token: rc=$rc out=[$out] err=[$(head -c 200 "$CMDIR/err.txt")]"; fi
+        if grep -q 'write=' "$CMDIR/mock.log"; then bad "the write token travelled in a query string (server logs)"; else ok; fi
+        cmt_seed two-open-one-done.json cmt-resolve
+        printf '%s' 'tok-s3cr3t' > "$CMDIR/state/cmt-resolve.write_token"
+        "${CMT_ENV[@]}" "VISUALIZE_THROWAY_WRITE=wrong" "$SCRIPT" comments --resolve "$CMT_PAGE" 9c0d1e2f >"$CMDIR/out.txt" 2>"$CMDIR/err.txt"; rc=$?
+        if [ $rc -eq 3 ] && [ ! -s "$CMDIR/out.txt" ] && grep -q 'was not accepted' "$CMDIR/err.txt"; then ok; else bad "--resolve with a wrong write token: rc=$rc (want 3 + 'was not accepted')"; fi
+        rm -f "$CMDIR/state/cmt-resolve.write_token"
 
         # usage / contract errors → exit 2 before any network; upstream → exit 3
         : > "$CMDIR/shares.tsv"

@@ -1,0 +1,6 @@
+id	status	author	created	target
+0d0e0f10	open	ann�[2J�]0;pwned�	2026-12-15T10:00:00Z	h1�XYWH=1%,2%
+    line one�]52;cGV3cw==�line two�OVERWRITE
+
+0d0e0f11	open	�reversed	2026-12-15T10:01:00Z	p:nth-of-type(1)
+    plain

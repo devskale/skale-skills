@@ -5,7 +5,7 @@ description: "Explain or present with the smallest view that makes the point —
 license: MIT
 compatibility: "python3 for the full gate suite; curl for share"
 metadata:
-  version: "1.16.0"
+  version: "1.16.1"
 ---
 
 # visualize — one self-contained HTML for any set of things
