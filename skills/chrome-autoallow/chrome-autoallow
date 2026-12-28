@@ -34,9 +34,15 @@
 #   CHROME_AUTOALLOW_IDLE_SECS  idle self-stop, timer resets on click (default 600)
 #   CHROME_DEVTOOLS_MCP_BIN   run this chrome-devtools-mcp binary instead of npx
 #   CHROME_DEVTOOLS_MCP_REFRESH_DAYS  refresh a cached copy older than N days (default 7)
+#   CHROME_AUTOALLOW_OSASCRIPT  the watcher binary (default: osascript) — test seam
+#
+# arming can FAIL: no osascript (not macOS), or the watcher dies at once because
+# the app that started it may not control System Events / has no Accessibility.
+# `arm` alone exits 1. `run` still starts the server and says so on stderr —
+# without its watcher the consent dialog needs a hand click.
 set -u
 
-VERSION="1.1.0"
+VERSION="1.1.1"
 
 # ── launcher meta: symlink resolution + --update/--selfcheck (skale-skills contract) ──
 SELF="${BASH_SOURCE[0]}"
@@ -96,12 +102,25 @@ watcher_alive() {
   ps -p "$pid" -o comm= 2>/dev/null | grep -q "osascript"   # loud-ok: vanished pid = not armed
 }
 
+watcher_running() {  # <pid> → rc 0 while the process lives (a zombie does not count)
+  kill -0 "$1" 2>/dev/null || return 1
+  [ "$(ps -p "$1" -o stat= 2>/dev/null | tr -d ' ')" != "Z" ]   # loud-ok: vanished pid = not running
+}
+
 arm() {
   # run mode (parent bound): always spawn a fresh watcher so the
   # wrapper<->watcher binding stays 1:1; standalone arm is idempotent.
   if [ -z "${CHROME_AUTOALLOW_PARENT_PID:-}" ] && watcher_alive; then
     echo "already armed (pid $(cat "$PIDFILE"))" >&2
     return 0
+  fi
+  local osa="${CHROME_AUTOALLOW_OSASCRIPT:-osascript}"
+  # The watcher IS osascript (System Events UI scripting) — without it there is
+  # nothing to arm. This used to spawn "osascript: command not found" in the
+  # background and print "armed" anyway (found 2026-12-15, Linux).
+  if ! command -v "$osa" >/dev/null 2>&1; then
+    echo "✗ cannot arm: $osa not found — the watcher needs macOS (System Events). NOT armed." >&2
+    return 1
   fi
   local proc title button maxsecs idlesecs parent
   parent="${CHROME_AUTOALLOW_PARENT_PID:-}"
@@ -110,7 +129,7 @@ arm() {
   button="${CHROME_AUTOALLOW_BUTTON:-Allow}"
   maxsecs="${CHROME_AUTOALLOW_MAXSECS:-21600}"
   idlesecs="${CHROME_AUTOALLOW_IDLE_SECS:-600}"
-  osascript - "$parent" "$proc" "$title" "$button" "$maxsecs" "$LOGFILE" "$idlesecs" >>"$LOGFILE" 2>&1 <<'APPLESCRIPT' &
+  "$osa" - "$parent" "$proc" "$title" "$button" "$maxsecs" "$LOGFILE" "$idlesecs" >>"$LOGFILE" 2>&1 <<'APPLESCRIPT' &
 on run argv
   set parentPID to item 1 of argv
   set procName to item 2 of argv
@@ -119,6 +138,21 @@ on run argv
   set maxSecs to (item 5 of argv) as integer
   set logFile to item 6 of argv
   set idleSecs to (item 7 of argv) as integer
+  -- Access probe. Without it every System Events call below fails inside its
+  -- try block and the watcher idles out after 600 s looking armed while nothing
+  -- can ever be clicked (found 2026-12-15). Stop at once, with the reason.
+  try
+    tell application "System Events" to set uiEnabled to UI elements enabled
+  on error errMsg
+    set stamp to do shell script "date '+%Y-%m-%dT%H:%M:%S'"
+    do shell script "echo " & quoted form of (stamp & " watcher stopped: no access to System Events (" & errMsg & ") — the app that started the watcher may not control it") & " >> " & quoted form of logFile
+    return
+  end try
+  if uiEnabled is false then
+    set stamp to do shell script "date '+%Y-%m-%dT%H:%M:%S'"
+    do shell script "echo " & quoted form of (stamp & " watcher stopped: Accessibility is off for the app that started the watcher (System Events: UI elements enabled = false)") & " >> " & quoted form of logFile
+    return
+  end if
   set endEpoch to ((do shell script "date +%s") as integer) + maxSecs
   set lastEvent to (do shell script "date +%s") as integer
   set stopReason to "idle timeout (" & idleSecs & "s without dialog)"
@@ -187,6 +221,16 @@ on run argv
 end run
 APPLESCRIPT
   local wpid=$!
+  # First breath: a watcher that dies at once (no Accessibility, no Automation
+  # consent, a broken script) must not be reported as armed. The script logs its
+  # reason before it exits — surface that line instead of a bare pid.
+  sleep 0.5
+  if ! watcher_running "$wpid"; then
+    local last
+    last="$(tail -n 1 "$LOGFILE" 2>/dev/null)"   # loud-ok: no log yet = nothing to show
+    echo "✗ watcher died at start — NOT armed. ${last:-Log: $LOGFILE}" >&2
+    return 1
+  fi
   echo "$wpid" >"$PIDFILE"
   # stderr on purpose: in run mode stdout is the MCP protocol channel
   echo "armed (watcher pid $wpid, process '$proc', idle-stop ${idlesecs}s, deadline ${maxsecs}s)" >&2
@@ -240,12 +284,15 @@ case "${1:-}" in
         server="${CHROME_DEVTOOLS_MCP_BIN:-$(cached_mcp_bin)}"
         [ -n "$server" ] || server="npx -y chrome-devtools-mcp@latest (no cached copy yet)"
         if command -v npx >/dev/null 2>&1; then fallback="npx"; else fallback="NONE — install node/npx"; fi
+        osa="${CHROME_AUTOALLOW_OSASCRIPT:-osascript}"
+        if command -v "$osa" >/dev/null 2>&1; then watcher_bin="$(command -v "$osa")"; else watcher_bin="NONE — not macOS; the watcher cannot run here"; fi
         echo "chrome-autoallow v$VERSION"
         echo "  dir:      $SKILL_DIR"
         echo "  last:     $last"
         echo "  server:   $server"
         echo "  fallback: $fallback"
         echo "  watcher:  $(status | head -1)"
+        echo "  osascript: $watcher_bin"
         exit 0
         ;;
 esac
@@ -280,7 +327,11 @@ case "$cmd" in
     shift
     CHROME_AUTOALLOW_PARENT_PID="$$"
     export CHROME_AUTOALLOW_PARENT_PID
-    arm "$@"
+    if ! arm "$@"; then
+      # The server still starts — without its watcher the consent dialog needs a
+      # hand click. Loud, because auto-clicking is the one thing this wrapper is for.
+      echo "chrome-autoallow: ✗ watcher NOT armed (see the line above) — the 'Allow remote debugging?' dialog must be clicked by hand" >&2
+    fi
     SERVER_PID=""
     cleanup() {
       [ -n "$SERVER_PID" ] && kill "$SERVER_PID" 2>/dev/null   # loud-ok: child already gone

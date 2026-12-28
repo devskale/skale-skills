@@ -1,14 +1,16 @@
 #!/usr/bin/env bash
 # chrome-autoallow test suite — offline and hermetic: no Chrome window is touched.
-# The watcher is started against a process name that does not exist, so it can only
-# idle out; its pid/log files live under a private TMPDIR. The real click is covered
-# by the live MCP spawn, not here.
+# [5]/[6] need the real osascript (macOS): the watcher is started against a process
+# name that does not exist, so it can only idle out; pid/log live under a private
+# TMPDIR. [7b]–[7d] swap the watcher binary for stubs and run on every OS. The real
+# click is covered by the live MCP spawn, not here.
 set -u
 
 cd "$(dirname "${BASH_SOURCE[0]}")/../../skills/chrome-autoallow" || exit 1
 
 PASS=0
 FAIL=0
+WARN=0
 assert() {
     if eval "$2" >/dev/null 2>&1; then
         PASS=$((PASS + 1))
@@ -45,6 +47,7 @@ assert "bash -n install.sh"           "bash -n install.sh"
 if command -v shellcheck >/dev/null 2>&1; then
     assert "shellcheck -S error"      "shellcheck -S error chrome-autoallow install.sh"
 else
+    WARN=$((WARN + 1))
     echo "  WARN: shellcheck not installed — skipped"
 fi
 echo ""
@@ -94,6 +97,7 @@ if [ -x /usr/bin/osascript ]; then
     "$L" disarm >"$TMP/disarm.out" 2>&1
     assert "disarm → watcher gone"         "\"$L\" status | grep -q 'not armed'"
 else
+    WARN=$((WARN + 1))
     echo "  WARN: no osascript — watcher roundtrip skipped"
 fi
 echo ""
@@ -110,12 +114,17 @@ if [ -x /usr/bin/osascript ]; then
     fi
     assert "run: watcher disarmed on exit" "\"$L\" status | grep -q 'not armed'"
 else
+    WARN=$((WARN + 1))
     echo "  WARN: no osascript — run roundtrip skipped"
 fi
 echo ""
 
 echo "[7] run: no binary and no npx → honest exit 127..."
-env -i HOME="$HOME" TMPDIR="$TMP" PATH=/usr/bin:/bin \
+# PATH holds bash and nothing else. /usr/bin:/bin was assumed npx-free, but a distro
+# nodejs ships /usr/bin/npx: the launcher then really ran chrome-devtools-mcp@latest
+# and the suite went red (found 2026-12-15, Ubuntu).
+mkdir -p "$TMP/bin"; ln -s "$(command -v bash)" "$TMP/bin/bash"
+env -i HOME="$HOME" TMPDIR="$TMP" PATH="$TMP/bin" \
     CHROME_AUTOALLOW_PROCESS="$CHROME_AUTOALLOW_PROCESS" CHROME_DEVTOOLS_MCP_BIN=/nonexistent \
     "$L" run --version >"$TMP/run2.out" 2>"$TMP/run2.err"
 rc=$?
@@ -125,6 +134,49 @@ else
     FAIL=$((FAIL + 1))
     echo "  FAIL: expected exit 127 + 'npx not found', got rc=$rc stderr=$(head -c 120 "$TMP/run2.err")" >&2
 fi
+assert "no osascript on PATH: run says the watcher is NOT armed" "grep -q 'watcher NOT armed' \"$TMP/run2.err\""
+assert "no watcher was spawned"                                  "[ ! -f \"$TMP/chrome-autoallow.pid\" ]"
+echo ""
+
+echo "[7b] arm fails loudly when no watcher can run..."
+# CHROME_AUTOALLOW_OSASCRIPT swaps the watcher binary, so these paths run on every OS.
+# The real watcher logs its reason (Accessibility, Automation) before it exits. A sh
+# stub also sees the "-" as $1 — the log path is $7 here, where osascript hands it out as item 6.
+printf '%s\n' '#!/bin/sh' 'cat >/dev/null 2>&1' \
+    'echo "2026-01-01T00:00:00 watcher stopped: Accessibility is off (stub)" >> "$7"' 'exit 3' > "$TMP/osascript-dead"
+printf '%s\n' '#!/bin/sh' 'cat >/dev/null 2>&1' 'trap "kill \$child 2>/dev/null; exit 0" TERM' \
+    'sleep 5 &' 'child=$!' 'wait "$child"' > "$TMP/osascript-alive"
+chmod +x "$TMP/osascript-dead" "$TMP/osascript-alive"
+"$L" disarm >/dev/null 2>&1
+CHROME_AUTOALLOW_OSASCRIPT="$TMP/osascript-dead" "$L" arm >"$TMP/arm2.out" 2>"$TMP/arm2.err"; rc=$?
+assert "arm: watcher dying at start → exit 1"        "[ \$rc -eq 1 ]"
+assert "arm: says NOT armed"                         "grep -q 'died at start — NOT armed' \"$TMP/arm2.err\""
+assert "arm: surfaces the watcher's own log line"    "grep -q 'Accessibility is off (stub)' \"$TMP/arm2.err\""
+assert "arm: nothing on stdout"                      "[ ! -s \"$TMP/arm2.out\" ]"
+assert "arm: no pidfile written"                     "[ ! -f \"$TMP/chrome-autoallow.pid\" ]"
+assert "status: not armed after a failed arm"        "\"$L\" status | grep -q 'not armed'"
+env CHROME_AUTOALLOW_OSASCRIPT=/nonexistent/osascript "$L" arm >"$TMP/arm3.out" 2>"$TMP/arm3.err"; rc=$?
+assert "arm: no osascript → exit 1"                  "[ \$rc -eq 1 ]"
+assert "arm: no osascript says why"                  "grep -q 'cannot arm: .*osascript not found' \"$TMP/arm3.err\""
+assert "--selfcheck names the missing osascript"     "\"$L\" --selfcheck | grep -q 'osascript: NONE'"
+echo ""
+
+echo "[7c] run still starts the server when the watcher cannot be armed..."
+env CHROME_AUTOALLOW_OSASCRIPT="$TMP/osascript-dead" CHROME_DEVTOOLS_MCP_BIN=/bin/echo "$L" run --autoConnect --channel=beta >"$TMP/run3.out" 2>"$TMP/run3.err"
+rc=$?
+assert "run: server exit code passes through (0)"    "[ \$rc -eq 0 ]"
+assert "run: stdout is the server's alone"           "[ \"\$(cat \"$TMP/run3.out\")\" = \"--autoConnect --channel=beta\" ]"
+assert "run: says the watcher is NOT armed"          "grep -q 'watcher NOT armed' \"$TMP/run3.err\""
+echo ""
+
+echo "[7d] arm → status → disarm with a living (stubbed) watcher..."
+CHROME_AUTOALLOW_OSASCRIPT="$TMP/osascript-alive" "$L" arm >"$TMP/arm4.out" 2>"$TMP/arm4.err"; rc=$?
+assert "arm: living watcher → exit 0, nothing on stdout" "[ \$rc -eq 0 ] && [ ! -s \"$TMP/arm4.out\" ]"
+assert "arm: reports armed"                          "grep -q '^armed (watcher pid' \"$TMP/arm4.err\""
+assert "status: armed"                               "\"$L\" status | grep -q '^armed (pid'"
+"$L" disarm >"$TMP/disarm2.out" 2>"$TMP/disarm2.err"
+assert "disarm: stops the stubbed watcher"           "grep -q '^disarmed' \"$TMP/disarm2.err\""
+assert "status: not armed after disarm"              "\"$L\" status | grep -q 'not armed'"
 echo ""
 
 echo "[8] install.sh contract..."
@@ -137,6 +189,6 @@ echo ""
 rm -rf "$TMP"
 
 echo "==============================="
-echo "  PASS: $PASS   FAIL: $FAIL"
+echo "  PASS: $PASS   FAIL: $FAIL   WARN: $WARN"
 echo "==============================="
 [ "$FAIL" -eq 0 ] && exit 0 || exit 1

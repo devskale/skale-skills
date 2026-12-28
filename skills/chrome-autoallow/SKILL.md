@@ -5,7 +5,7 @@ description: "Bash skill — chrome-devtools-mcp entrypoint that auto-clicks Chr
 license: MIT
 compatibility: "macOS only (AppleScript + System Events Accessibility); Chrome 144+; node/npx or a cached chrome-devtools-mcp"
 metadata:
-  version: "1.1.0"
+  version: "1.1.1"
 ---
 
 # chrome-autoallow — unblock the Chrome DevTools MCP
@@ -15,6 +15,15 @@ Nobody clicks it → every connect fails with `404` on `/json/version`. This wra
 MCP entrypoint: it arms an Accessibility watcher when the server spawns and presses **Allow**
 in exactly that dialog — nothing else. No daemon: the watcher dies with the server, on idle
 (10 min), when Chrome is gone for 30 s, or after 6 h.
+
+## What auto-clicking costs
+
+While the watcher is armed it presses **Allow** whenever that dialog appears on this
+machine — it cannot tell your MCP server from any other local process that raises it. CDP
+on your real profile reaches cookies and sessions; that is why Chrome asks a human, and
+this wrapper answers for you. Hence: armed only while the server runs (≤ 6 h, dies on
+idle), never a permanent daemon, and `chrome-autoallow disarm` once a session is done on a
+machine others can reach.
 
 ## Quick Start
 
@@ -67,6 +76,10 @@ Run it as a CLI via bash — it is not an MCP tool.
 - **Watcher env:** `CHROME_AUTOALLOW_PROCESS|TITLE|BUTTON|MAXSECS|IDLE_SECS` (title and
   button default to Chrome's English UI).
 - It presses **Allow** only inside a sheet titled „Allow remote debugging?“ — never another dialog.
+- **Arming can fail, loudly.** No `osascript` (not macOS), or the watcher dies at start
+  because the app that launched it has no Accessibility / may not control System Events:
+  `arm` alone exits 1 and prints the watcher's reason. `run` still starts the server and
+  says so on stderr — click the dialog by hand. `chrome-autoallow --selfcheck` shows both.
 
 ## References
 
