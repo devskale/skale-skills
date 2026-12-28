@@ -14,7 +14,7 @@ import json
 import os
 import re
 import sys
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional
 
@@ -206,13 +206,13 @@ def scan_extensions_dir(dir_path: str) -> list[Extension]:
         if entry.name.startswith(".") or entry.name == "node_modules":
             continue
         if entry.is_file() and entry.suffix == ".ts":
-            desc = truncate(read_first_line(entry))
+            desc = truncate(read_code_description(entry))
             name = entry.stem
             results.append(Extension(name=name, description=desc, local_path=str(entry)))
         elif entry.is_dir():
             index = entry / "index.ts"
             if index.is_file():
-                desc = truncate(read_first_line(index))
+                desc = truncate(read_code_description(index))
                 results.append(Extension(name=entry.name, description=desc, local_path=str(entry)))
     return results
 
@@ -611,10 +611,12 @@ def render_index(
             if isinstance(pkg, dict):
                 src = pkg.get("source", "?")
                 parts = []
+                # These arrays are the package's FILTER entries (plain, +, -, !) —
+                # "16 skills" for a package with 15 skills counted excludes, not skills.
                 if pkg.get("skills"):
-                    parts.append(f"{len(pkg['skills'])} skills")
+                    parts.append(f"skills filter: {len(pkg['skills'])} entries")
                 if pkg.get("extensions"):
-                    parts.append(f"{len(pkg['extensions'])} extensions")
+                    parts.append(f"extensions filter: {len(pkg['extensions'])} entries")
                 label = f"{src} ({', '.join(parts)})" if parts else src
             else:
                 label = str(pkg)
