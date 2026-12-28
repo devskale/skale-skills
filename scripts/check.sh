@@ -76,10 +76,17 @@ fi
 banner "JSON files (strict — pi dies on invalid package.json)"
 # Vorfall 2026-10-06: trailing comma in package.json nach einem Hand-Edit brach
 # jeden pi-Start (JSON.parse im ResourceLoader). Jede ge-trackte .json strikt parsen.
+# Ten weeks this loop printed "FAIL: invalid JSON" while the gate ended with
+# RESULT: PASS — json_bad was never mapped to FAIL (found 2026-12-15). A FAIL
+# message sets FAIL=1 on its own line; tests/loud-failures [5] keeps it so.
+# Untracked files count too (like the status-leak check below): a new fixture is
+# invisible to `git ls-files` until staged, so the gate was green over a file that
+# turned it red the moment it was committed (same day, visualize comments fixture).
 json_bad=0
 while IFS= read -r jf; do
-    python3 -c "import json,sys; json.load(open(sys.argv[1]))" "$jf" 2>/dev/null || { echo "  FAIL: invalid JSON: $jf" >&2; json_bad=1; }
-done < <(git ls-files '*.json')
+    err=$(python3 -c "import json,sys; json.load(open(sys.argv[1]))" "$jf" 2>&1) \
+        || { echo "  FAIL: invalid JSON: $jf — $(printf '%s\n' "$err" | tail -n 1)" >&2; json_bad=1; FAIL=1; }
+done < <(git ls-files '*.json'; git ls-files --others --exclude-standard '*.json')
 [ "$json_bad" -eq 0 ] && echo "ok"
 
 banner "Skill metadata (description hygiene)"
@@ -162,9 +169,10 @@ banner "Docs integrity (dead links, orphans)"
 if bash tests/docs/test.sh; then echo "ok"; else FAIL=1; echo "FAIL: docs" >&2; fi
 
 banner "Rodney skill (pure tier: structure, docs, drift, registry — no browser)"
-# 54 asserts, ~1s, zero Chrome. In the gate since 2026-12-06: the GENERATED
+# ~54 asserts, ~1s, zero Chrome. In the gate since 2026-12-06: the GENERATED
 # registry.md drifted through five releases because the only test that checks it
-# lived in the CI-only live suite. The live tier (Chrome) stays --full + LIVE_OK=1.
+# needs Chrome — and no runner may start Chrome on a machine someone is working
+# on (this repo has no CI). The live tier runs only with LIVE_OK=1.
 if RODNEY_SUITE=pure bash tests/rodney/test.sh >/tmp/check-rodney.log 2>&1; then
     echo "ok ($(grep -hoE 'Passed: *[0-9]+' /tmp/check-rodney.log | tail -1))"
 else

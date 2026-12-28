@@ -16,8 +16,22 @@
 set -u
 
 REPO_DIR="$(cd "$(dirname "$0")/.." && pwd)"
-FARM="$REPO_DIR/.clones"
+# PLAYGROUND_FARM: Seam für die Suite (Scratch-Farm statt der echten .clones/).
+FARM="${PLAYGROUND_FARM:-$REPO_DIR/.clones}"
 WATCHLIST="$REPO_DIR/watchlist.jsonl"
+
+# Ein Clone-Name ist ein reiner Verzeichnisname. Er landet in "$FARM/$name" — in
+# cmd_clean hinter einem rm -rf: '../skills' wäre skills/ im Repo, '../..' plus
+# Name alles darunter (gefunden 2026-12-15; gleiche Regel wie issues für
+# Projekt-Namen). rm selbst verweigert nur Pfade, die auf '..' ENDEN.
+bad_clone_name() {  # <name> → rc 0 wenn ungültig (Meldung auf stderr)
+    case "$1" in
+        .|..)      echo "error: '$1' ist kein Clone-Name — würde die Farm verlassen ($FARM)" >&2; return 0 ;;
+        */*|*" "*) echo "error: ungültiger Clone-Name '$1' (kein Pfad, keine Leerzeichen)" >&2; return 0 ;;
+        -*)        echo "error: ungültiger Clone-Name '$1' (führender Bindestrich)" >&2; return 0 ;;
+        *)         return 1 ;;
+    esac
+}
 
 # Status aus der watchlist (oder "—" wenn nicht geführt)
 wl_status() {
@@ -100,6 +114,7 @@ cmd_list() {
 cmd_play() {
     local name="${1:-}"
     [ -z "$name" ] && { echo "usage: playground.sh play <clone-name>" >&2; exit 2; }
+    bad_clone_name "$name" && exit 2
     local d="$FARM/$name"
     [ -d "$d" ] || { echo "error: kein Clone '$name' in $FARM" >&2; exit 1; }
     local first; first=$(clone_main_skill "$d" "$name")
@@ -144,11 +159,16 @@ cmd_doctor() {
 cmd_clean() {
     local name="${1:-}"
     [ -z "$name" ] && { echo "usage: playground.sh clean <clone-name>" >&2; exit 2; }
+    bad_clone_name "$name" && exit 2
     local d="$FARM/$name"
     [ -d "$d" ] || { echo "error: kein Clone '$name'" >&2; exit 1; }
     echo "Strays, die nach $d zeigen (bitte selbst entfernen falls listed):"
     cmd_doctor | grep -F "$d" || echo "  (keine)"
-    rm -rf "$d"
+    # ohne trailing slash: ein Symlink-Clone verliert nur den Link, nie sein Ziel
+    if ! rm -rf "$d"; then
+        echo "✗ $d konnte nicht entfernt werden" >&2
+        exit 1
+    fi
     echo "✓ $d entfernt. Verdict in watchlist.jsonl pflegen (falls noch offen)."
 }
 
