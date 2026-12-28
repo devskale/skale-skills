@@ -8,7 +8,7 @@ different ways**.
 |--------|-------|----------|---------------|
 | [`docs/ideas.md`](docs/ideas.md) → `docs/*.md` | **Idea** — a well-developed issue | No | Rationale, alternatives, decision already made |
 | [`under-review/`](under-review/) | **Under review** — built, decision open | No | Implemented but unshipped skills/extensions |
-| [`deprecated/`](deprecated/), [`deprecated/`](deprecated/) | **Deprecated** — finished, retired | No | Retired code kept for archaeology |
+| [`deprecated/`](deprecated/) | **Deprecated** — finished, retired | No | Retired skills and tools, kept for archaeology |
 
 The difference that matters:
 
@@ -18,31 +18,36 @@ The difference that matters:
 - **Under review** is real code with tests, awaiting a shipping decision.
 - **Deprecated** is shipped-then-retired code, kept so the reasoning survives.
 
-## Why there are TWO deprecated folders
+## Why `deprecated/` sits outside `skills/`
 
-They look like a duplication and are not. The exclusion mechanics force the split:
+`package.json` → `pi.skills` is `["./skills"]`, and pi discovers `SKILL.md`
+**recursively** — everything under `skills/` is a candidate. Two readers walk that tree
+without reading the manifest: pi, and the open skills CLI (`npx skills add`).
 
-- **`deprecated/`** sits *inside* the `"./skills"` discovery glob, so pi would find
-  those `SKILL.md` files if it were not for the explicit `!deprecated/**` exclude in
-  `package.json` → `pi.skills`. Everything here **is a skill** and must stay excluded by
-  manifest (plus the redundant `!deprecated/**` entry in the user's `settings.json`).
-  pi discovers `SKILL.md` **recursively**, so the extra directory depth alone does *not*
-  hide them — the glob exclude is what actually does it. Use `!` (minimatch glob), never
-  `-` (exact match, silently ignores `**`).
+Until 2026-10-06 the archive lived at `skills/deprecated/`. That needed a
+`!skills/deprecated/**` exclude for pi, and retired skills still showed up as
+*installable* in `npx skills add devskale/skale-skills --list` (20 entries, including
+`todo` and `viewimg`). The move to top-level `deprecated/` ended both: **nothing in the
+archive sits in a discovery root, so nothing needs an exclude** — for pi, for `npx
+skills`, for zcode, for every agent.
 
-- **`deprecated/`** sits at the repo top level, **outside** `pi.skills` (`["./skills",
-  "./extensions/*.ts", "./prompts"]`), so it needs no exclusion at all. This is where
-  non-skill retirements live — e.g. `skiller/`, a Python CLI with no `SKILL.md`, which
-  could never live under `skills/` without being mistaken for (or promoted into) a skill.
+Consequences:
 
-Moving `skiller/` into `deprecated/` would put a `SKILL.md`-less directory inside a
-discovery root. Keep the split.
+- **Do not add an exclude for it.** `!deprecated/**` in the manifest or in a settings
+  filter matches nothing (the `./skills` glob never reaches the folder) and only
+  suggests a mechanism that does not exist. Entries pointing at `skills/deprecated/…`
+  in an older `settings.json` are harmless no-ops.
+- **Only live, installable skills go under `skills/`.** An unfinished one belongs in
+  `under-review/`, a finished one in `deprecated/` — the checklist is
+  [docs/deprecation.md](docs/deprecation.md).
+- **Non-skill retirements live there too** (`skiller/`, a Python CLI with no
+  `SKILL.md`): one archive for everything retired, whatever its shape.
 
 ## Invariants to preserve when adding or moving anything
 
-1. A new skill under `deprecated/` **must** still be covered by
-   `!deprecated/**` in `package.json` and by the settings filter — check
-   `scripts/skill-filter.sh list`.
+1. `skills/` holds live skills only. Retiring one moves it to `deprecated/` — nothing
+   else is needed, and nothing else should be added
+   ([docs/deprecation.md](docs/deprecation.md)).
 2. `tests/docs/test.sh` fails on `docs/` files no hub references. Sketches therefore need a
    row in `docs/ideas.md`; that page is the single hub for that folder (AGENTS.md links to
    the page, not to individual sketches, so the table does not grow there).

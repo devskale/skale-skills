@@ -458,17 +458,18 @@ Every skill must have `tests/<skill-name>/test.sh`. Test categories:
 | Code quality | Type hints, docstrings, no macOS-incompatible patterns |
 | File structure | Required files exist, dead files don't |
 | `.gitignore` | Covers `.venv/`, `.env`, `uv.lock`, `*.egg-info/`, `.last-update` |
-| Version alignment | `pyproject.toml` == `SKILL.md` |
+| Version alignment | every version carrier (`pyproject.toml`, `package.json`) == `SKILL.md` — gate: `tests/skill-metadata` |
 
-Live network tests must be **resilient** — warn, don't fail on flakiness:
+Live network tests must be **resilient** — warn, don't fail on flakiness. A network skip
+is a `WARN`, never a hidden `PASS`:
 
 ```bash
-RESULT=$(command "test" --flag 2>&1) || true
+RESULT=$(command "test" --flag 2>&1) || true   # capture only; the branches below decide
 if echo "$RESULT" | grep -q "expected"; then
     PASS=$((PASS + 1))
 else
-    echo "  WARN: no result (network?)"
-    PASS=$((PASS + 1))   # Don't FAIL on network issues
+    echo "  WARN: no result (network?)" >&2
+    WARN=$((WARN + 1))
 fi
 ```
 
@@ -505,10 +506,13 @@ bash scripts/lint.sh --lint     # Biome lint only
   (NOT the repo) — same `git clean -fdx` protection as `UV_PROJECT_ENVIRONMENT`.
 - **Type symlinks:** `scripts/lint.sh` recreates `node_modules/@earendil-works/*` and
   `node_modules/@types/node` from the installed pi package when missing or dangling,
-  and fails loudly when that package ships no `@types/node` (TS2688 otherwise).
+  and fails loudly when that package ships no `@types/node` (TS2688 otherwise). It finds
+  the package through the `pi` binary on `PATH` (symlink chain → package root);
+  `PI_PACKAGE` overrides, Homebrew and `npm root -g` are fallbacks.
 - **Biome config** is a correctness gate (unused imports/params/vars = errors),
   not a reformatter.
-- **Exit code** non-zero on any error — use it in CI or a pre-push hook.
+- **Exit code** non-zero on any error — the pre-push hook runs it (wired with
+  `git config core.hooksPath .githooks`).
 
 ## Content Validation Lessons (fetch-url)
 

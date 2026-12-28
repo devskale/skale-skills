@@ -47,6 +47,7 @@ image-slim, image-normalize, xmodel, skillbert, ladybird, stale-deps, model-upda
 | issues | `issues board/new/todo/…` | Cross-machine issue kanban (`.work/<project>/issues/`) |
 | pdf2mark | `pdf2mark <file.pdf>` | PDF → Markdown (pdfplumber, llamaparse fallback) |
 | improve-ux | `improve-ux discover/add/rate/ledger` | UI/UX improvement, curated reference sites |
+| skillbert | `skillbert list/enable/disable <name>` | pi skill enablement across global/project/package scopes — groups, `why`, `doctor`; `install <owner/repo>` adopts third-party skills (only on explicit user request) |
 
 Full install + activation + skill states: [docs/installation.md](docs/installation.md) ·
 dev loop (edit-here ≠ runs-there): [docs/development.md](docs/development.md) ·

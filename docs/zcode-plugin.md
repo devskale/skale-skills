@@ -113,12 +113,13 @@ zcode's discovery order — earlier locations take precedence and **shadow** sam
 
 Within a level `.zcode` is scanned before `.agents`; identity is the file path;
 same-named skills are all discovered but only the first loads. zcode has **no
-manifest exclusion** — `skills/deprecated/**` leaks into any root that contains
-it (including a `skills.roots` entry pointing at the pi package copy).
+manifest exclusion** — anything under a discovered root loads, including via a
+`skills.roots` entry pointing at the pi package copy. (That is one more reason the
+archive lives in top-level `deprecated/`, outside `skills/`.)
 
 **Consequence:** `./install.sh --agents` (→ `scripts/link-agents.sh`) symlinking
 selectively into `~/.agents/skills` covers zcode without `~/.zcode/skills`
-symlinks and keeps deprecated out. A leftover explicit `skills.roots` entry
+symlinks and keeps the archive out. A leftover explicit `skills.roots` entry
 shadows it (order #1) and should be removed after migrating.
 
 ## Install & precedence

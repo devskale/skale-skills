@@ -5,7 +5,7 @@ users — no manifest entry, no settings entry, nothing symlinked by the install
 
 > This folder is currently **empty**. It exists so the state has a name: a decided direction
 > goes to [`docs/ideas.md`](../docs/ideas.md), a retirement goes to
-> [`skills/deprecated/`](../deprecated/), and finished work lands as a PR.
+> [`deprecated/`](../deprecated/), and finished work lands as a PR.
 > See [LAYOUT.md](../LAYOUT.md) for how the three states differ.
 
 ## What "under review" means here
@@ -24,7 +24,8 @@ The bar for *moving it out*:
 - **Shipped** → PR to `main`, then it leaves this folder for `skills/` or `extensions/`.
 - **Not worth shipping** → the reasoning goes to `docs/ideas.md` (as a well-developed
   issue); the code is deleted.
-- **Finished but superseded** → `skills/deprecated/` with a row saying what replaced it.
+- **Finished but superseded** → `deprecated/` with a row in its `SKILLS-README.md` saying
+  what replaced it.
 
 ## Why a folder at all
 
