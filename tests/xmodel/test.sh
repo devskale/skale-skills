@@ -251,9 +251,18 @@ echo "[4] Extension loads in pi..."
 if command -v pi >/dev/null 2>&1; then
     # --no-extensions: the installed package copy also registers switch_model/read_image;
     # loading the repo copy on top would CONFLICT (duplicate tool names), so isolate it.
-    pi --no-extensions -e ./xmodel.ts -p "say hi" >"$TMP/load.out" 2>&1 || true
-    assert_soft "pi loads xmodel.ts (no parse error)" \
-        "! grep -qiE 'Failed to load extension|ParseError|cannot find module|conflicts with' $TMP/load.out"
+    # pi has no timeout of its own: an aborted model request leaves it running
+    # forever ("Request aborted", then no exit) and the suite hung with it (found
+    # 2026-12-15). A visible load error is a FAIL, an unfinished run a WARN.
+    lrc=0; timeout 60 pi --no-extensions -e ./xmodel.ts -p "say hi" >"$TMP/load.out" 2>&1 </dev/null || lrc=$?
+    if grep -qiE 'Failed to load extension|ParseError|cannot find module|conflicts with' "$TMP/load.out"; then
+        assert "pi loads xmodel.ts (no parse error)" "false"
+    elif [ "$lrc" -ne 0 ]; then
+        WARN=$((WARN + 1))
+        echo "  WARN: pi did not finish (rc=$lrc — provider unreachable or 60s timeout); round trip not verified"
+    else
+        assert_soft "pi loads xmodel.ts (no parse error)" "true"
+    fi
 else
     WARN=$((WARN + 1))
     echo "  WARN: pi not on PATH, skipped"

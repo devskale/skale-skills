@@ -41,9 +41,17 @@ echo ""
 echo "[3] Compiles standalone"
 if command -v pi >/dev/null 2>&1; then
     # --no-extensions isolates the repo copy from the installed package copy (name conflicts).
-    pi --no-extensions -e ./extensions/statusline.ts -p "say hi" >"$TMP/load.out" 2>&1 || true
-    assert "pi loads statusline.ts (no parse error)" \
-        "! grep -qiE 'Failed to load extension|ParseError|cannot find module|conflicts with' $TMP/load.out"
+    # pi has no timeout of its own: an aborted model request leaves it running
+    # forever ("Request aborted", then no exit) and the suite hung with it (found
+    # 2026-12-15). A visible load error is a FAIL, an unfinished run a WARN.
+    lrc=0; timeout 60 pi --no-extensions -e ./extensions/statusline.ts -p "say hi" >"$TMP/load.out" 2>&1 </dev/null || lrc=$?
+    if grep -qiE 'Failed to load extension|ParseError|cannot find module|conflicts with' "$TMP/load.out"; then
+        assert "pi loads statusline.ts (no parse error)" "false"
+    elif [ "$lrc" -ne 0 ]; then
+        warn "pi did not finish (rc=$lrc — provider unreachable or 60s timeout); round trip not verified"
+    else
+        assert "pi loads statusline.ts (no parse error)" "true"
+    fi
 else
     warn "pi not on PATH"
 fi
