@@ -50,9 +50,10 @@ USAGE = """usage: skillbert <command> [args]
   install <owner/repo> [--skill s]   adopt a third-party skill: npx skills add -g → ~/.agents/skills
     [--agent a] [--list]            list only shows what the repository offers
   rank                              usage ranking
-  share <name>                     expose a skill/group to Claude Code (symlink)
-  unshare <name>                   remove the share (symlink only)
-  shares                           list Claude Code shares
+  share <name> [--agent a]         expose a skill/group to another agent (symlink; default
+                                   claude-code; also codex, gemini-cli, cursor, copilot, pi-roam)
+  unshare <name> [--agent a]       remove the share (symlink only)
+  shares [--agent a]               list shares (every agent without a)
   doctor                            sanity: stale, duplicates, budget
   audit                             one-page management summary
   sources                           per-skill update path (package / upstream / local)

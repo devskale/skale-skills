@@ -56,6 +56,11 @@ AGENT_SKILLS: dict[str, Path] = {
     "gemini-cli": HOME / ".gemini" / "skills",
     "cursor": HOME / ".cursor" / "skills",
     "copilot": HOME / ".copilot" / "skills",
+    # Pi Roam scans ~/.config/pi/skills and ~/.agents/skills — never ~/.pi/agent/skills
+    # or packages (its prompt plugin: "Not read: pi's ~/.pi/agent/skills …, settings'
+    # paths, packages"). A pi-only skill does not exist for a Roam agent until it is
+    # shared here (issue pi-roam-agent-sees-no-skale-skills, 2026-12-28).
+    "pi-roam": HOME / ".config" / "pi" / "skills",
 }
 DEFAULT_SHARE_AGENT = "claude-code"  # the only actively used second agent here
 

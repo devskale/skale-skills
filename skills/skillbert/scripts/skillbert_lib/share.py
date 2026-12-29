@@ -2,7 +2,8 @@
 
 pi is the DEFAULT agent and owner of all skills (settings, groups, trial).
 Other agents (claude-code, codex, gemini-cli, cursor, copilot — vercel-labs
-naming) only ever receive symlink shares into their personal skills dir.
+naming — and pi-roam) only ever receive symlink shares into their personal
+skills dir.
 The symlink IS the share state — filesystem as source of truth, no config
 drift. unshare only ever removes symlinks that still point at our target,
 never real skill dirs, never foreign links.

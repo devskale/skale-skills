@@ -147,6 +147,32 @@ sb unshare agroup >/dev/null
 assert "foreign entries untouched" "[ -e '$FIX/.claude/skills/foreign' ]"
 assert "unshare unknown skill fails" "! sb unshare no-such-skill"
 
+# ── 11b. share --agent pi-roam ────────────────────────────────────────────
+# Pi Roam scans ~/.config/pi/skills and ~/.agents/skills — never ~/.pi/agent/skills
+# or packages — so a pi-only skill does not exist for a Roam agent until it is
+# shared there (issue pi-roam-agent-sees-no-skale-skills, 2026-12-28).
+sb share alpha --agent pi-roam >/dev/null
+assert "pi-roam share lands in ~/.config/pi/skills" "[ -L '$FIX/.config/pi/skills/alpha' ] && [ -f '$FIX/.config/pi/skills/alpha/SKILL.md' ]"
+assert "pi-roam share points at pi's real dir" "[ '$FIX/.config/pi/skills/alpha' -ef '$FIX/.pi/agent/skills/alpha' ]"
+sb share pkg-a --agent pi-roam >/dev/null
+assert "package skill is shareable to pi-roam" "[ -f '$FIX/.config/pi/skills/pkg-a/SKILL.md' ]"
+assert_grep "shares --agent pi-roam lists them" "pkg-a" "sb shares --agent pi-roam"
+assert_grep "shares (no agent) shows the pi-roam section" "\[pi-roam\]" "sb shares"
+assert_grep "re-share is idempotent (pi-roam)" "already shared" "sb share alpha --agent pi-roam"
+sb unshare alpha --agent pi-roam >/dev/null
+assert "pi-roam unshare removes the link, never the skill" "[ ! -e '$FIX/.config/pi/skills/alpha' ] && [ -e '$FIX/.config/pi/skills/pkg-a' ] && [ -f '$FIX/.pi/agent/skills/alpha/SKILL.md' ]"
+assert "unknown agent is refused" "! sb share alpha --agent no-such-agent"
+# a real dir of the same name in the Roam dir is never replaced
+mkdir -p "$FIX/.config/pi/skills/beta"
+echo mine > "$FIX/.config/pi/skills/beta/SKILL.md"
+assert "a real dir in the Roam dir is never replaced" "! sb share beta --agent pi-roam"
+assert "the real dir is intact" "grep -q mine '$FIX/.config/pi/skills/beta/SKILL.md'"
+ln -s /nonexistent/target "$FIX/.config/pi/skills/dead-roam-share"
+assert_grep "cleanup finds a dangling pi-roam share" "dangling-share" "sb cleanup"
+sb cleanup --apply >/dev/null
+assert "cleanup removed the dangling pi-roam share" "[ ! -e '$FIX/.config/pi/skills/dead-roam-share' ]"
+assert "cleanup kept the live pi-roam share" "[ -L '$FIX/.config/pi/skills/pkg-a' ]"
+
 # ── 12. cleanup: dangling claude shares ────────────────────────────────
 ln -s /nonexistent/target "$FIX/.claude/skills/dead-share"
 assert_grep "cleanup finds dangling agent share" "dangling-share" "sb cleanup"

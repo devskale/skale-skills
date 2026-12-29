@@ -48,6 +48,29 @@ that should not exist for pi at all.
 - Name collisions: first source in load order wins; the loser is skipped with a warning.
 - `disable-model-invocation: true` in frontmatter hides a skill from the system prompt (still loadable via `/skill:name`).
 
+## Pi Roam
+
+Pi Roam (Earendil's agent platform) has its **own** scan list. It does not read pi's
+`~/.pi/agent/skills`, settings paths or packages — its prompt plugin says so in as many words
+("Not read: pi's `~/.pi/agent/skills` and `~/.pi/agent/prompts`, settings' paths, packages, ignore
+files"; `apps/roam/plugins/prompt/skills-found.ts` in earendil-works/pi, read 2026-12-28):
+
+| Scope | Roam reads | pi reads |
+|---|---|---|
+| user | `~/.config/pi/skills`, `~/.agents/skills` | `~/.pi/agent/skills`, `~/.agents/skills`, packages |
+| project | the working folder's `.pi/skills`; `.agents/skills` from it up to the git root | the same |
+
+So everything pi loads from source #3 or #5 above does not exist for a Roam agent until it is
+shared: `skillbert share <name> --agent pi-roam` (one call per skill or group;
+`unshare <name> --agent pi-roam`, `shares --agent pi-roam`; `cleanup` sweeps dangling Roam shares
+like those of any other agent). Roam honours `disable-model-invocation: true` the way pi does —
+the skill is offered only when a person `@`mentions it — so MANUAL skills are worth sharing too.
+
+**Affected Roam builds (1.10.0, 1.11.0):** many *file-level* `SKILL.md` links made the server
+restart all its file watchers in a loop and freeze the app (earendil-works/pi#13542; fixed on
+`main` by sorting the followed links). Keep shares the way `share` makes them — a directory link
+at the top of `~/.config/pi/skills`, never single files — and an old build stays calm.
+
 ## Current must-have set (house policy)
 
 ```

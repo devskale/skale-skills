@@ -1,5 +1,21 @@
 ## Unreleased
 
+### skillbert 0.5.4 — `share --agent pi-roam`: Pi Roam sieht pi-only-Skills
+- Schließt `pi-roam-agent-sees-no-skale-skills`. Pi Roam liest `~/.config/pi/skills` und
+  `~/.agents/skills` — **nicht** `~/.pi/agent/skills`, Settings-Pfade oder Pakete
+  (`apps/roam/plugins/prompt/skills-found.ts`: „Not read: pi's `~/.pi/agent/skills` …, packages").
+  Ein Roam-Agent kannte `fetch-url`/`web-search` deshalb nicht einmal dem Namen nach, obwohl
+  die Bash-Befehle längst auf dem PATH lagen.
+- `pi-roam` ist Agent in der Share-Registry (`~/.config/pi/skills`): `skillbert share <name>
+  --agent pi-roam`, `unshare`/`shares --agent pi-roam`; `cleanup` fegt dangling Roam-Shares wie
+  die der anderen Agenten. Die USAGE nennt `--agent` erstmals. Keine neue Sync-Semantik — der
+  Symlink ist der Share, wie bei den übrigen Agenten.
+- Neu in `references/sources.md`: Roams Scan-Liste neben pi's, und die Vorgabe für alte Builds
+  (1.10.0/1.11.0): Share = Ordner-Link oben im Roam-Ordner, nie Einzeldatei-Links
+  (earendil-works/pi#13542 — Watcher-Loop, App fror).
+- Tests: 13 Asserts (Zielordner, echtes Ziel, Paket-Skill, idempotent, unshare nimmt nur den
+  Link, fremdes Realverzeichnis bleibt, Cleanup).
+
 ### 2026-12-28 — pi-MCP ist eingebaut: pi-mcp-adapter raus
 - **`pi-mcp-adapter` ist abgelöst — und schadet, wenn er noch installiert ist.** pi bringt MCP seit
   0.99.0 mit (1.12.0 verifiziert: `pi mcp list` → `drive: connected, 18 tools`): stdio + streamable
