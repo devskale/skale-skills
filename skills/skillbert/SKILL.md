@@ -4,7 +4,7 @@ description: "Manage pi skill enablement — list, enable, disable skills across
 license: MIT
 compatibility: "Python 3.11+ (uv), pi settings.json"
 metadata:
-  version: "0.5.4"
+  version: "0.5.5"
 ---
 
 # Skillbert
@@ -33,7 +33,9 @@ skillbert sources            # per-skill update path (package/upstream/local)
 skillbert update <name>      # update via the right path (pi update / npx skills)
   source-register <name> <url>            # register an upstream for a skill/group
 skillbert install <owner/repo> [--skill <s>] [--agent <a>] [--list]   # adopt a third-party skill
-skillbert share <name> [--agent <a>]   # symlink-share a skill/group into another agent's skills dir (unshare, shares likewise)
+skillbert share <name> [--agent <a>]   # symlink-share one skill/group into another agent's skills dir (unshare, shares likewise)
+skillbert sync [--agent <a>] [--dry-run]  # every skill pi loads into every agent (or one) it can't already see; stale shares go
+skillbert agents             # who reaches what of pi's skills, and what sync would do
 skillbert cleanup [--apply]  # sweep: dangling symlinks, stale patterns/counters, empty dirs
 skillbert recommend list    # curated interesting skills
   recommend add <n> [--type s] [--cat c] [--why "..."]
@@ -55,7 +57,7 @@ A group is a **subdirectory of a skills dir without its own SKILL.md** (e.g. `~/
 
 **pi is the default agent and owner** of all skills (settings, groups, trial). Other agents only ever receive symlink shares into their personal skills dir — filesystem as source of truth: the symlink IS the share state, no config drift. Both agents read the same files; `pi update --extensions` updates all shares at once.
 
-Agents (vercel-labs naming): `claude-code` (default for share), `codex`, `gemini-cli`, `cursor`, `copilot`, and `pi-roam` → `~/.config/pi/skills` — Roam reads that and `~/.agents/skills`, but neither `~/.pi/agent/skills` nor packages, so a pi-only skill needs `share <name> --agent pi-roam` to exist there ([sources.md](references/sources.md#pi-roam)). Groups link every member individually (agents load personal skills flat). `unshare` only ever removes symlinks pointing at our target — never real skill dirs, never foreign links. `cleanup` sweeps dangling shares in every agent dir.
+Agents: `claude-code` → `~/.claude/skills` (default), `codex`, `gemini-cli`, `cursor`, `copilot`, `pi-roam` → `~/.config/pi/skills`, `agy` (Antigravity) → `~/.gemini/config/skills` — where each reads and what it scans natively: [sources.md](references/sources.md#other-agents-where-they-read-and-sync). `sync` gives every agent each user-scope skill pi loads (ON and MANUAL) that it cannot already see, and drops shares pi no longer loads; re-run after `enable`/`disable`. Groups link every member individually (agents load personal skills flat). `unshare` only ever removes symlinks pointing at our target — never real skill dirs, never foreign links. `cleanup` sweeps dangling shares in every agent dir.
 
 ## Workflow: slim defaults, project opt-in
 

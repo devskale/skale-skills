@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import sys
+from dataclasses import dataclass
 from pathlib import Path
 
 HOME = Path.home()
@@ -47,20 +48,34 @@ STATE_FILE = STATE_DIR / "state.json"             # named groups, timed counters
 PARKING_DIR = STATE_DIR / "parking"                # parked skills: physically away from pi's sight
 TRIAL_DIR = HOME / ".agents" / "skills" / ".trial"  # sandbox: expired trials are DELETED
 
-# Agent registry (vercel-labs/skills naming): canonical name → personal skills dir.
-# pi is NOT in here — pi is the DEFAULT agent (owner of settings/groups/trial);
-# every other agent only ever receives symlink shares.
-AGENT_SKILLS: dict[str, Path] = {
-    "claude-code": HOME / ".claude" / "skills",
-    "codex": HOME / ".codex" / "skills",
-    "gemini-cli": HOME / ".gemini" / "skills",
-    "cursor": HOME / ".cursor" / "skills",
-    "copilot": HOME / ".copilot" / "skills",
-    # Pi Roam scans ~/.config/pi/skills and ~/.agents/skills — never ~/.pi/agent/skills
-    # or packages (its prompt plugin: "Not read: pi's ~/.pi/agent/skills …, settings'
-    # paths, packages"). A pi-only skill does not exist for a Roam agent until it is
-    # shared here (issue pi-roam-agent-sees-no-skale-skills, 2026-12-28).
-    "pi-roam": HOME / ".config" / "pi" / "skills",
+@dataclass(frozen=True)
+class AgentSkills:
+    """One agent's personal skills dir and the user-scope pi sources it scans by itself.
+
+    `reads` holds source labels as discovery.py and status.py emit them (`user:.agents`): a skill
+    pi loads from such a source is already visible to the agent and is never shared to it.
+    """
+
+    dir: Path
+    reads: frozenset[str] = frozenset()
+
+
+# Agent registry (vercel-labs/skills naming): canonical name → where the agent reads personal
+# skills, and what else it scans. pi is NOT in here — pi is the DEFAULT agent (owner of
+# settings/groups/trial); every other agent only ever receives symlink shares.
+# Where each agent reads, verified against its own documentation or code (sources.md):
+#   claude-code  ~/.claude/skills; project .claude/skills, --add-dir, plugins — not ~/.agents/skills
+#   pi-roam      ~/.config/pi/skills; also ~/.agents/skills (never ~/.pi/agent/skills or packages)
+#   agy          (Antigravity CLI) ~/.gemini/config/skills; <workspace>/.agents/skills
+#   codex, gemini-cli, cursor, copilot: dirs per the vercel-labs naming, not verified
+AGENT_SKILLS: dict[str, AgentSkills] = {
+    "claude-code": AgentSkills(HOME / ".claude" / "skills"),
+    "codex": AgentSkills(HOME / ".codex" / "skills"),
+    "gemini-cli": AgentSkills(HOME / ".gemini" / "skills"),
+    "cursor": AgentSkills(HOME / ".cursor" / "skills"),
+    "copilot": AgentSkills(HOME / ".copilot" / "skills"),
+    "pi-roam": AgentSkills(HOME / ".config" / "pi" / "skills", reads=frozenset({"user:.agents"})),
+    "agy": AgentSkills(HOME / ".gemini" / "config" / "skills"),
 }
 DEFAULT_SHARE_AGENT = "claude-code"  # the only actively used second agent here
 

@@ -30,7 +30,7 @@ def cmd_cleanup(apply: bool = False) -> None:
     Safety: never touches ON/MANUAL skills; removals only with --apply."""
     findings: list[tuple[str, str, bool]] = []  # (kind, detail, fixable)
     # 1. dangling symlinks (pi skill dirs + shares in every agent dir)
-    share_dirs = {d: "dangling-share" for d in AGENT_SKILLS.values()}
+    share_dirs = {a.dir: "dangling-share" for a in AGENT_SKILLS.values()}
     for d in (USER_PI_SKILLS, USER_AGENTS_SKILLS, *share_dirs):
         if not d.is_dir():
             continue

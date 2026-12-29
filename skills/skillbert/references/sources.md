@@ -48,28 +48,31 @@ that should not exist for pi at all.
 - Name collisions: first source in load order wins; the loser is skipped with a warning.
 - `disable-model-invocation: true` in frontmatter hides a skill from the system prompt (still loadable via `/skill:name`).
 
-## Pi Roam
+## Other agents: where they read, and `sync`
 
-Pi Roam (Earendil's agent platform) has its **own** scan list. It does not read pi's
-`~/.pi/agent/skills`, settings paths or packages — its prompt plugin says so in as many words
-("Not read: pi's `~/.pi/agent/skills` and `~/.pi/agent/prompts`, settings' paths, packages, ignore
-files"; `apps/roam/plugins/prompt/skills-found.ts` in earendil-works/pi, read 2026-12-28):
+Every other harness has its **own** scan list — none of them reads pi's `~/.pi/agent/skills`,
+settings paths or packages. What each reads, verified against its own documentation or code:
 
-| Scope | Roam reads | pi reads |
-|---|---|---|
-| user | `~/.config/pi/skills`, `~/.agents/skills` | `~/.pi/agent/skills`, `~/.agents/skills`, packages |
-| project | the working folder's `.pi/skills`; `.agents/skills` from it up to the git root | the same |
+| Agent | Personal skills dir (share target) | Also scans by itself | Verified |
+|---|---|---|---|
+| `claude-code` | `~/.claude/skills` | project `.claude/skills` up to the repo root, `--add-dir`, plugins — **not** `~/.agents/skills`; folder symlinks load | code.claude.com/docs/en/skills, 2026-12-29 |
+| `pi-roam` | `~/.config/pi/skills` | `~/.agents/skills`; project `.pi/skills` and `.agents/skills` up to the git root — "Not read: pi's `~/.pi/agent/skills` …, settings' paths, packages" | `apps/roam/plugins/prompt/skills-found.ts`, 2026-12-28 |
+| `agy` (Antigravity CLI) | `~/.gemini/config/skills` | `<workspace>/.agents/skills`; migrates from `.claude/skills`, `.gemini/skills`, `.cursor/skills`, `.agents/skills` | the binary's own text, 1.6.4, 2026-12-29 |
+| `codex`, `gemini-cli`, `cursor`, `copilot` | `~/.<agent>/skills` | not verified | vercel-labs/skills naming |
 
-So everything pi loads from source #3 or #5 above does not exist for a Roam agent until it is
-shared: `skillbert share <name> --agent pi-roam` (one call per skill or group;
-`unshare <name> --agent pi-roam`, `shares --agent pi-roam`; `cleanup` sweeps dangling Roam shares
-like those of any other agent). Roam honours `disable-model-invocation: true` the way pi does —
-the skill is offered only when a person `@`mentions it — so MANUAL skills are worth sharing too.
+`sync [--agent a] [--dry-run]` gives every registered agent (or one) a share for each
+**user-scope** skill pi loads — ON and MANUAL alike; Roam and Claude honour
+`disable-model-invocation: true` the way pi does — from a source it does not scan itself, and
+removes the shares of skills pi no longer loads. A real folder or a foreign link under a wanted
+name is left alone and said (`!`); a broken link under a wanted name is relinked. Re-run it after
+`enable`/`disable`; it is idempotent. `agents` shows, per agent, how much of pi's skills it
+reaches and what `sync` would do. Project skills are never synced: every harness reads its own
+project folders.
 
-**Affected Roam builds (1.10.0, 1.11.0):** many *file-level* `SKILL.md` links made the server
-restart all its file watchers in a loop and freeze the app (earendil-works/pi#13542; fixed on
-`main` by sorting the followed links). Keep shares the way `share` makes them — a directory link
-at the top of `~/.config/pi/skills`, never single files — and an old build stays calm.
+**Roam 1.10.0 and 1.11.0:** many *file-level* `SKILL.md` links made the server restart all its
+file watchers in a loop and freeze the app (earendil-works/pi#13542; fixed on `main` by sorting
+the followed links). Keep shares the way skillbert makes them — a directory link at the top of
+the agent's dir, never single files — and an old build stays calm.
 
 ## Current must-have set (house policy)
 

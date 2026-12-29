@@ -173,6 +173,51 @@ sb cleanup --apply >/dev/null
 assert "cleanup removed the dangling pi-roam share" "[ ! -e '$FIX/.config/pi/skills/dead-roam-share' ]"
 assert "cleanup kept the live pi-roam share" "[ -L '$FIX/.config/pi/skills/pkg-a' ]"
 
+# ── 11c. sync + agents: every agent gets every user-scope skill pi loads ────
+# pi's fixture state here: alpha, gamma, agroup/one, agroup/two, pkg-a on; beta, pkg-b off.
+sb group enable agroup >/dev/null
+sb enable alpha >/dev/null
+assert_grep "sync --dry-run says what it would add" "+ alpha" "sb sync --agent claude-code --dry-run"
+assert "sync --dry-run changes nothing" "[ ! -e '$FIX/.claude/skills/alpha' ]"
+sb sync --agent claude-code >/dev/null
+assert "claude gets every user-scope skill pi loads, flat" "[ -L '$FIX/.claude/skills/alpha' ] && [ -L '$FIX/.claude/skills/gamma' ] && [ -L '$FIX/.claude/skills/one' ] && [ -L '$FIX/.claude/skills/two' ] && [ -L '$FIX/.claude/skills/pkg-a' ]"
+assert "off skills are not shared" "[ ! -e '$FIX/.claude/skills/beta' ] && [ ! -e '$FIX/.claude/skills/pkg-b' ]"
+assert "a share points at pi's folder" "[ '$FIX/.claude/skills/pkg-a' -ef '$FIX/.pi/agent/git/github.com/devskale/skale-skills/skills/pkg-a' ]"
+assert_grep "a second sync finds alpha shared" "= alpha" "sb sync --agent claude-code"
+sb disable alpha >/dev/null
+OUT="$(sb sync --agent claude-code)"; echo "$OUT"
+assert "sync drops the share of a skill pi no longer loads" "echo \"\$OUT\" | grep -q -- '- alpha'"
+assert "the dropped share is gone" "[ ! -e '$FIX/.claude/skills/alpha' ]"
+sb enable alpha >/dev/null
+sb sync --agent claude-code >/dev/null
+# a wanted name that is taken by a real folder stays
+mkdir -p "$FIX/.gemini/config/skills/gamma"; echo mine > "$FIX/.gemini/config/skills/gamma/SKILL.md"
+assert_grep "agy: a taken name is said, not replaced" "! gamma" "sb sync --agent agy"
+assert "agy got the rest" "[ -L '$FIX/.gemini/config/skills/alpha' ] && [ -L '$FIX/.gemini/config/skills/one' ] && [ -L '$FIX/.gemini/config/skills/pkg-a' ]"
+assert "the real folder is intact" "grep -q mine '$FIX/.gemini/config/skills/gamma/SKILL.md'"
+# pi-roam scans ~/.agents/skills itself: those are never shared to it
+sb sync --agent pi-roam >/dev/null
+assert "pi-roam gets what it cannot see" "[ -L '$FIX/.config/pi/skills/alpha' ] && [ -L '$FIX/.config/pi/skills/pkg-a' ]"
+assert "pi-roam gets nothing it reads natively" "[ ! -e '$FIX/.config/pi/skills/gamma' ] && [ ! -e '$FIX/.config/pi/skills/one' ] && [ ! -e '$FIX/.config/pi/skills/two' ]"
+# a foreign link is never touched by sync; a broken share under a wanted name is relinked
+ln -s /nonexistent/target "$FIX/.claude/skills/foreign-link"
+ln -sfn /nonexistent/old "$FIX/.claude/skills/pkg-a"
+assert_grep "a broken share under a wanted name is relinked" "→ pkg-a" "sb sync --agent claude-code"
+assert "the relinked share resolves" "[ -f '$FIX/.claude/skills/pkg-a/SKILL.md' ]"
+assert "a foreign link survives sync" "[ -L '$FIX/.claude/skills/foreign-link' ]"
+rm -f "$FIX/.claude/skills/foreign-link"
+# a loose file is no folder skill: never linked, and the skills dir never as one skill
+printf -- '---\nname: loose\ndescription: "Loose."\n---\nBody.\n' > "$FIX/.pi/agent/skills/loose.md"
+sb sync --agent claude-code >/dev/null
+assert "a loose file is not shared, the skills dir never as one skill" "[ ! -e '$FIX/.claude/skills/loose' ] && ! sb shares --agent claude-code | grep -qE '/\.pi/agent/skills$'"
+sb sync >/dev/null
+assert "sync without --agent covers every registered agent" "[ -L '$FIX/.codex/skills/alpha' ] && [ -L '$FIX/.gemini/skills/alpha' ] && [ -L '$FIX/.cursor/skills/alpha' ] && [ -L '$FIX/.copilot/skills/alpha' ] && [ -L '$FIX/.gemini/config/skills/alpha' ]"
+OUT="$(sb agents)"; echo "$OUT"
+assert_grep "agents lists agy" "^agy " "echo \"\$OUT\""
+assert_grep "agents reports a taken name" "left alone" "echo \"\$OUT\""
+assert_grep "agents: the rest is up to date" "claude-code .*up to date" "echo \"\$OUT\""
+assert "sync refuses an unknown agent" "! sb sync --agent no-such-agent"
+
 # ── 12. cleanup: dangling claude shares ────────────────────────────────
 ln -s /nonexistent/target "$FIX/.claude/skills/dead-share"
 assert_grep "cleanup finds dangling agent share" "dangling-share" "sb cleanup"

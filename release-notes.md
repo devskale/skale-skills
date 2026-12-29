@@ -1,5 +1,24 @@
 ## Unreleased
 
+### skillbert 0.5.5 — `sync` + `agents`: jeder Harness sieht, was pi lädt (pi-roam, claude, agy)
+- Die Agent-Registry trägt jetzt Struktur statt nur einen Ordner: pro Agent, wo er persönliche
+  Skills liest und welche pi-Quellen er selbst scannt (`reads`). Neu: `agy` (Antigravity-CLI) →
+  `~/.gemini/config/skills`, belegt aus dem Binary-Text (1.6.4); `pi-roam` liest `~/.agents/skills`
+  selbst, `claude-code` laut code.claude.com/docs/en/skills **nicht**.
+- `skillbert sync [--agent a] [--dry-run]` bringt jedes Agentenverzeichnis in Einklang mit dem,
+  was pi lädt (User-Scope, ON und MANUAL): fehlende Shares dazu, Shares abgeschalteter Skills
+  weg, gebrochene Links unter einem gewollten Namen neu gesetzt. Echte Ordner und fremde Links
+  unter einem gewollten Namen bleiben und werden gesagt (`!`). Idempotent. Projekt-Skills werden
+  nie gesynct — jeder Harness liest seine eigenen Projektordner.
+- `skillbert agents`: eine Zeile pro Agent — Ordner, wie viel von pi's Skills er erreicht, was
+  `sync` täte.
+- Engine-Querschnitt auf jMacAir: `skillbert list` (enabled) = pi RPC `get_commands`, 20/20.
+- `references/sources.md`: Tabelle „Other agents: where they read" mit Verifikationsdatum je
+  Agent; Roam- und Claude-Verhalten bei `disable-model-invocation` gleich wie pi.
+- Tests: 22 Asserts (alle fünf ON-Skills flach in Claude, OFF-Skills nicht, Drop nach `disable`,
+  fremder Realordner bleibt, natives Lesen bei pi-roam, gebrochener Share neu gesetzt, fremder
+  Link bleibt, Loose-File nie verlinkt, `sync` ohne `--agent` überall, `agents`-Ausgabe).
+
 ### skillbert 0.5.4 — `share --agent pi-roam`: Pi Roam sieht pi-only-Skills
 - Schließt `pi-roam-agent-sees-no-skale-skills`. Pi Roam liest `~/.config/pi/skills` und
   `~/.agents/skills` — **nicht** `~/.pi/agent/skills`, Settings-Pfade oder Pakete
