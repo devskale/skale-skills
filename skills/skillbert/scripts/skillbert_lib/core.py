@@ -67,15 +67,17 @@ class AgentSkills:
 #   claude-code  ~/.claude/skills; project .claude/skills, --add-dir, plugins — not ~/.agents/skills
 #   pi-roam      ~/.config/pi/skills; also ~/.agents/skills (never ~/.pi/agent/skills or packages)
 #   agy          (Antigravity CLI) ~/.gemini/config/skills; <workspace>/.agents/skills
-#   codex, gemini-cli, cursor, copilot: dirs per the vercel-labs naming, not verified
+#   z-code       (ZCode app) ~/.zcode/skills; then ~/.agents/skills — a name in the first wins
+#   codex, cursor, copilot: dirs per the vercel-labs naming, not verified
+#   gemini-cli left in 0.5.6 (not in use; agy is the Gemini-family harness) — a test keeps it out
 AGENT_SKILLS: dict[str, AgentSkills] = {
     "claude-code": AgentSkills(HOME / ".claude" / "skills"),
     "codex": AgentSkills(HOME / ".codex" / "skills"),
-    "gemini-cli": AgentSkills(HOME / ".gemini" / "skills"),
     "cursor": AgentSkills(HOME / ".cursor" / "skills"),
     "copilot": AgentSkills(HOME / ".copilot" / "skills"),
     "pi-roam": AgentSkills(HOME / ".config" / "pi" / "skills", reads=frozenset({"user:.agents"})),
     "agy": AgentSkills(HOME / ".gemini" / "config" / "skills"),
+    "z-code": AgentSkills(HOME / ".zcode" / "skills", reads=frozenset({"user:.agents"})),
 }
 DEFAULT_SHARE_AGENT = "claude-code"  # the only actively used second agent here
 

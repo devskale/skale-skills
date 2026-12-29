@@ -211,7 +211,10 @@ printf -- '---\nname: loose\ndescription: "Loose."\n---\nBody.\n' > "$FIX/.pi/ag
 sb sync --agent claude-code >/dev/null
 assert "a loose file is not shared, the skills dir never as one skill" "[ ! -e '$FIX/.claude/skills/loose' ] && ! sb shares --agent claude-code | grep -qE '/\.pi/agent/skills$'"
 sb sync >/dev/null
-assert "sync without --agent covers every registered agent" "[ -L '$FIX/.codex/skills/alpha' ] && [ -L '$FIX/.gemini/skills/alpha' ] && [ -L '$FIX/.cursor/skills/alpha' ] && [ -L '$FIX/.copilot/skills/alpha' ] && [ -L '$FIX/.gemini/config/skills/alpha' ]"
+assert "sync without --agent covers every registered agent" "[ -L '$FIX/.codex/skills/alpha' ] && [ -L '$FIX/.cursor/skills/alpha' ] && [ -L '$FIX/.copilot/skills/alpha' ] && [ -L '$FIX/.gemini/config/skills/alpha' ] && [ -L '$FIX/.zcode/skills/alpha' ] && [ ! -e '$FIX/.gemini/skills' ]"
+# z-code reads ~/.agents/skills itself (its collectUserSkillCandidates: the first root's names win)
+assert "z-code gets nothing it reads natively" "[ ! -e '$FIX/.zcode/skills/gamma' ] && [ ! -e '$FIX/.zcode/skills/one' ] && [ ! -e '$FIX/.zcode/skills/two' ]"
+assert "gemini-cli stays out of the registry (tombstone)" "! sb share alpha --agent gemini-cli"
 OUT="$(sb agents)"; echo "$OUT"
 assert_grep "agents lists agy" "^agy " "echo \"\$OUT\""
 assert_grep "agents reports a taken name" "left alone" "echo \"\$OUT\""

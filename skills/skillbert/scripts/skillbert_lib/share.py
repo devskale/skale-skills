@@ -1,8 +1,8 @@
 """skillbert share: expose skills to other agents via symlink shares.
 
 pi is the DEFAULT agent and owner of all skills (settings, groups, trial).
-Other agents (claude-code, codex, gemini-cli, cursor, copilot — vercel-labs
-naming — plus pi-roam and agy) only ever receive symlink shares into their personal
+Other agents (claude-code, codex, cursor, copilot — vercel-labs
+naming — plus pi-roam, agy and z-code) only ever receive symlink shares into their personal
 skills dir. `sync` keeps a whole agent dir in line with what pi loads (sync.py).
 The symlink IS the share state — filesystem as source of truth, no config
 drift. unshare only ever removes symlinks that still point at our target,

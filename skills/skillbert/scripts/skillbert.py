@@ -52,7 +52,7 @@ USAGE = """usage: skillbert <command> [args]
     [--agent a] [--list]            list only shows what the repository offers
   rank                              usage ranking
   share <name> [--agent a]         expose a skill/group to another agent (symlink; default
-                                   claude-code; also codex, gemini-cli, cursor, copilot, pi-roam)
+                                   claude-code; also codex, cursor, copilot, pi-roam, agy, z-code)
   unshare <name> [--agent a]       remove the share (symlink only)
   shares [--agent a]               list shares (every agent without a)
   sync [[--agent a] [--dry-run]]  every agent (or one) gets every skill pi loads that it can't

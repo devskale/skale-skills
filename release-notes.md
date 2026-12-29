@@ -1,5 +1,14 @@
 ## Unreleased
 
+### skillbert 0.5.6 — Registry: z-code rein, gemini-cli raus
+- `z-code` (ZCode-App) → `~/.zcode/skills`; liest danach selbst `~/.agents/skills`, Namen aus dem
+  ersten Ordner gewinnen (`collectUserSkillCandidates` im App-Code, 4.2.3). `disable-model-invocation`
+  kennt es nicht: MANUAL-Skills werden dort wie jeder andere angeboten.
+- `gemini-cli` verlässt die Registry (hier nicht im Einsatz; agy ist der Gemini-Family-Harness).
+  Ein Tombstone-Assert in der Suite hält es draußen.
+- Tests: z-code bekommt nichts, was es selbst liest; `sync` ohne `--agent` deckt z-code und lässt
+  `~/.gemini/skills` in Ruhe.
+
 ### skillbert 0.5.5 — `sync` + `agents`: jeder Harness sieht, was pi lädt (pi-roam, claude, agy)
 - Die Agent-Registry trägt jetzt Struktur statt nur einen Ordner: pro Agent, wo er persönliche
   Skills liest und welche pi-Quellen er selbst scannt (`reads`). Neu: `agy` (Antigravity-CLI) →

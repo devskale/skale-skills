@@ -58,11 +58,17 @@ settings paths or packages. What each reads, verified against its own documentat
 | `claude-code` | `~/.claude/skills` | project `.claude/skills` up to the repo root, `--add-dir`, plugins — **not** `~/.agents/skills`; folder symlinks load | code.claude.com/docs/en/skills, 2026-12-29 |
 | `pi-roam` | `~/.config/pi/skills` | `~/.agents/skills`; project `.pi/skills` and `.agents/skills` up to the git root — "Not read: pi's `~/.pi/agent/skills` …, settings' paths, packages" | `apps/roam/plugins/prompt/skills-found.ts`, 2026-12-28 |
 | `agy` (Antigravity CLI) | `~/.gemini/config/skills` | `<workspace>/.agents/skills`; migrates from `.claude/skills`, `.gemini/skills`, `.cursor/skills`, `.agents/skills` | the binary's own text, 1.6.4, 2026-12-29 |
-| `codex`, `gemini-cli`, `cursor`, `copilot` | `~/.<agent>/skills` | not verified | vercel-labs/skills naming |
+| `z-code` (ZCode app) | `~/.zcode/skills` | `~/.agents/skills` — read after it, a name in `~/.zcode/skills` wins (`collectUserSkillCandidates`); `<workspace>/.zcode/skills`, `<workspace>/.agents/skills`; does not know `disable-model-invocation` | its own code, 4.2.3, 2026-12-29 |
+| `codex`, `cursor`, `copilot` | `~/.<agent>/skills` | not verified | vercel-labs/skills naming |
+
+`gemini-cli` was in the registry until 0.5.6 and left it: not in use here — `agy` is the
+Gemini-family harness. A test keeps it out.
 
 `sync [--agent a] [--dry-run]` gives every registered agent (or one) a share for each
 **user-scope** skill pi loads — ON and MANUAL alike; Roam and Claude honour
-`disable-model-invocation: true` the way pi does — from a source it does not scan itself, and
+`disable-model-invocation: true` the way pi does, z-code does not know the flag (agy: not
+verified), so MANUAL skills are offered there like any other — from a source it does not scan
+itself, and
 removes the shares of skills pi no longer loads. A real folder or a foreign link under a wanted
 name is left alone and said (`!`); a broken link under a wanted name is relinked. Re-run it after
 `enable`/`disable`; it is idempotent. `agents` shows, per agent, how much of pi's skills it

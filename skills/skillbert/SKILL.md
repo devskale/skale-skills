@@ -4,7 +4,7 @@ description: "Manage pi skill enablement — list, enable, disable skills across
 license: MIT
 compatibility: "Python 3.11+ (uv), pi settings.json"
 metadata:
-  version: "0.5.5"
+  version: "0.5.6"
 ---
 
 # Skillbert
@@ -57,7 +57,7 @@ A group is a **subdirectory of a skills dir without its own SKILL.md** (e.g. `~/
 
 **pi is the default agent and owner** of all skills (settings, groups, trial). Other agents only ever receive symlink shares into their personal skills dir — filesystem as source of truth: the symlink IS the share state, no config drift. Both agents read the same files; `pi update --extensions` updates all shares at once.
 
-Agents: `claude-code` → `~/.claude/skills` (default), `codex`, `gemini-cli`, `cursor`, `copilot`, `pi-roam` → `~/.config/pi/skills`, `agy` (Antigravity) → `~/.gemini/config/skills` — where each reads and what it scans natively: [sources.md](references/sources.md#other-agents-where-they-read-and-sync). `sync` gives every agent each user-scope skill pi loads (ON and MANUAL) that it cannot already see, and drops shares pi no longer loads; re-run after `enable`/`disable`. Groups link every member individually (agents load personal skills flat). `unshare` only ever removes symlinks pointing at our target — never real skill dirs, never foreign links. `cleanup` sweeps dangling shares in every agent dir.
+Agents: `claude-code` → `~/.claude/skills` (default), `codex`, `cursor`, `copilot`, `pi-roam` → `~/.config/pi/skills`, `agy` (Antigravity) → `~/.gemini/config/skills`, `z-code` (ZCode) → `~/.zcode/skills` — where each reads and what it scans natively: [sources.md](references/sources.md#other-agents-where-they-read-and-sync). `sync` gives every agent each user-scope skill pi loads (ON and MANUAL) that it cannot already see, and drops shares pi no longer loads; re-run after `enable`/`disable`. Groups link every member individually (agents load personal skills flat). `unshare` only ever removes symlinks pointing at our target — never real skill dirs, never foreign links. `cleanup` sweeps dangling shares in every agent dir.
 
 ## Workflow: slim defaults, project opt-in
 
