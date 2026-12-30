@@ -31,7 +31,7 @@ echo "  Verifying..."
 if "$LAUNCHER" board >/dev/null 2>&1; then
     echo "  ✓ issues works"
 else
-    echo "  NOTE issues board failed — no .handoff in cwd? Run from a repo with .handoff/ linked (issues init <project>)."
+    echo "  NOTE issues board failed — no board linked here? Run in your repo: issues init <project>"
 fi
 
 case ":$PATH:" in
