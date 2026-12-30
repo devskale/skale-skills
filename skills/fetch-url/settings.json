@@ -1,5 +1,14 @@
 {
   "tools": {
+    "direct": {
+      "platforms": [
+        "Darwin",
+        "Linux",
+        "Windows"
+      ],
+      "requires_install": false,
+      "notes": "Direct HTTP with Accept: text/markdown (Cloudflare Markdown-for-Agents, modern docs, raw .md / llms.txt) — zero third-party leak"
+    },
     "jina": {
       "platforms": [
         "Darwin",
@@ -77,7 +86,21 @@
         "Linux": "sudo apt-get install nodejs npm",
         "Windows": "Install from nodejs.org"
       },
-      "notes": "Local main-content extraction (Obsidian Web Clipper engine) via npx. Best on GitHub/docs/article pages. No JS rendering - JS-built pages fall through to the next tool"
+      "notes": "Local main-content extraction (Obsidian Web Clipper engine) via npx. First choice. JS-built pages fall through to render"
+    },
+    "render": {
+      "platforms": [
+        "Darwin",
+        "Linux",
+        "Windows"
+      ],
+      "requires_install": true,
+      "install": {
+        "Darwin": "brew install --cask google-chrome",
+        "Linux": "Install google-chrome or chromium",
+        "Windows": "Install Google Chrome"
+      },
+      "notes": "Local headless Chrome runs the page's scripts, defuddle extracts the content. For JS-built pages, no third party"
     },
     "api": {
       "platforms": [
@@ -93,110 +116,84 @@
   },
   "defaults": {
     "Darwin": [
-      "jina",
-      "markdown",
+      "defuddle",
       "w3m",
       "lynx",
-      "defuddle"
+      "render",
+      "jina",
+      "markdown",
+      "chawan"
     ],
     "Linux": [
-      "jina",
-      "markdown",
+      "defuddle",
       "w3m",
       "lynx",
-      "defuddle"
-    ],
-    "Windows": [
+      "render",
       "jina",
       "markdown",
-      "defuddle"
+      "chawan"
+    ],
+    "Windows": [
+      "defuddle",
+      "render",
+      "jina",
+      "markdown"
     ]
   },
   "fallback_order": [
+    "defuddle",
     "w3m",
     "lynx",
-    "defuddle",
+    "render",
     "jina",
     "markdown",
     "chawan"
   ],
   "site_tool_hints": {
+    "github.com": [
+      "defuddle"
+    ],
+    "wikipedia.org": [
+      "defuddle"
+    ],
     "reddit.com": [
       "w3m",
-      "lynx",
-      "jina",
-      "markdown"
+      "lynx"
     ],
     "www.reddit.com": [
       "w3m",
-      "lynx",
-      "jina",
-      "markdown"
+      "lynx"
     ],
     "old.reddit.com": [
       "w3m",
-      "lynx",
-      "jina",
-      "markdown"
+      "lynx"
     ],
     "news.ycombinator.com": [
       "w3m",
-      "lynx",
-      "jina"
-    ],
-    "wikipedia.org": [
-      "jina",
-      "defuddle",
-      "lynx",
-      "w3m",
-      "markdown"
-    ],
-    "en.wikipedia.org": [
-      "jina",
-      "defuddle",
-      "lynx",
-      "w3m",
-      "markdown"
-    ],
-    "github.com": [
-      "defuddle",
-      "jina",
-      "markdown"
-    ],
-    "docs.python.org": [
-      "defuddle",
-      "jina",
-      "w3m",
       "lynx"
-    ],
-    "developer.mozilla.org": [
-      "defuddle",
-      "jina",
-      "w3m",
-      "lynx"
-    ],
-    "medium.com": [
-      "jina",
-      "markdown",
-      "w3m"
     ],
     "stackoverflow.com": [
+      "defuddle",
       "markdown",
       "jina"
     ],
     "stackexchange.com": [
+      "defuddle",
       "markdown",
       "jina"
     ],
     "superuser.com": [
+      "defuddle",
       "markdown",
       "jina"
     ],
     "askubuntu.com": [
+      "defuddle",
       "markdown",
       "jina"
     ],
     "serverfault.com": [
+      "defuddle",
       "markdown",
       "jina"
     ],

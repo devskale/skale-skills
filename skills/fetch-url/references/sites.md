@@ -7,24 +7,26 @@ Tested tool rankings for popular sites.
 | Site | Best Tool | Fallback | Notes |
 |------|-----------|----------|-------|
 | Reddit | w3m | lynx, markdown | jina blocked |
-| StackOverflow | markdown | - | jina partial |
-| Hacker News | w3m | jina | w3m cleanest |
-| GitHub | defuddle | jina, markdown | defuddle: local, README-only, no rate limits |
-| Python Docs | defuddle | jina | defuddle: content-only markdown |
-| Wikipedia | jina | defuddle, lynx | defuddle richer (links/footnotes), jina leaner |
-| Medium | jina | markdown | defuddle/w3m get JS shell |
-| MDN | defuddle | jina | defuddle: content-only, half the size |
+| StackOverflow | markdown | jina | 403 for local readers, third party needed |
+| Hacker News | w3m | lynx | w3m cleanest |
+| GitHub | defuddle | render | defuddle: local, README-only, no rate limits |
+| Python Docs | defuddle | render | defuddle: content-only markdown |
+| Wikipedia | defuddle | render, w3m | local, same text as jina (2026-12: 4136 vs 4150 words) |
+| Medium | defuddle | render, jina | full article locally (2026-12) |
+| MDN | defuddle | render | defuddle: content-only, half the size |
 
 ## Tool Ranking
 
-| Rank | Tool | Score | Best For |
-|------|------|-------|----------|
-| 🥇 | jina | ⭐⭐⭐⭐⭐ | Docs, blogs, Medium |
-| 🥈 | defuddle | ⭐⭐⭐⭐⭐ | GitHub, docs/article pages (local, unlimited) |
-| 🥉 | w3m | ⭐⭐⭐⭐ | Reddit, HN, text sites |
-| 4 | markdown | ⭐⭐⭐ | Fallback, blocked sites |
-| 5 | lynx | ⭐⭐⭐ | Simple, fast |
-| 6 | chawan | ⭐⭐ | Visual debugging only |
+Order of the automatic choice. 16 pages compared 2026-12: defuddle returned about
+the same text as jina on most, in 1–2 s, without showing the URL to anyone.
+
+| Rank | Tool | Best For |
+|------|------|----------|
+| 1 | defuddle | Articles, docs, GitHub, Wikipedia (local) |
+| 2 | w3m, lynx | Reddit, HN, text sites (local) |
+| 3 | render | Pages that need JavaScript (local Chrome + defuddle, 3–5 s); then directly after defuddle |
+| 4 | jina, markdown | Sites that block local readers, public PDFs (third party) |
+| 5 | chawan | Visual debugging only |
 
 ## Site-Specific Notes
 
@@ -57,11 +59,12 @@ Tested tool rankings for popular sites.
 - **w3m**: ⚠️ Navigation-heavy output
 
 ### Defuddle notes (added 2026-10, benchmark `dev/inspirations.md`)
-- Local main-content extraction (Obsidian Web Clipper engine) via `npx defuddle`,
-  fetched with curl_cffi (Chrome TLS impersonation). Needs Node.js.
-- Nav shells on JS-built pages are detected via wordCount gate (<100 words = shell →
-  fallthrough), so it never shadows jina/markdown on JS sites.
-- Weak on list/index pages (HN: raw HTML tables) — those stay on w3m.
+- Local main-content extraction (Obsidian Web Clipper engine), installed once into
+  `~/.cache/skale-skills` (`npx` on every call took twice as long), fetched with curl_cffi (Chrome TLS impersonation). Needs Node.js.
+- JS-built pages are recognised from the HTML (`needs_browser`: hardly any text, empty
+  framework container, "enable JavaScript"), so `render` takes over on JS sites.
+- Front pages and listings: defuddle keeps 13–59 % of the text there. `overview.py` notices
+  and returns all headings, entries and links instead. HN stays on w3m.
 
 ## Blocked Sites
 

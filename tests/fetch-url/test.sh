@@ -305,6 +305,9 @@ assert "settings.json registers defuddle" "grep -q '\"defuddle\"' settings.json"
 assert "fallback_order includes defuddle" "python3 -c \"import json; s=json.load(open('settings.json')); print('defuddle' in s['fallback_order'])\" | grep -q True"
 assert "github hint defuddle-first" "python3 -c \"import json; s=json.load(open('settings.json')); print(s['site_tool_hints']['github.com'][0])\" | grep -q defuddle"
 assert "defaults hint includes defuddle" "python3 -c \"import json; s=json.load(open('settings.json')); print('defuddle' in s['defaults']['Darwin'])\" | grep -q True"
+assert "--tool choices include direct" "fetch-url --help 2>&1 | grep -q 'direct'"
+assert "fetch.py has direct markdown fast-path" "grep -q 'def try_fetch_markdown_direct' scripts/fetch.py"
+assert "settings.json registers direct" "grep -q '\"direct\"' settings.json"
 
 # Unit (no network): wordCount gate rejects nav shells, accepts content
 SHELLGATE=$(python3 -c "
@@ -358,8 +361,8 @@ if command -v npx &>/dev/null; then
         WARN=$((WARN + 1))
     fi
     # Live: nav shell rejected -> fallthrough visible in verbose mode
-    VOUT=$(fetch-url "https://medium.com/towards-data-science/how-i-use-llms-1b1e6c5be00f" --tool defuddle -v 2>&1) || true
-    if echo "$VOUT" | grep -qE 'nav shell|Trying jina'; then
+    VOUT=$(fetch-url "https://quotes.toscrape.com/js/" --tool defuddle -v 2>&1) || true
+    if echo "$VOUT" | grep -qE 'nav shell|Trying render'; then
         PASS=$((PASS + 1))
     else
         echo "  WARN: shell-fallthrough not observed (network?)"
