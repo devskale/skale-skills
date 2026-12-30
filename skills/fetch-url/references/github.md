@@ -8,7 +8,7 @@ GitHub rendered pages often return HTML soup with text browsers. Use raw URLs fo
 # GitHub blob URL → raw URL → fetch
 fetch-url "https://raw.githubusercontent.com/owner/repo/main/README.md"
 
-# Or just fetch the blob URL — jina handles it
+# Or just fetch the blob URL — defuddle handles it
 fetch-url "https://github.com/owner/repo/blob/main/README.md"
 ```
 
@@ -29,7 +29,7 @@ fetch-url "https://github.com/owner/repo/blob/main/README.md"
 
 ```bash
 fetch-url "https://raw.githubusercontent.com/owner/repo/main/README.md"    # Raw URL
-fetch-url "https://github.com/owner/repo/blob/main/docs/guide.md" -v      # Jina auto-selects
+fetch-url "https://github.com/owner/repo/blob/main/docs/guide.md" -v      # defuddle auto-selects
 ```
 
 ### curl (for large files, searching)
@@ -68,8 +68,8 @@ gh api repos/owner/repo/contents/docs --jq '.[].name'
 
 | Problem | Fix |
 |---------|-----|
-| HTML soup from blob URL | Use raw URL or `--tool jina` |
-| w3m gunzip error | Rare — the skill's `w3m_config` sets `accept_encoding identity` to prevent it. If it still occurs, use `--tool jina` or a raw URL |
+| HTML soup from blob URL | Use raw URL or `--tool render` |
+| w3m gunzip error | Rare — the skill's `w3m_config` sets `accept_encoding identity` to prevent it. If it still occurs, use `--tool render` or a raw URL |
 | Wrong branch | Try `main` vs `master` |
 | File too large | Use `curl ... \| head -200` |
 

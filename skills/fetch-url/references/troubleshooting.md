@@ -39,13 +39,13 @@ fetch-url --update
 
 ### Incomplete content
 
-- Site may require JavaScript: `--tool markdown --md-method browser`
+- Site may require JavaScript: `--tool render`
 - Site blocks text browsers: `--tool jina`
 
 ### JS-heavy sites (SPA, React, Vue)
 
 ```bash
-fetch-url "https://spa-site.com" --tool markdown --md-method browser
+fetch-url "https://spa-site.com" --tool render   # automatic when defuddle finds a shell
 ```
 
 ## Blocked Sites
@@ -54,7 +54,6 @@ fetch-url "https://spa-site.com" --tool markdown --md-method browser
 
 ```bash
 fetch-url "https://stackoverflow.com/questions/12345" --tool markdown
-fetch-url "https://platform.openai.com/docs/..." --tool jina
 ```
 
 ### Reddit
