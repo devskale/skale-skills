@@ -24,7 +24,9 @@ while [ -L "$SELF" ]; do
 done
 SKILL_DIR="$(cd "$(dirname "$SELF")" && pwd)"
 STAMP_FILE="$SKILL_DIR/.last-update"
+FAIL_STAMP="$SKILL_DIR/.last-update-fail"
 AUTO_UPDATE_DAYS=7
+AUTO_UPDATE_BACKOFF_SECS="${SKALE_AUTO_UPDATE_BACKOFF:-3600}"
 
 BIN_HOME="$HOME/.cache/peep-skill"
 BIN="$BIN_HOME/peep-bin"
@@ -34,7 +36,7 @@ _latest_version() {
     # The repo tags releases as "latest"; the human name carries the version:
     # "Latest Release v0.9.0" → "0.9.0". Prints "" when unreachable.
     # (-E: macOS BSD-sed has no \? in basic regex)
-    curl -sf -m 10 "$GITHUB_API" 2>/dev/null \
+    curl -sf -m 10 -H "Accept: application/vnd.github+json" "$GITHUB_API" 2>/dev/null \
         | sed -En 's/.*"name": *"Latest Release v?([0-9][0-9.]*)".*/\1/p' \
         | head -1
 }
@@ -76,11 +78,31 @@ download_binary() {
 }
 
 needs_update() {
-    [ ! -f "$STAMP_FILE" ] && return 0
-    local last now
-    last=$(cat "$STAMP_FILE" 2>/dev/null || echo 0)
+    [ "${SKALE_NO_AUTO_UPDATE:-0}" = "1" ] && return 1
+    local now last fail_ts
     now=$(date +%s)
-    [ $(( (now - last) / 86400 )) -ge "$AUTO_UPDATE_DAYS" ]
+    if [ -f "$STAMP_FILE" ]; then
+        last=$(cat "$STAMP_FILE" 2>/dev/null || echo 0)
+        [ $(( (now - last) / 86400 )) -ge "$AUTO_UPDATE_DAYS" ] || return 1
+    fi
+    if [ -f "$FAIL_STAMP" ]; then
+        fail_ts=$(cat "$FAIL_STAMP" 2>/dev/null || echo 0)
+        [ $(( now - fail_ts )) -lt "$AUTO_UPDATE_BACKOFF_SECS" ] && return 1
+    fi
+    return 0
+}
+
+_format_stamp() {
+    [ -f "$STAMP_FILE" ] || { echo "never"; return 0; }
+    local ts fmt=""
+    ts="$(cat "$STAMP_FILE" 2>/dev/null || true)"
+    if [ -n "$ts" ]; then
+        case "$(date -r 0 '+%Y' 2>/dev/null)" in
+            1970) fmt="$(date -r "$ts" '+%Y-%m-%d %H:%M' 2>/dev/null || true)" ;;
+            *)    fmt="$(date -d "@$ts" '+%Y-%m-%d %H:%M' 2>/dev/null || true)" ;;
+        esac
+    fi
+    echo "${fmt:-${ts:-never}}"
 }
 
 update_now() {
@@ -103,6 +125,7 @@ update_now() {
             echo "peep: dev build ($have) — realigning to release $want"
         else
             date +%s > "$STAMP_FILE"   # checked; dev build respected
+            rm -f "$FAIL_STAMP"
             return 0
         fi
     fi
@@ -117,12 +140,14 @@ update_now() {
     if [ -n "$have_num" ] && [ "$have_num" = "$want" ] \
             && [ "$have" = "$last_fp" ]; then
         date +%s > "$STAMP_FILE"
+        rm -f "$FAIL_STAMP"
         [ "${1:-}" = "--force" ] && echo "peep: up to date ($have)"
         return 0
     fi
     echo "peep: updating binary ${have:-<none>} → $want …"
     if download_binary; then
         date +%s > "$STAMP_FILE"
+        rm -f "$FAIL_STAMP"
         _installed_version > "$state_fp"   # remember what we shipped
         echo "✓ peep $want installed"
     else
@@ -146,15 +171,17 @@ case "${1:-}" in
         echo "  binary:  $BIN"
         echo "  version: $(_installed_version || echo 'not installed — run: peep --update')"
         echo "  latest:  $(_latest_version || echo 'unreachable')"
-        echo "  last check: $([ -f "$STAMP_FILE" ] && date -r "$STAMP_FILE" '+%Y-%m-%d %H:%M' || echo never)"
+        echo "  last check: $(_format_stamp)"
         exit 0
         ;;
 esac
 
-# Auto-update check (background, non-blocking). stdout is discarded, stderr
-# stays attached — loud-failures rule: a failed update warns on stderr and
-# writes NO stamp, so the next run retries (pdf2mark launcher pattern).
+# Auto-update check (background, non-blocking, 1h backoff on failure).
+# stdout is discarded, stderr stays attached — loud-failures rule: a failed
+# update warns on stderr and writes NO .last-update stamp. .last-update-fail
+# prevents GitHub API rate-limit retry storms and clears on success.
 if needs_update && [ -d "$HOME/.cache" ]; then
+    date +%s > "$FAIL_STAMP" 2>/dev/null || true
     ( update_now ) >/dev/null &
 fi
 

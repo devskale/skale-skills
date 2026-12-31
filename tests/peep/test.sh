@@ -153,6 +153,8 @@ assert "launcher handles --update" "grep -q -- '--update' peep"
 assert "launcher has --selfcheck"  "grep -q -- '--selfcheck' peep"
 assert "binary cached OUTSIDE repo (git clean -fdx safe)" "grep -q '.cache/peep-skill' peep"
 assert ".last-update gitignored"   "grep -q '^\.last-update$' .gitignore"
+assert ".last-update-fail gitignored" "grep -q '^\.last-update-fail$' .gitignore"
+assert "launcher has 1h failure backoff" "grep -q 'FAIL_STAMP' peep && grep -q 'SKALE_NO_AUTO_UPDATE' peep"
 assert "install.sh symlinks (not copies)" "grep -q 'ln -sf' install.sh"
 assert "install.sh migrates legacy binary" "grep -q 'migrating existing binary' install.sh"
 if command -v peep >/dev/null 2>&1; then
