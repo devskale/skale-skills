@@ -13,6 +13,7 @@ warn() { WARN=$((WARN + 1)); echo "  WARN (skipped honestly): $1" >&2; }
 assert() { if eval "$2" >/dev/null 2>&1; then ok; else bad "$1"; fi; }
 
 MAX_DESC=600
+MAX_LINES=100
 
 echo "skill-metadata tests"
 echo "--------------------"
@@ -82,6 +83,15 @@ print(len(d))")
     else
         ok
         lens+=("$desc_len")
+    fi
+
+    # Progressive disclosure budget (AGENTS.md / CODING_RULES.md): SKILL.md is the
+    # routing layer, not the knowledge base — keep every SKILL.md <= 100 lines.
+    line_count=$(wc -l < "$f" | tr -d ' ')
+    if [ "$line_count" -gt "$MAX_LINES" ]; then
+        bad "skills/$name: SKILL.md is $line_count lines (max $MAX_LINES) — move details to references/"
+    else
+        ok
     fi
 
     if ! grep -qE "Use when|Use it when" "$f"; then
