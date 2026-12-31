@@ -777,6 +777,7 @@ surf batch — run many ops in ONE browser call (reads + interactions)
 
 USAGE
   surf batch            # reads a JSON steps array from stdin
+  surf batch '[...]'    # or takes it as one argument
 
 RETURNS
   A JSON array of {"op":"..","v":..} — one entry per step. Each step is

@@ -171,6 +171,8 @@ assert "help snapshot works"         "bash scripts/surf.sh help snapshot 2>&1 | 
 SEL_REF=$(bash -c 'source scripts/lib/engine.sh; _surf_sel "@e12"')
 SEL_CSS=$(bash -c 'source scripts/lib/engine.sh; _surf_sel "button.primary"')
 assert "_surf_sel maps @e12 → [data-surf-ref=\"e12\"]" "[ \"\$SEL_REF\" = '[data-surf-ref=\"e12\"]' ]"
+BATCH_JS=$(bash -c 'source scripts/lib/engine.sh; source scripts/lib/meta.sh; run_js(){ printf "%s" "$1"; }; cmd_batch "$1"' _ '[{"op":"click","sel":"@e5"}]' </dev/null 2>&1)
+assert "batch takes steps as argument, resolves @e5" "grep -qF 'data-surf-ref' <<<\"\$BATCH_JS\" && grep -qF 'e5' <<<\"\$BATCH_JS\""
 assert "_surf_sel preserves CSS selectors"             "[ \"$SEL_CSS\" = 'button.primary' ]"
 # Behavior: run the generated JS in an isolated headless Chrome (throwaway profile,
 # never the user's browser). Secrets must not reach the output.
@@ -282,13 +284,24 @@ print('w%d.t%d' % (data[0]['window'], data[0]['tab']) if data else '')")
         FIX="$TMPDIR/surf-xinst-test.html"
         printf '<!doctype html><title>XInstTest</title>' > "$FIX"
         FURL="file://$FIX"
-        osascript -e "tell application \"$OTHER\" to set URL of active tab of front window to \"$FURL\"" >/dev/null 2>&1 && sleep 1
+        # Own NEW tab only: this is the user's browser. Never navigate or close a tab
+        # the test did not open (this block used to load the fixture into the active
+        # tab and then close it — the user's page was gone).
+        OTHER_ACTIVE=$(osascript -e "tell application \"$OTHER\" to get active tab index of front window" 2>/dev/null || true)
+        OTHER_NEWWIN=false   # running without a window: open one of our own
+        if [ -z "$OTHER_ACTIVE" ]; then
+            OTHER_NEWWIN=true
+            osascript -e "tell application \"$OTHER\" to make new window" >/dev/null 2>&1 || true
+        fi
+        osascript -e "tell application \"$OTHER\" to tell front window to make new tab with properties {URL:\"$FURL\"}" >/dev/null 2>&1 && sleep 1
         XOUT=$(bash $S open "$FURL" 2>&1 || true)
         assert "open attaches to other instance"  "printf '%s' "$XOUT" | grep -q '^reuse:' && printf '%s' "$XOUT" | grep -q 'attached to $OTHER'"
         assert "pin names the other instance"     "grep -q '^$OTHER|' $HOME/.config/surf/target"
         assert "here reads the other instance"    "bash $S here 2>/dev/null | grep -q 'XInstTest'"
-        # cleanup: close the fixture tab in the other instance, reset pin
-        osascript -e "tell application \"$OTHER\" to close active tab of front window" >/dev/null 2>&1 || true
+        # cleanup: close exactly the fixture tab (matched by URL), restore the active tab, reset pin
+        osascript -e "tell application \"$OTHER\" to close (every tab of front window whose URL ends with \"/surf-xinst-test.html\")" >/dev/null 2>&1 || true
+        if $OTHER_NEWWIN; then osascript -e "tell application \"$OTHER\" to close front window" >/dev/null 2>&1 || true; fi
+        [ -n "$OTHER_ACTIVE" ] && osascript -e "tell application \"$OTHER\" to set active tab index of front window to $OTHER_ACTIVE" >/dev/null 2>&1 || true
         bash $S select reset >/dev/null 2>&1
         rm -f "$FIX"
     else

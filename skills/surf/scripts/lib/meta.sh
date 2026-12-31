@@ -73,11 +73,15 @@ cmd_batch() {
   # (different mechanism): press, shot/shot-el, nav (open/new/reload/back/fwd/
   # close), wait*. JS composed in python3 (json.dumps for every literal).
   local input js
-  input="$(cat)" || { echo "surf: batch: could not read steps from stdin" >&2; return 1; }
+  # Steps as argument, else stdin. A terminal on stdin means neither → usage, not a silent wait.
+  if [ $# -gt 0 ]; then input="$1"
+  elif [ -t 0 ]; then input=""
+  else input="$(cat)" || { echo "surf: batch: could not read steps from stdin" >&2; return 1; }
+  fi
   if [ -z "$input" ]; then
     cat >&2 <<'EOF'
 surf batch — run a JSON steps array in ONE browser call (reads + interactions).
-Steps arrive on stdin; result is a JSON array of {"op":..,"v":..}.
+Steps arrive on stdin or as one argument; result is a JSON array of {"op":..,"v":..}.
 
   surf batch <<'EOF'
   [{"op":"text","sel":"h1"},{"op":"count","sel":"a"},{"op":"eval","js":"document.title"}]

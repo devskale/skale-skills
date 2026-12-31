@@ -5,7 +5,7 @@ description: Bash skill — drive the user's real, logged-in Chrome on macOS (Ap
 license: MIT
 compatibility: "macOS only (AppleScript into the user's real Chrome); requires the surf.sh script"
 metadata:
-  version: "1.7.0"
+  version: "1.7.1"
 ---
 
 # Surf — Drive Your Real Chrome (macOS AppleScript)
