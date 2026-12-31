@@ -4,5 +4,6 @@
 uv.lock
 *.egg-info/
 .last-update
+.last-update-fail
 __pycache__/
 *.pyc

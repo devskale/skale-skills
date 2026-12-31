@@ -371,13 +371,16 @@ mkdir -p "$SL"
 git init -q --bare "$SL/origin.git"
 git clone -q "$SL/origin.git" "$SL/clone" 2>/dev/null
 mkdir -p "$SL/clone/skills"; cp -r skills/skillbert "$SL/clone/skills/skillbert"
-rm -f "$SL/clone/skills/skillbert/.last-update"
+mkdir -p "$SL/clone/scripts/lib"; cp scripts/lib/launcher.sh "$SL/clone/scripts/lib/"
+rm -f "$SL/clone/skills/skillbert/".last-update*
 git -C "$SL/clone" add -A && git -C "$SL/clone" -c user.name=t -c user.email=t@t commit -qm "skill copy"
 git -C "$SL/clone" push -q origin HEAD 2>/dev/null
 mkdir -p "$SL/bin" "$SL/foreign"; ln -sf "$SL/clone/skills/skillbert/skillbert" "$SL/bin/skillbert"
 printf '[project]\nname = "foreign"\nversion = "0"\n' > "$SL/foreign/pyproject.toml"
 LB="$SL/bin/skillbert"
-mkdir -p "$SL/nogit"; cp -r skills/skillbert "$SL/nogit/skillbert"; rm -f "$SL/nogit/skillbert/.last-update"
+mkdir -p "$SL/nogit"; cp -r skills/skillbert "$SL/nogit/skillbert"; rm -f "$SL/nogit/skillbert/".last-update*
+# same, with the shared lib alongside but no .git (an unpacked archive)
+mkdir -p "$SL/archive/skills" "$SL/archive/scripts/lib"; cp -r "$SL/nogit/skillbert" "$SL/archive/skills/"; cp scripts/lib/launcher.sh "$SL/archive/scripts/lib/"
 
 echo "  [14] launcher"
 assert "launcher exists + executable"   "[ -x '$L' ]"
@@ -398,6 +401,20 @@ assert "a failing pull is loud"         "[ \$rc -eq 1 ] && echo \"\$OUT\" | grep
 assert "no stamp after a failed pull"   "[ ! -f '$SL/clone/skills/skillbert/.last-update' ]"
 OUT="$(HOME="$FIX" "$SL/nogit/skillbert/skillbert" --update 2>&1)"; rc=$?
 assert "outside a git checkout: honest refusal, no stamp" "[ \$rc -eq 1 ] && echo \"\$OUT\" | grep -q 'not a git checkout' && [ ! -f '$SL/nogit/skillbert/.last-update' ]"
+OUT="$(HOME="$FIX" "$SL/archive/skills/skillbert/skillbert" --update 2>&1)"; rc=$?
+assert "archive without .git: honest refusal, no stamp" "[ \$rc -eq 1 ] && echo \"\$OUT\" | grep -q 'not a git checkout' && [ ! -f '$SL/archive/skills/skillbert/.last-update' ]"
+OUT="$(HOME="$FIX" "$SL/nogit/skillbert/skillbert" list 2>&1)"; rc=$?
+assert "a copied skill still runs, without launcher noise" "[ \$rc -eq 0 ] && echo \"\$OUT\" | grep -q alpha && ! echo \"\$OUT\" | grep -qE 'launcher|No such file'"
+OUT="$(HOME="$FIX" "$SL/nogit/skillbert/skillbert" --selfcheck 2>&1)"; rc=$?   # captured: grep -q on a live pipe + pipefail = SIGPIPE
+assert "a copied skill answers --selfcheck" "[ \$rc -eq 0 ] && echo \"\$OUT\" | grep -qE 'skillbert v[0-9]'"
+# auto-update: a failing pull warns once, then backs off; the opt-out keeps it silent
+rm -f "$SL/clone/skills/skillbert/".last-update*
+OUT="$(SKALE_NO_AUTO_UPDATE=1 HOME="$FIX" "$LB" list 2>&1)"
+assert "SKALE_NO_AUTO_UPDATE=1: no pull, no fail stamp" "! echo \"\$OUT\" | grep -q 'auto-update' && [ ! -f '$SL/clone/skills/skillbert/.last-update-fail' ]"
+OUT="$(HOME="$FIX" "$LB" list 2>&1)"
+assert "failed auto-update is loud, no success stamp" "echo \"\$OUT\" | grep -q 'auto-update git pull failed' && [ ! -f '$SL/clone/skills/skillbert/.last-update' ]"
+OUT="$(HOME="$FIX" "$LB" list 2>&1)"
+assert "second run within the hour does not retry" "! echo \"\$OUT\" | grep -q 'auto-update'"
 assert "install.sh + install.bat exist" "[ -f skills/skillbert/install.sh ] && [ -f skills/skillbert/install.bat ]"
 assert ".gitignore covers the stamp"    "grep -q '^\.last-update' skills/skillbert/.gitignore"
 assert "no readlink -f anywhere in the skill" "! grep -rn 'readlink -f' skills/skillbert/ --include='*' 2>/dev/null | grep -v '/tests/' | grep -q ."
