@@ -42,7 +42,7 @@
 # without its watcher the consent dialog needs a hand click.
 set -u
 
-VERSION="1.1.1"
+VERSION="1.1.2"
 
 # ── launcher meta: symlink resolution + --update/--selfcheck (skale-skills contract) ──
 SELF="${BASH_SOURCE[0]}"
@@ -100,8 +100,10 @@ watcher_alive() {
   pid="$(cat "$PIDFILE" 2>/dev/null)" || return 1   # loud-ok: no/unreadable pidfile = not armed
   [ -n "$pid" ] || return 1
   kill -0 "$pid" 2>/dev/null || return 1             # loud-ok: dead pid = not armed
-  # pid-recycling guard: the pid must actually be an osascript watcher
-  ps -p "$pid" -o comm= 2>/dev/null | grep -q "osascript"   # loud-ok: vanished pid = not armed
+  # pid-recycling guard: the pid must be OUR watcher. Its argv carries $LOGFILE; the
+  # process name does not decide it (any osascript would match, and macOS reports the
+  # interpreter for a script). -ww: never truncate argv.
+  ps -ww -p "$pid" -o args= 2>/dev/null | grep -qF -- "$LOGFILE"   # loud-ok: vanished pid = not armed
 }
 
 watcher_running() {  # <pid> → rc 0 while the process lives (a zombie does not count)

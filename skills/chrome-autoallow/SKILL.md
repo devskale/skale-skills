@@ -5,7 +5,7 @@ description: "Bash skill — chrome-devtools-mcp entrypoint that auto-clicks Chr
 license: MIT
 compatibility: "macOS only (AppleScript + System Events Accessibility); Chrome 144+; node/npx or a cached chrome-devtools-mcp"
 metadata:
-  version: "1.1.1"
+  version: "1.1.2"
 ---
 
 # chrome-autoallow — unblock the Chrome DevTools MCP

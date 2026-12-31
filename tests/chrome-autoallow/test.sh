@@ -158,7 +158,7 @@ assert "status: not armed after a failed arm"        "\"$L\" status | grep -q 'n
 env CHROME_AUTOALLOW_OSASCRIPT=/nonexistent/osascript "$L" arm >"$TMP/arm3.out" 2>"$TMP/arm3.err"; rc=$?
 assert "arm: no osascript → exit 1"                  "[ \$rc -eq 1 ]"
 assert "arm: no osascript says why"                  "grep -q 'cannot arm: .*osascript not found' \"$TMP/arm3.err\""
-assert "--selfcheck names the missing osascript"     "\"$L\" --selfcheck | grep -q 'osascript: NONE'"
+assert "--selfcheck names the missing osascript"     "CHROME_AUTOALLOW_OSASCRIPT=/nonexistent/osascript \"$L\" --selfcheck | grep -q 'osascript: NONE'"
 echo ""
 
 echo "[7c] run still starts the server when the watcher cannot be armed..."
@@ -177,6 +177,15 @@ assert "status: armed"                               "\"$L\" status | grep -q '^
 "$L" disarm >"$TMP/disarm2.out" 2>"$TMP/disarm2.err"
 assert "disarm: stops the stubbed watcher"           "grep -q '^disarmed' \"$TMP/disarm2.err\""
 assert "status: not armed after disarm"              "\"$L\" status | grep -q 'not armed'"
+# recycled pid: a foreign process whose name says osascript is not our watcher — and must survive disarm
+printf '%s\n' '#!/bin/sh' 'sleep 20' > "$TMP/osascript-foreign"; chmod +x "$TMP/osascript-foreign"
+"$TMP/osascript-foreign" & fpid=$!
+echo "$fpid" > "$TMP/chrome-autoallow.pid"
+assert "status: foreign osascript pid is not armed"  "\"$L\" status | grep -q 'not armed'"
+echo "$fpid" > "$TMP/chrome-autoallow.pid"
+"$L" disarm >/dev/null 2>&1
+assert "disarm: leaves a foreign pid alone"          "kill -0 $fpid"
+pkill -P "$fpid" 2>/dev/null; kill "$fpid" 2>/dev/null; wait "$fpid" 2>/dev/null   # loud-ok: cleanup of our own stub
 echo ""
 
 echo "[8] install.sh contract..."
