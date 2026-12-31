@@ -19,21 +19,27 @@ set -uo pipefail
 # ── resolve rsvg-convert across macOS (Homebrew) + Linux (apt/dnf/path) ──
 find_rsvg() {
   for c in /opt/homebrew/bin/rsvg-convert /usr/local/bin/rsvg-convert \
-           /usr/bin/rsvg-convert /usr/local/bin/rsvg-convert rsvg-convert; do
+           /usr/bin/rsvg-convert rsvg-convert; do
     if command -v "$c" >/dev/null 2>&1; then echo "$c"; return 0; fi
   done
   return 1
 }
 
-# ── parse args: src [out] -- <extras forwarded to d2 svg render> ──
-src=""; out=""; extras=(); seen=0
+# ── parse args: src [out] [--scale N] -- <extras forwarded to d2 svg render> ──
+src=""; out=""; scale="2"; extras=(); seen=0; expect_scale=0
 for a in "$@"; do
+  if [ "$expect_scale" -eq 1 ]; then scale="$a"; expect_scale=0; continue; fi
   if [ "$a" = "--" ]; then seen=1; continue; fi
   if [ $seen -eq 1 ]; then extras+=("$a"); continue; fi
+  if [ "$a" = "--scale" ]; then expect_scale=1; continue; fi
   if [ -z "$src" ]; then src="$a"; elif [ -z "$out" ]; then out="$a"; fi
 done
 
-[ -n "$src" ] || { echo "usage: d2png <diagram.d2> [out.png] [-- <d2 flags>]" >&2; exit 2; }
+[ "$expect_scale" -eq 1 ] && { echo "d2png: --scale needs a positive number (e.g. 1, 2, 3)" >&2; exit 2; }
+case "$scale" in
+  ""|*[!0-9.]*) echo "d2png: invalid --scale '$scale' (expected positive number)" >&2; exit 2 ;;
+esac
+[ -n "$src" ] || { echo "usage: d2png <diagram.d2> [out.png] [--scale N] [-- <d2 flags>]" >&2; exit 2; }
 [ -f "$src" ] || { echo "d2png: not a file: $src" >&2; exit 2; }
 [ "${out##*.}" = "png" ] || out="${out:-${src%.d2}.png}"
 out="${out%.png}.png"
@@ -41,19 +47,19 @@ out="${out%.png}.png"
 rsvg="$(find_rsvg)" || { echo "d2png: rsvg-convert not found. Install librsvg (macOS: brew install librsvg; Linux: apt install librsvg2-bin / dnf install librsvg2-tools)." >&2; exit 1; }
 
 # 1. Render SVG natively (no browser download).
-svgtmp="$(mktemp -t d2png.XXXXXX).svg"
+tmpd="$(mktemp -d)"
+trap 'rm -rf "$tmpd"' EXIT
+svgtmp="$tmpd/diagram.svg"
 if ! d2 "$src" "$svgtmp" ${extras[@]+"${extras[@]}"} >/dev/null 2>&1; then
   echo "✗ d2 render failed:" >&2
   d2 "$src" "$svgtmp" ${extras[@]+"${extras[@]}"} >&2
-  rm -f "$svgtmp"
   exit 1
 fi
 
 # 2. Rasterize SVG -> PNG.
-if ! "$rsvg" -z 2 -f png -o "$out" "$svgtmp" >/dev/null 2>&1; then
-  echo "✗ rsvg-convert failed (SVG left at $svgtmp):" >&2
+if ! "$rsvg" -z "$scale" -f png -o "$out" "$svgtmp" 2>"$tmpd/rsvg.err"; then
+  echo "✗ rsvg-convert failed: $(head -1 "$tmpd/rsvg.err" 2>/dev/null)" >&2
   exit 1
 fi
-rm -f "$svgtmp"
 
 echo "$out"

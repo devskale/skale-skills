@@ -174,10 +174,27 @@ if [ -x scripts/d2png ] && command -v d2 >/dev/null 2>&1; then
         assert "d2png is a real PNG (magic bytes)" "[ \"$MAGIC\" = '89504e47' ]"
         bash scripts/d2png "$V/clean.d2" "$V/sk.png" -- --sketch >/dev/null 2>&1 && rk=0 || rk=$?
         assert "d2png forwards -- to d2 (sketch applied)" "[ $rk -eq 0 ] && [ -s \"$V/sk.png\" ]"
+        bash scripts/d2png "$V/clean.d2" "$V/s1.png" --scale 1 >/dev/null 2>&1 && rs=0 || rs=$?
+        assert "d2png --scale 1 produces valid PNG" "[ $rs -eq 0 ] && [ -s \"$V/s1.png\" ]"
     fi
     rm -rf "$V"
 else
     assert "d2png present" "[ -x scripts/d2png ]"
+fi
+echo ""
+
+# ── 12. d2fresh helper (presets + -- flag passthrough) ───────────
+echo "[12] d2fresh helper..."
+if [ -x scripts/d2fresh ] && command -v d2 >/dev/null 2>&1; then
+    V="$(mktemp -d)"
+    printf 'a -> b\n' > "$V/clean.d2"
+    out=$(bash scripts/d2fresh "$V/clean.d2" "$V/fresh.svg" --preset warm -- --sketch 2>/dev/null) && rf=0 || rf=$?
+    assert "d2fresh preset + -- passthrough (sketch applied)" "[ $rf -eq 0 ] && [ \"$out\" = \"$V/fresh.svg\" ] && grep -q 'sketch' \"$V/fresh.svg\""
+    bash scripts/d2fresh "$V/clean.d2" --preset bogus >/dev/null 2>&1 && rb=0 || rb=$?
+    assert "d2fresh rejects unknown --preset (exit 2)" "[ $rb -eq 2 ]"
+    rm -rf "$V"
+else
+    assert "d2fresh present" "[ -x scripts/d2fresh ]"
 fi
 echo ""
 

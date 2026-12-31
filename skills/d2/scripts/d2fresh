@@ -23,20 +23,24 @@ PRESET=fresh
 SKETCH=0
 
 # ── parse args ──
-src=""; out=""; extras=(); seen=0
+src=""; out=""; extras=(); seen=0; expect_preset=0
 for a in "$@"; do
+  if [ "$expect_preset" -eq 1 ]; then
+    case "$a" in
+      fresh|warm|classic|terminal) PRESET="$a"; expect_preset=0; continue ;;
+      *) echo "d2fresh: unknown --preset '$a' (expected: fresh|warm|classic|terminal)" >&2; exit 2 ;;
+    esac
+  fi
+  if [ $seen -eq 1 ]; then extras+=("$a"); continue; fi
   case "$a" in
-    --preset) PRESET=next; continue ;;
-    fresh|warm|classic|terminal)
-      if [ "$PRESET" = "next" ]; then PRESET="$a"; continue; fi ;;
+    --preset) expect_preset=1; continue ;;
     --sketch) SKETCH=1; continue ;;
     --) seen=1; continue ;;
   esac
-  if [ $seen -eq 1 ]; then extras+=("$a"); continue; fi
   if [ -z "$src" ]; then src="$a"; elif [ -z "$out" ]; then out="$a"; fi
 done
 
-[ "$PRESET" = "next" ] && { echo "d2fresh: --preset needs a value (fresh|warm|classic|terminal)" >&2; exit 2; }
+[ "$expect_preset" -eq 1 ] && { echo "d2fresh: --preset needs a value (fresh|warm|classic|terminal)" >&2; exit 2; }
 [ -n "$src" ] || { echo "usage: d2fresh <diagram.d2> [out.svg] [--preset fresh|warm|classic|terminal] [--sketch] [-- <d2 flags>]" >&2; exit 2; }
 [ -f "$src" ] || { echo "d2fresh: not a file: $src" >&2; exit 2; }
 out="${out:-${src%.d2}.svg}"
@@ -59,7 +63,7 @@ if ! d2 validate "$src" >/dev/null 2>&1; then
   exit 1
 fi
 
-d2 "${flags[@]}" "$src" "$out" >/dev/null 2>&1 \
-  || { echo "✗ d2 render failed (${flags[*]:-default})" >&2; exit 1; }
+d2 "${flags[@]}" ${extras[@]+"${extras[@]}"} "$src" "$out" >/dev/null 2>&1 \
+  || { echo "✗ d2 render failed (${flags[*]:-default} ${extras[*]:-})" >&2; exit 1; }
 
 echo "$out"

@@ -41,17 +41,17 @@ fi
 
 # 2. ASCII structure → stderr. Also the real compile check: render-to-txt fails identically
 #    to .svg on unknown shapes / invalid styles, so we catch those here.
-tmp="$(mktemp -t d2v.XXXXXX).txt"
+tmpd="$(mktemp -d)"
+trap 'rm -rf "$tmpd"' EXIT
+tmp="$tmpd/preview.txt"
 if ! d2 "$src" "$tmp" >/dev/null 2>&1; then
   echo "✗ compile failed (render to .txt):" >&2
   d2 "$src" "$tmp" >&2
-  rm -f "$tmp"
   exit 1
 fi
 echo "── ASCII structure (verify edges/nodes) ──" >&2
 cat "$tmp" >&2
 echo "──────────────────────────────────────────" >&2
-rm -f "$tmp"
 
 # 3. Render the deliverable SVG (extras forwarded here only — they're visual: sketch/theme/…).
 if ! d2 "$src" "$out" ${extras[@]+"${extras[@]}"} >/dev/null 2>&1; then
@@ -61,14 +61,23 @@ if ! d2 "$src" "$out" ${extras[@]+"${extras[@]}"} >/dev/null 2>&1; then
 fi
 
 # 4. Width-bloat check (the one layout problem detectable without vision).
-wh=$(grep -oE 'width="[0-9]+" height="[0-9]+"' "$out" | head -1)
-w=${wh//*width=\"/}; w=${w%% *}; w=${w%%\"*}
-h=${wh//*height=\"/}; h=${h%%\"*}
-if [ -n "$w" ] && [ -n "$h" ] && [ "$h" -gt 0 ] 2>/dev/null; then
-  ratio=$(awk -v w="$w" -v h="$h" 'BEGIN{printf "%.2f", w/h}')
-  warn=$(awk -v r="$ratio" -v b="$BLOAT_RATIO" 'BEGIN{print (r>b)?1:0}')
-  if [ "$warn" = "1" ]; then
-    echo "⚠ width:height ${w}:${h} (ratio ${ratio} > ${BLOAT_RATIO}) — renders compressed; trim labels, drop side branches, or switch direction" >&2
+wh=$(grep -oE 'width="[0-9.]+" height="[0-9.]+"' "$out" | head -1)
+w=""; h=""
+if [ -n "$wh" ]; then
+  w=${wh//*width=\"/}; w=${w%% *}; w=${w%%\"*}
+  h=${wh//*height=\"/}; h=${h%%\"*}
+else
+  vb=$(grep -oE 'viewBox="[-0-9.]+ [-0-9.]+ [0-9.]+ [0-9.]+"' "$out" | head -1)
+  if [ -n "$vb" ]; then
+    vb=${vb#viewBox=\"}; vb=${vb%\"}
+    w=$(printf '%s' "$vb" | awk '{print $3}')
+    h=$(printf '%s' "$vb" | awk '{print $4}')
+  fi
+fi
+if [ -n "$w" ] && [ -n "$h" ]; then
+  warn=$(awk -v w="$w" -v h="$h" -v b="$BLOAT_RATIO" 'BEGIN{if (h+0 > 0 && (w/h) > b) printf "%.2f", w/h}')
+  if [ -n "$warn" ]; then
+    echo "⚠ width:height ${w}:${h} (ratio ${warn} > ${BLOAT_RATIO}) — renders compressed; trim labels, drop side branches, or switch direction" >&2
   fi
 fi
 

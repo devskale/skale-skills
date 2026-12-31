@@ -5,7 +5,7 @@ license: MIT
 disable-model-invocation: true
 compatibility: "Requires the d2 CLI (auto-installed by install.sh)"
 metadata:
-  version: "1.4.1"
+  version: "1.5.0"
 ---
 
 # D2 — Diagrams as Code
