@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 // Build every figure spec into a matching SVG + PNG, consistently.
 //
-//   NODE_PATH=/opt/node22/lib/node_modules node figure/build/build_figures.mjs [spec.fig.mjs ...]
+//   node build/build_figures.mjs [spec.fig.mjs ...]      (specs may live in any project)
 //
-// With no args it builds every *.fig.mjs under figure/diagrams/, RECURSIVELY — specs are
+// With no args it builds every *.fig.mjs under diagrams/, RECURSIVELY — specs are
 // organised in per-topic subfolders (e.g. diagrams/architectures/). Each spec module
 // default-exports a spec object (see compose.mjs). Rendered images (.svg + .png) are
 // written to a dedicated OUTPUT dir, NOT next to the spec, so the skill's diagrams/
@@ -15,7 +15,7 @@ import { join, dirname, resolve, basename } from 'node:path';
 import { homedir } from 'node:os';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { composeSVG } from './compose.mjs';
-import { renderSVG } from './raster.mjs';
+import { findRsvg, renderSVG } from './raster.mjs';
 import { reviewSpec } from './review_figure.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));            // figure/build
@@ -47,7 +47,11 @@ function findSpecs(dir) {
 const args = process.argv.slice(2).map((a) => resolve(a));
 const specs = args.length ? args : (existsSync(DIAGRAMS) ? findSpecs(DIAGRAMS) : []);
 
-if (!specs.length) { console.log('no *.fig.mjs specs found under figure/diagrams/'); process.exit(0); }
+if (!specs.length) { console.log('no *.fig.mjs specs found under diagrams/'); process.exit(0); }
+
+// Only a missing rasterizer makes the PNG optional; a render that fails is a build failure.
+const canRaster = findRsvg() !== null;
+if (!canRaster) process.stderr.write('⚠ rsvg-convert not found — building SVG only (brew install librsvg / apt install librsvg2-bin)\n');
 
 let failed = 0;
 for (const specPath of specs) {
@@ -59,9 +63,9 @@ for (const specPath of specs) {
   // errors (e.g. a dangling edge endpoint) → skip render and fail the build.
   const review = reviewSpec(spec);
   const errs = review.issues.filter((i) => i.severity === 'error');
-  const warns = review.issues.filter((i) => i.severity === 'warning');
+  const warns = review.issues.filter((i) => i.severity !== 'error');
   if (warns.length) {
-    process.stderr.write(`lint: ${name} — ${warns.length} warning(s)\n`);
+    process.stderr.write(`lint: ${name} — ${warns.length} finding(s)\n`);
     for (const w of warns) process.stderr.write(`  [${w.type}] ${w.id}: ${w.detail}\n`);
   }
   if (errs.length) {
@@ -74,14 +78,16 @@ for (const specPath of specs) {
   const outDir = join(OUT_DIR, name);                        // -> <out>/<name>/
   mkdirSync(outDir, { recursive: true });
   const svg = composeSVG(spec);
-  writeFileSync(join(outDir, `${name}.svg`), svg + '\n');
+  const svgPath = join(outDir, `${name}.svg`), pngPath = join(outDir, `${name}.png`);
+  writeFileSync(svgPath, svg + '\n');
+  if (!canRaster) { console.log('built', name, '->', svgPath); continue; }
   try {
-    const png = renderSVG(svg, SCALE);
-    writeFileSync(join(outDir, `${name}.png`), png);
+    writeFileSync(pngPath, renderSVG(svg, SCALE));
   } catch (e) {
-    // PNG rasterization is optional (rsvg-convert may be absent); the SVG is still valid.
-    process.stderr.write(`⚠ ${name} — PNG render skipped: ${e.message}\n`);
+    process.stderr.write(`✗ ${name} — PNG render failed (SVG: ${svgPath}): ${e.message}\n`);
+    failed++;
+    continue;
   }
-  console.log('built', name, '->', join(outDir, `${name}.svg`), '+', join(outDir, `${name}.png`));
+  console.log('built', name, '->', svgPath, '+', pngPath);
 }
 if (failed) process.exit(1);

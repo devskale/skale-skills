@@ -1,14 +1,35 @@
 // Shared SVG -> PNG rasterizer for the figure toolchain.
 // One code path for both the icon previews (assets/render_pngs.mjs) and composed
 // diagrams (build_figures.mjs). Uses `rsvg-convert` (librsvg, Homebrew) — a lightweight
-// native rasterizer — instead of a full headless Chromium. No browser download; the
-// Patrick Hand house font is embedded as a data: URI in the SVG so text renders
-// correctly (never a sans fallback) without any font setup.
+// native rasterizer — instead of a full headless Chromium. The
+// bundled Patrick Hand is handed to it through a private fontconfig file: text renders
+// in the house font without installing it.
 
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, writeFileSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, writeFileSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const FONTS = join(dirname(fileURLToPath(import.meta.url)), '..', 'assets', 'fonts');
+
+// The system config stays included: it supplies fallback glyphs Patrick Hand lacks.
+function fontconfigXml() {
+  const xml = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const system = [
+    process.env.FONTCONFIG_FILE,
+    '/opt/homebrew/etc/fonts/fonts.conf',
+    '/usr/local/etc/fonts/fonts.conf',
+    '/etc/fonts/fonts.conf',
+  ].find((p) => p && existsSync(p));
+  return `<?xml version="1.0"?>
+<!DOCTYPE fontconfig SYSTEM "fonts.dtd">
+<fontconfig>
+  ${system ? `<include>${xml(system)}</include>` : ''}
+  <dir>${xml(FONTS)}</dir>
+</fontconfig>
+`;
+}
 
 // Resolve the rsvg-convert binary across macOS (Homebrew) and Linux (apt/dnf/path).
 // Returns an absolute path or the bare name if found on PATH; null if unavailable.
@@ -55,10 +76,14 @@ export function renderSVG(svg, scale = 4) {
   const dir = mkdtempSync(join(tmpdir(), 'figure-rsvg-'));
   const inSvg = join(dir, 'in.svg');
   const outPng = join(dir, 'out.png');
+  const fontConf = join(dir, 'fonts.conf');
   try {
     writeFileSync(inSvg, svg);
+    writeFileSync(fontConf, fontconfigXml());
     execFileSync(rsvg, ['-z', String(scale), '-f', 'png', '-o', outPng, inSvg], {
       stdio: 'pipe',
+      // macOS pango defaults to CoreText, which only sees installed fonts.
+      env: { ...process.env, FONTCONFIG_FILE: fontConf, PANGOCAIRO_BACKEND: 'fc' },
     });
     return readFileSync(outPng);
   } finally {

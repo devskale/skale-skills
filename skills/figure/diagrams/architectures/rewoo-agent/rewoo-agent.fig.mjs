@@ -4,7 +4,7 @@
 // #E1…#En IN ORDER by calling the retrieval tool, and a later step may reference an earlier
 // step's evidence (e.g. #E2 = Tool[… #E1]). The Solver (LLM) then synthesises task + plan +
 // evidence into the answer. No observation ever feeds back into the Planner.
-// Build:  NODE_PATH=/opt/node22/lib/node_modules node figure/build/build_figures.mjs figure/diagrams/architectures/rewoo-agent/rewoo-agent.fig.mjs
+// Build:  node build/build_figures.mjs diagrams/architectures/rewoo-agent/rewoo-agent.fig.mjs
 
 export default {
   name: 'rewoo-agent',
@@ -14,11 +14,11 @@ export default {
 
   nodes: [
     { id: 'query',   x: 60,  y: 340, icon: 'doc-envelope',    color: 'tan',   label: 'Query\n(criterion)' },
-    { id: 'planner', x: 300, y: 340, icon: 'llm-agent-brain', agent: true,    label: 'Planner:\nfull plan,\none pass' },
-    { id: 'plan',    x: 560, y: 340, icon: 'doc-lines',       color: 'lilac', label: 'Plan:\n#E1 = Tool[…]\n#E2 = Tool[#E1]' },
+    { id: 'planner', x: 300, y: 340, icon: 'llm-agent-brain', agent: true,    label: 'Planner:\nfull plan,\none pass', labelSize: 17 },
+    { id: 'plan',    x: 560, y: 340, icon: 'doc-lines',       color: 'lilac', label: 'Plan:\n#E1 = Tool[…]\n#E2 = Tool[#E1]', labelSize: 17 },
 
     { id: 'rtool',   x: 830, y: 110, icon: 'code-tools',      color: 'green', label: 'Retrieval\ntool' },
-    { id: 'worker',  x: 830, y: 340, icon: 'code-tools',      color: 'blue',  label: 'Worker:\nrun #E1…#En\nin order' },
+    { id: 'worker',  x: 830, y: 340, icon: 'code-tools',      color: 'blue',  label: 'Worker:\nrun #E1…#En\nin order', labelSize: 17 },
     { id: 'evidence',x: 830, y: 590, icon: 'doc-lines',       color: 'lilac', label: 'Evidence:\n#E1 … #En' },
 
     { id: 'solver',  x: 560, y: 590, icon: 'llm-agent-brain', agent: true,    label: 'Solver:\nplan + evidence' },

@@ -7,8 +7,7 @@
 //   node figure/assets/render_pngs.mjs [dir ...]
 // Uses `rsvg-convert` (librsvg) — a lightweight native rasterizer, cross-platform
 // (Homebrew on macOS, librsvg2-bin on Linux). No Chromium/Playwright download. The
-// Patrick Hand house font is embedded as a data: URI in the SVG, so text renders
-// correctly (never a sans fallback).
+// bundled Patrick Hand is used without being installed (see build/raster.mjs).
 
 import { readdirSync, existsSync, writeFileSync, readFileSync } from 'node:fs';
 import { join, dirname, resolve, relative } from 'node:path';

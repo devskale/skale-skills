@@ -4,18 +4,20 @@
       <path d="M1 1 L9 5 L1 9" fill="none" stroke="#3A3A3A" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
     </marker>
   </defs>
-<rect x="6" y="6" width="1108" height="788" rx="26" fill="#FCFDFF" stroke="#3A3A3A" stroke-width="2.4"/>
+<path d="M31.5 6.8 C383.8 5.4 736.1 6.2 1088.5 5.8 Q1114.0 6.0 1115.1 32.0 C1112.9 277.3 1115.0 522.5 1112.8 767.8 Q1114.0 794.0 1086.8 793.4 C735.0 792.1 383.2 793.1 31.3 793.1 Q6.0 794.0 5.4 768.1 C4.2 522.6 3.5 277.0 5.0 31.4 Q6.0 6.0 31.5 6.8 Z" fill="#FCFDFF" stroke="#AFC7E8" stroke-width="2.4" stroke-linejoin="round"/>
+<path d="M32.5 5.5 C384.5 4.8 736.6 7.5 1088.6 7.1 Q1114.0 6.0 1113.2 32.9 C1115.1 277.6 1114.4 522.4 1115.1 767.1 Q1114.0 794.0 1087.9 794.5 C736.1 796.2 384.2 793.8 32.3 794.6 Q6.0 794.0 5.1 767.1 C5.5 521.8 6.1 276.5 6.3 31.2 Q6.0 6.0 32.5 5.5 Z" fill="none" stroke="#AFC7E8" stroke-width="1.2" stroke-linejoin="round"/>
 <text x="46" y="62" font-family="'Patrick Hand', cursive" font-size="40" font-weight="700" fill="#3A3A3A">ReWOO Agent</text>
-<path d="M210.0 415.0 L300.0 415.0" fill="none" stroke="#3A3A3A" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="7 6" marker-end="url(#arrow)"/>
-<path d="M450.0 415.0 L560.0 415.0" fill="none" stroke="#3A3A3A" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="7 6" marker-end="url(#arrow)"/>
-<path d="M710.0 415.0 L830.0 415.0" fill="none" stroke="#3A3A3A" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="7 6" marker-end="url(#arrow)"/>
-<path d="M890.0 340.0 L890.0 260.0" fill="none" stroke="#3A3A3A" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="7 6" marker-end="url(#arrow)"/>
-<path d="M920.0 260.0 L920.0 340.0" fill="none" stroke="#3A3A3A" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="7 6" marker-end="url(#arrow)"/>
-<path d="M905.0 490.0 L905.0 590.0" fill="none" stroke="#3A3A3A" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="7 6" marker-end="url(#arrow)"/>
-<path d="M830.0 665.0 L710.0 665.0" fill="none" stroke="#3A3A3A" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="7 6" marker-end="url(#arrow)"/>
-<path d="M635.0 490.0 L635.0 590.0" fill="none" stroke="#3A3A3A" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="7 6" marker-end="url(#arrow)"/>
-<path d="M560.0 665.0 L210.0 665.0" fill="none" stroke="#3A3A3A" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="7 6" marker-end="url(#arrow)"/>
-<rect x="60" y="340" width="150" height="150" rx="16" fill="#F3E2C7" stroke="#C79A54" stroke-width="2.6"/>
+<path d="M210.0 415.0 C240.0 414.5 270.0 416.2 300.0 415.0" fill="none" stroke="#3A3A3A" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="7 6" marker-end="url(#arrow)"/>
+<path d="M450.0 415.0 C486.7 416.0 523.3 416.3 560.0 415.0" fill="none" stroke="#3A3A3A" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="7 6" marker-end="url(#arrow)"/>
+<path d="M710.0 415.0 C750.0 415.3 790.0 413.8 830.0 415.0" fill="none" stroke="#3A3A3A" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="7 6" marker-end="url(#arrow)"/>
+<path d="M890.0 340.0 C891.8 313.3 888.6 286.7 890.0 260.0" fill="none" stroke="#3A3A3A" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="7 6" marker-end="url(#arrow)"/>
+<path d="M920.0 260.0 C921.6 286.7 920.2 313.3 920.0 340.0" fill="none" stroke="#3A3A3A" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="7 6" marker-end="url(#arrow)"/>
+<path d="M905.0 490.0 C907.1 523.3 903.6 556.7 905.0 590.0" fill="none" stroke="#3A3A3A" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="7 6" marker-end="url(#arrow)"/>
+<path d="M830.0 665.0 C790.0 662.3 750.0 664.1 710.0 665.0" fill="none" stroke="#3A3A3A" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="7 6" marker-end="url(#arrow)"/>
+<path d="M635.0 490.0 C637.1 523.3 634.1 556.7 635.0 590.0" fill="none" stroke="#3A3A3A" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="7 6" marker-end="url(#arrow)"/>
+<path d="M560.0 665.0 C443.3 662.1 326.7 662.3 210.0 665.0" fill="none" stroke="#3A3A3A" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="7 6" marker-end="url(#arrow)"/>
+<path d="M74.8 340.8 C114.4 340.6 154.0 338.4 193.7 339.9 Q210.0 340.0 211.2 356.3 C208.0 395.6 210.7 435.0 209.5 474.3 Q210.0 490.0 193.8 489.8 C154.5 490.0 115.3 487.0 76.1 489.2 Q60.0 490.0 60.6 474.9 C58.7 435.1 60.6 395.3 61.1 355.5 Q60.0 340.0 74.8 340.8 Z" fill="#F3E2C7" stroke="#C79A54" stroke-width="2.6" stroke-linejoin="round"/>
+<path d="M75.7 340.8 C114.9 342.4 154.0 340.8 193.2 338.9 Q210.0 340.0 210.1 356.5 C209.2 395.9 208.1 435.3 210.9 474.8 Q210.0 490.0 194.9 490.3 C155.0 492.2 115.2 488.8 75.4 490.1 Q60.0 490.0 59.3 473.4 C60.8 434.3 60.1 395.1 60.4 356.0 Q60.0 340.0 75.7 340.8 Z" fill="none" stroke="#C79A54" stroke-width="1.3" stroke-linejoin="round"/>
 <svg x="97.5" y="356.5" width="75" height="75" viewBox="0 0 120 120" overflow="visible">
   <!-- Self-made, CC0. Role: Query / prompt. Colour: tan outline #C79A54, lilac doc #B9A7D6 -->
   <!-- document peeking out the top -->
@@ -30,7 +32,8 @@
   </g>
 </svg>
 <text text-anchor="middle" dominant-baseline="central" font-family="'Patrick Hand', cursive" font-size="20" font-weight="400" fill="#3A3A3A"><tspan x="135" y="446.5">Query</tspan><tspan x="135" y="467.5">(criterion)</tspan></text>
-<rect x="300" y="340" width="150" height="150" rx="16" fill="#FFFFFF" stroke="#3A3A3A" stroke-width="2.6"/>
+<path d="M316.8 340.2 C355.6 342.5 394.5 339.0 433.3 340.2 Q450.0 340.0 449.3 356.4 C450.3 395.7 449.8 434.9 450.1 474.1 Q450.0 490.0 434.2 490.9 C394.5 489.5 354.7 489.9 315.0 489.6 Q300.0 490.0 299.1 472.9 C298.0 433.7 297.6 394.5 300.9 355.3 Q300.0 340.0 316.8 340.2 Z" fill="#FFFFFF" stroke="#3A3A3A" stroke-width="2.6" stroke-linejoin="round"/>
+<path d="M316.4 338.9 C355.6 340.0 394.8 337.6 434.1 339.9 Q450.0 340.0 449.6 356.3 C448.9 395.7 450.2 435.1 450.7 474.5 Q450.0 490.0 434.1 489.5 C395.0 489.8 355.9 490.5 316.8 488.9 Q300.0 490.0 298.8 473.2 C298.9 434.3 302.1 395.5 301.1 356.6 Q300.0 340.0 316.4 338.9 Z" fill="none" stroke="#3A3A3A" stroke-width="1.3" stroke-linejoin="round"/>
 <svg x="337.5" y="356.5" width="75" height="75" viewBox="0 0 120 120" overflow="visible">
   <!-- Self-made, CC0. House-style circuit-brain. Role: LLM Agent (decides). Colour: red #E8443A -->
   <g fill="none" stroke="#E8443A" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round">
@@ -63,8 +66,9 @@
     <circle cx="60" cy="32" r="3.6"/>
   </g>
 </svg>
-<text text-anchor="middle" dominant-baseline="central" font-family="'Patrick Hand', cursive" font-size="20" font-weight="400" fill="#3A3A3A"><tspan x="375" y="436.0">Planner:</tspan><tspan x="375" y="457.0">full plan,</tspan><tspan x="375" y="478.0">one pass</tspan></text>
-<rect x="560" y="340" width="150" height="150" rx="16" fill="#EBE3F3" stroke="#B9A7D6" stroke-width="2.6"/>
+<text text-anchor="middle" dominant-baseline="central" font-family="'Patrick Hand', cursive" font-size="17" font-weight="400" fill="#3A3A3A"><tspan x="375" y="439.1">Planner:</tspan><tspan x="375" y="457.0">full plan,</tspan><tspan x="375" y="474.8">one pass</tspan></text>
+<path d="M575.9 340.7 C614.9 342.1 653.9 337.6 693.0 340.3 Q710.0 340.0 709.5 357.1 C708.2 396.0 710.5 434.8 711.1 473.7 Q710.0 490.0 694.6 491.0 C654.8 492.4 615.1 489.4 575.3 489.1 Q560.0 490.0 559.0 473.5 C559.8 434.1 557.8 394.7 559.8 355.4 Q560.0 340.0 575.9 340.7 Z" fill="#EBE3F3" stroke="#B9A7D6" stroke-width="2.6" stroke-linejoin="round"/>
+<path d="M576.3 340.8 C615.8 341.1 655.4 338.4 694.9 339.8 Q710.0 340.0 709.3 356.9 C708.5 396.1 708.2 435.3 709.9 474.5 Q710.0 490.0 694.2 490.1 C654.5 493.2 614.9 492.5 575.2 490.8 Q560.0 490.0 560.5 473.5 C559.9 434.3 563.1 395.0 560.7 355.7 Q560.0 340.0 576.3 340.8 Z" fill="none" stroke="#B9A7D6" stroke-width="1.3" stroke-linejoin="round"/>
 <svg x="597.5" y="356.5" width="75" height="75" viewBox="0 0 120 120" overflow="visible">
   <!-- Self-made, CC0. Role: Retrieved context / generic document. Colour: lilac #B9A7D6 -->
   <!-- Recolour stroke/fill for variants: green #7FB77E (relevant/final), maroon #B4685F (irrelevant). -->
@@ -74,8 +78,9 @@
     <path d="M44 52 h32 M44 64 h32 M44 76 h32 M44 88 h20" fill="none" stroke="#B9A7D6" stroke-width="2.8"/>
   </g>
 </svg>
-<text text-anchor="middle" dominant-baseline="central" font-family="'Patrick Hand', cursive" font-size="20" font-weight="400" fill="#3A3A3A"><tspan x="635" y="436.0">Plan:</tspan><tspan x="635" y="457.0">#E1 = Tool[…]</tspan><tspan x="635" y="478.0">#E2 = Tool[#E1]</tspan></text>
-<rect x="830" y="110" width="150" height="150" rx="16" fill="#E7F2E4" stroke="#7FB77E" stroke-width="2.6"/>
+<text text-anchor="middle" dominant-baseline="central" font-family="'Patrick Hand', cursive" font-size="17" font-weight="400" fill="#3A3A3A"><tspan x="635" y="439.1">Plan:</tspan><tspan x="635" y="457.0">#E1 = Tool[…]</tspan><tspan x="635" y="474.8">#E2 = Tool[#E1]</tspan></text>
+<path d="M845.5 108.9 C884.6 111.4 923.9 110.7 963.0 111.0 Q980.0 110.0 979.4 126.0 C978.5 165.2 978.4 204.4 980.2 243.6 Q980.0 260.0 963.3 259.9 C924.5 258.2 885.7 261.3 846.9 260.9 Q830.0 260.0 830.5 243.3 C832.0 203.8 829.1 164.3 830.5 124.8 Q830.0 110.0 845.5 108.9 Z" fill="#E7F2E4" stroke="#7FB77E" stroke-width="2.6" stroke-linejoin="round"/>
+<path d="M846.8 110.2 C886.1 107.6 925.3 111.7 964.6 108.8 Q980.0 110.0 980.7 126.9 C982.3 165.7 982.3 204.5 979.5 243.3 Q980.0 260.0 965.0 260.0 C925.5 262.7 886.0 257.8 846.5 260.5 Q830.0 260.0 830.4 244.2 C827.9 204.6 828.9 165.0 829.0 125.3 Q830.0 110.0 846.8 110.2 Z" fill="none" stroke="#7FB77E" stroke-width="1.3" stroke-linejoin="round"/>
 <svg x="867.5" y="126.5" width="75" height="75" viewBox="0 0 120 120" overflow="visible">
   <!-- Self-made, CC0. Role: Tools & APIs. Colour: green #7FB77E -->
   <circle cx="60" cy="60" r="40" fill="#E7F2E4" stroke="#7FB77E" stroke-width="3.4"/>
@@ -89,7 +94,8 @@
   </g>
 </svg>
 <text text-anchor="middle" dominant-baseline="central" font-family="'Patrick Hand', cursive" font-size="20" font-weight="400" fill="#3A3A3A"><tspan x="905" y="216.5">Retrieval</tspan><tspan x="905" y="237.5">tool</tspan></text>
-<rect x="830" y="340" width="150" height="150" rx="16" fill="#E3EDF7" stroke="#6E9BD1" stroke-width="2.6"/>
+<path d="M845.6 340.2 C885.1 343.3 924.7 338.8 964.3 340.9 Q980.0 340.0 979.3 356.3 C981.6 395.7 980.2 435.2 979.4 474.6 Q980.0 490.0 963.1 491.0 C924.3 491.8 885.5 490.3 846.7 490.6 Q830.0 490.0 829.6 474.2 C829.3 435.0 830.7 395.8 829.1 356.6 Q830.0 340.0 845.6 340.2 Z" fill="#E3EDF7" stroke="#6E9BD1" stroke-width="2.6" stroke-linejoin="round"/>
+<path d="M845.1 339.1 C884.6 341.9 924.1 341.5 963.7 339.5 Q980.0 340.0 979.7 356.2 C981.2 395.4 978.6 434.5 980.8 473.7 Q980.0 490.0 963.7 489.0 C924.3 486.4 884.8 489.9 845.4 488.9 Q830.0 490.0 829.3 473.8 C830.6 434.8 827.5 395.8 829.1 356.9 Q830.0 340.0 845.1 339.1 Z" fill="none" stroke="#6E9BD1" stroke-width="1.3" stroke-linejoin="round"/>
 <svg x="867.5" y="356.5" width="75" height="75" viewBox="0 0 120 120" overflow="visible">
   <!-- Self-made, CC0. Role: Tools & APIs. Colour: green #7FB77E -->
   <circle cx="60" cy="60" r="40" fill="#E7F2E4" stroke="#7FB77E" stroke-width="3.4"/>
@@ -102,8 +108,9 @@
     <path d="M66 44 L54 76"/>
   </g>
 </svg>
-<text text-anchor="middle" dominant-baseline="central" font-family="'Patrick Hand', cursive" font-size="20" font-weight="400" fill="#3A3A3A"><tspan x="905" y="436.0">Worker:</tspan><tspan x="905" y="457.0">run #E1…#En</tspan><tspan x="905" y="478.0">in order</tspan></text>
-<rect x="830" y="590" width="150" height="150" rx="16" fill="#EBE3F3" stroke="#B9A7D6" stroke-width="2.6"/>
+<text text-anchor="middle" dominant-baseline="central" font-family="'Patrick Hand', cursive" font-size="17" font-weight="400" fill="#3A3A3A"><tspan x="905" y="439.1">Worker:</tspan><tspan x="905" y="457.0">run #E1…#En</tspan><tspan x="905" y="474.8">in order</tspan></text>
+<path d="M845.2 590.8 C885.2 593.3 925.1 589.4 965.0 589.6 Q980.0 590.0 979.2 605.8 C980.5 645.1 979.6 684.4 980.6 723.6 Q980.0 740.0 964.4 740.4 C924.9 738.2 885.4 741.3 846.0 740.6 Q830.0 740.0 830.1 723.1 C831.2 684.2 832.3 645.4 829.3 606.6 Q830.0 590.0 845.2 590.8 Z" fill="#EBE3F3" stroke="#B9A7D6" stroke-width="2.6" stroke-linejoin="round"/>
+<path d="M845.3 590.4 C885.1 591.6 924.8 587.4 964.5 590.1 Q980.0 590.0 980.3 606.1 C979.0 645.7 978.0 685.2 980.2 724.8 Q980.0 740.0 963.8 741.0 C924.6 738.4 885.3 742.2 846.1 740.9 Q830.0 740.0 830.4 723.8 C827.8 684.7 829.0 645.6 831.0 606.5 Q830.0 590.0 845.3 590.4 Z" fill="none" stroke="#B9A7D6" stroke-width="1.3" stroke-linejoin="round"/>
 <svg x="867.5" y="606.5" width="75" height="75" viewBox="0 0 120 120" overflow="visible">
   <!-- Self-made, CC0. Role: Retrieved context / generic document. Colour: lilac #B9A7D6 -->
   <!-- Recolour stroke/fill for variants: green #7FB77E (relevant/final), maroon #B4685F (irrelevant). -->
@@ -114,7 +121,8 @@
   </g>
 </svg>
 <text text-anchor="middle" dominant-baseline="central" font-family="'Patrick Hand', cursive" font-size="20" font-weight="400" fill="#3A3A3A"><tspan x="905" y="696.5">Evidence:</tspan><tspan x="905" y="717.5">#E1 … #En</tspan></text>
-<rect x="560" y="590" width="150" height="150" rx="16" fill="#FFFFFF" stroke="#3A3A3A" stroke-width="2.6"/>
+<path d="M576.1 589.5 C615.1 591.1 654.2 587.6 693.2 590.3 Q710.0 590.0 709.5 607.0 C709.2 645.6 709.2 684.2 709.1 722.8 Q710.0 740.0 693.1 740.6 C654.2 741.1 615.4 741.9 576.6 739.7 Q560.0 740.0 560.4 725.1 C558.0 685.5 559.8 645.9 560.6 606.2 Q560.0 590.0 576.1 589.5 Z" fill="#FFFFFF" stroke="#3A3A3A" stroke-width="2.6" stroke-linejoin="round"/>
+<path d="M575.5 589.6 C614.9 591.3 654.4 591.7 693.9 590.1 Q710.0 590.0 711.0 607.1 C709.6 645.9 708.6 684.7 710.6 723.6 Q710.0 740.0 694.8 739.8 C654.8 741.2 614.9 737.3 574.9 739.6 Q560.0 740.0 560.4 725.2 C558.4 685.6 559.2 646.0 558.8 606.3 Q560.0 590.0 575.5 589.6 Z" fill="none" stroke="#3A3A3A" stroke-width="1.3" stroke-linejoin="round"/>
 <svg x="597.5" y="606.5" width="75" height="75" viewBox="0 0 120 120" overflow="visible">
   <!-- Self-made, CC0. House-style circuit-brain. Role: LLM Agent (decides). Colour: red #E8443A -->
   <g fill="none" stroke="#E8443A" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round">
@@ -148,7 +156,8 @@
   </g>
 </svg>
 <text text-anchor="middle" dominant-baseline="central" font-family="'Patrick Hand', cursive" font-size="20" font-weight="400" fill="#3A3A3A"><tspan x="635" y="696.5">Solver:</tspan><tspan x="635" y="717.5">plan + evidence</tspan></text>
-<rect x="60" y="590" width="150" height="150" rx="16" fill="#E7F2E4" stroke="#7FB77E" stroke-width="2.6"/>
+<path d="M75.0 589.0 C115.1 587.6 155.0 591.8 195.0 590.9 Q210.0 590.0 209.3 607.2 C212.4 646.3 211.8 685.4 209.8 724.6 Q210.0 740.0 193.2 740.8 C154.0 739.0 114.8 740.0 75.6 740.5 Q60.0 740.0 59.3 723.3 C61.5 684.4 59.1 645.6 59.2 606.8 Q60.0 590.0 75.0 589.0 Z" fill="#E7F2E4" stroke="#7FB77E" stroke-width="2.6" stroke-linejoin="round"/>
+<path d="M75.2 589.4 C114.7 591.7 154.2 588.5 193.7 589.9 Q210.0 590.0 210.3 605.5 C208.5 644.8 207.1 684.1 209.4 723.5 Q210.0 740.0 194.2 740.8 C154.5 737.8 114.8 741.1 75.2 740.5 Q60.0 740.0 60.4 723.4 C60.8 684.1 62.0 644.8 59.9 605.5 Q60.0 590.0 75.2 589.4 Z" fill="none" stroke="#7FB77E" stroke-width="1.3" stroke-linejoin="round"/>
 <svg x="97.5" y="606.5" width="75" height="75" viewBox="0 0 120 120" overflow="visible">
   <!-- Self-made, CC0. Role: Final response / relevant context. Colour: green #7FB77E on #CDEAC0 -->
   <g stroke-linecap="round" stroke-linejoin="round">
@@ -163,7 +172,7 @@
     <text text-anchor="middle" dominant-baseline="central" font-family="'Patrick Hand', cursive" font-size="18" font-weight="400" fill="#3A3A3A"><tspan x="255" y="415.0">1</tspan></text>
   </g>
 <g>
-    <rect x="458.0" y="372.0" width="94.1" height="25.9" rx="7" fill="#FCFDFF" opacity="0.9"/>
+    <rect x="469.8" y="372.0" width="70.4" height="25.9" rx="7" fill="#FCFDFF" opacity="0.9"/>
     <text text-anchor="middle" dominant-baseline="central" font-family="'Patrick Hand', cursive" font-size="19" font-weight="400" fill="#3A3A3A"><tspan x="505" y="385.0">one pass</tspan></text>
   </g>
 <g>
@@ -175,7 +184,7 @@
     <text text-anchor="middle" dominant-baseline="central" font-family="'Patrick Hand', cursive" font-size="18" font-weight="400" fill="#3A3A3A"><tspan x="770" y="415.0">3</tspan></text>
   </g>
 <g>
-    <rect x="817.5" y="287.0" width="53.0" height="25.9" rx="7" fill="#FCFDFF" opacity="0.9"/>
+    <rect x="825.5" y="287.0" width="36.9" height="25.9" rx="7" fill="#FCFDFF" opacity="0.9"/>
     <text text-anchor="middle" dominant-baseline="central" font-family="'Patrick Hand', cursive" font-size="19" font-weight="400" fill="#3A3A3A"><tspan x="844" y="300.0">call</tspan></text>
   </g>
 <g>
@@ -183,19 +192,19 @@
     <text text-anchor="middle" dominant-baseline="central" font-family="'Patrick Hand', cursive" font-size="18" font-weight="400" fill="#3A3A3A"><tspan x="890" y="300.0">4</tspan></text>
   </g>
 <g>
-    <rect x="931.0" y="287.0" width="94.1" height="25.9" rx="7" fill="#FCFDFF" opacity="0.9"/>
+    <rect x="941.5" y="287.0" width="73.0" height="25.9" rx="7" fill="#FCFDFF" opacity="0.9"/>
     <text text-anchor="middle" dominant-baseline="central" font-family="'Patrick Hand', cursive" font-size="19" font-weight="400" fill="#3A3A3A"><tspan x="978" y="300.0">passages</tspan></text>
   </g>
 <g>
-    <rect x="812.6" y="527.0" width="124.9" height="25.9" rx="7" fill="#FCFDFF" opacity="0.9"/>
-    <text text-anchor="middle" dominant-baseline="central" font-family="'Patrick Hand', cursive" font-size="19" font-weight="400" fill="#3A3A3A"><tspan x="875" y="540.0">resolve #E*</tspan></text>
+    <rect x="796.8" y="527.0" width="91.2" height="25.9" rx="7" fill="#FCFDFF" opacity="0.9"/>
+    <text text-anchor="middle" dominant-baseline="central" font-family="'Patrick Hand', cursive" font-size="19" font-weight="400" fill="#3A3A3A"><tspan x="842.404" y="540.0">resolve #E*</tspan></text>
   </g>
 <g>
     <circle cx="905" cy="540" r="15" fill="#FDF0D0" stroke="#F5A623" stroke-width="2.4" stroke-dasharray="5 4" stroke-linecap="round"/>
     <text text-anchor="middle" dominant-baseline="central" font-family="'Patrick Hand', cursive" font-size="18" font-weight="400" fill="#3A3A3A"><tspan x="905" y="540.0">5</tspan></text>
   </g>
 <g>
-    <rect x="723.0" y="622.0" width="94.1" height="25.9" rx="7" fill="#FCFDFF" opacity="0.9"/>
+    <rect x="735.0" y="622.0" width="69.9" height="25.9" rx="7" fill="#FCFDFF" opacity="0.9"/>
     <text text-anchor="middle" dominant-baseline="central" font-family="'Patrick Hand', cursive" font-size="19" font-weight="400" fill="#3A3A3A"><tspan x="770" y="635.0">evidence</tspan></text>
   </g>
 <g>
@@ -203,11 +212,11 @@
     <text text-anchor="middle" dominant-baseline="central" font-family="'Patrick Hand', cursive" font-size="18" font-weight="400" fill="#3A3A3A"><tspan x="770" y="665.0">6</tspan></text>
   </g>
 <g>
-    <rect x="586.5" y="527.0" width="53.0" height="25.9" rx="7" fill="#FCFDFF" opacity="0.9"/>
-    <text text-anchor="middle" dominant-baseline="central" font-family="'Patrick Hand', cursive" font-size="19" font-weight="400" fill="#3A3A3A"><tspan x="613" y="540.0">plan</tspan></text>
+    <rect x="587.8" y="527.0" width="41.2" height="25.9" rx="7" fill="#FCFDFF" opacity="0.9"/>
+    <text text-anchor="middle" dominant-baseline="central" font-family="'Patrick Hand', cursive" font-size="19" font-weight="400" fill="#3A3A3A"><tspan x="608.389" y="540.0">plan</tspan></text>
   </g>
 <g>
-    <rect x="343.1" y="622.0" width="83.8" height="25.9" rx="7" fill="#FCFDFF" opacity="0.9"/>
+    <rect x="349.7" y="622.0" width="70.6" height="25.9" rx="7" fill="#FCFDFF" opacity="0.9"/>
     <text text-anchor="middle" dominant-baseline="central" font-family="'Patrick Hand', cursive" font-size="19" font-weight="400" fill="#3A3A3A"><tspan x="385" y="635.0">compose</tspan></text>
   </g>
 <g>

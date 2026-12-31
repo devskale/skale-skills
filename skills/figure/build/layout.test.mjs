@@ -95,16 +95,16 @@ test('node without a label has no label field', () => {
 });
 
 test('title carries halo dims (so review can bound it)', () => {
-  // 'hello' 5 chars, size 40: w = 5*40*0.54+12 = 120 → halfW 60
+  // 'hello' at 40px measures 70.12 (FreeType) + 12 padding → halfW 41.06
   const m = layout({ title: 'hello', nodes: [] });
-  assert.ok(Math.abs(m.title.halfW - 60) < 0.01);
+  assert.ok(Math.abs(m.title.halfW - 41.06) < 0.01);
   assert.ok(m.title.halfH > 0);
 });
 
 test('title pos is the visual CENTER (compose emits it left-anchored at x)', () => {
-  // 'hello' size 40 → halfW 60; left-anchored at x=46 → center x = 46+60 = 106
+  // halfW 41.06; left-anchored at x=46 → center x = 87.06
   const t = layout({ title: 'hello', nodes: [] }).title;
-  assert.equal(t.pos[0], 106);
+  assert.ok(Math.abs(t.pos[0] - 87.06) < 0.01);
   assert.equal(t.pos[1], 62);   // baseline y carried as the vertical center (approx)
 });
 
@@ -139,10 +139,10 @@ test('labelAt pins the base (normal still applies)', () => {
   assert.deepEqual(e.pos, [200, 178]);         // 200 - 22
 });
 
-test('halo half-extents come from the shared textBox formula (≈hand-computed)', () => {
-  // text 'hi' → 2 chars, 1 line, size 19: w=2*19*0.54+12=32.52, h=1*19*1.05+6=25.95
+test('halo half-extents come from the shared textBox formula (measured glyph widths)', () => {
+  // 'hi' at 19px measures 12.236 (FreeType) + 12 padding = 24.236; h = 19*1.05+6 = 25.95
   const e = labelOf({ from: 'a', to: 'b', path: [[0, 100], [200, 100]], label: 'hi' });
-  assert.ok(Math.abs(e.halfW - 16.26) < 0.01);
+  assert.ok(Math.abs(e.halfW - 12.118) < 0.01);
   assert.ok(Math.abs(e.halfH - 12.975) < 0.001);
 });
 
@@ -185,4 +185,15 @@ test('branchOffset overrides the normal offset', () => {
   const e = overlay({ from: 's', to: 't', path: [[50, 500], [200, 500]], branch: 'no', branchOffset: [3, 4] });
   // base clearPoint(0.2)=[80,500]; +offset → [83,504]
   assert.deepEqual(e.branch.pos, [83, 504]);
+});
+
+// ── regressions ──
+test('a single given side is honoured; the other falls back to auto', () => {
+  const e = edgeModel({ from: 'a', to: 'b', fromSide: 'bottom' });
+  assert.deepEqual(e.pts, [[50, 100], [200, 50]]);   // a.bottom, b.left
+});
+
+test('a wide label on a vertical edge clears the badge', () => {
+  const { label, badge } = overlay({ from: 's', to: 't', path: [[500, 100], [500, 300]], badge: 5, label: 'resolve #E* in order' });
+  assert.ok(Math.abs(label.pos[0] - badge.pos[0]) >= label.halfW + badge.halfW);
 });

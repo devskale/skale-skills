@@ -59,12 +59,12 @@ export default {
       path: [[480, 430], [540, 430], [540, 525], [600, 525]] },
 
     // credgoo feeds Duck (required token)
-    { from: 'credgoo', to: 'duck',    label: 'bearer',
+    { from: 'credgoo', to: 'duck',    label: 'bearer', labelT: 0.2,
       path: [[480, 580], [540, 580], [540, 555], [600, 555]] },
 
     // credgoo feeds SearXNG-private (optional — dashed)
-    { from: 'credgoo', to: 'searxng', dashed: true, label: 'searx (private)',
-      path: [[380, 540], [380, 250], [560, 250], [560, 200], [600, 200]] },
+    { from: 'credgoo', to: 'searxng', dashed: true, label: 'searx (private)', labelT: 0.78,
+      path: [[280, 595], [24, 595], [24, 140], [600, 140]] },
 
     // ── spine: results (numbered on the default path) ──
     { from: 'searxng', to: 'results', badge: 3,

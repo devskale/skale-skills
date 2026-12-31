@@ -8,9 +8,12 @@ matching SVG **and** PNG. Same spec → identical figure, every time.
 ## Files
 
 - `compose.mjs` — the library. `composeSVG(spec)` → house-style SVG string. Owns the
-  palette, fonts, boxes, arrows, badges, title swipe, frame.
-- `raster.mjs` — shared SVG→PNG renderer (`rsvg-convert` / librsvg, embedded Patrick Hand).
-- `build_figures.mjs` — CLI. Builds `figure/diagrams/*.fig.mjs` → `<name>.svg` + `<name>.png`.
+  palette, boxes, arrows, badges, frame and the seeded hand-drawn wobble.
+- `layout.mjs` — resolves where everything goes; `font-metrics.mjs` holds the glyph widths.
+- `review_figure.mjs` — the lint. `--strict` also fails on warnings.
+- `raster.mjs` — shared SVG→PNG renderer (`rsvg-convert` / librsvg). Uses the bundled Patrick Hand; no font
+  install needed.
+- `build_figures.mjs` — CLI. Builds the given specs, or all of `diagrams/`, → `<name>.svg` + `<name>.png`.
 
 ## Build
 
@@ -24,31 +27,28 @@ brew install librsvg
 sudo apt install librsvg2-bin      # or: sudo dnf install librsvg2-tools
 ```
 
-Then build via the npm scripts (no browser download — no Playwright/Chromium):
+Nothing to install from npm. From this skill's folder:
 
 ```
-cd figure
-npm install            # no runtime deps (devDependencies empty)
-npm run figures        # build all diagrams -> diagrams/*.svg + *.png
+node build/build_figures.mjs path/to/x.fig.mjs   # one figure
+npm run figures        # build all diagrams
 npm run icons          # re-render assets/**/*.svg -> matching *.png
 npm run build          # both
 ```
 
-If `rsvg-convert` is missing, the build still emits the SVG and skips the PNG with a
-warning — the diagram is never lost.
+If `rsvg-convert` is missing, the build emits only the SVG and says so. If it is present but
+a render fails, the build exits 1.
 
 Rendered images (`.svg` + `.png`) are written to `$XDG_CACHE_HOME/generated/<name>/`
 (default `~/.cache/generated/<name>/`; override with the `FIGURE_OUT_DIR` env var) — **not** next to the spec — so this skill's
-`diagrams/` stays clean. Commit the spec; the renders are regenerated. The builder scans
-`figure/diagrams/` **recursively**, so specs in subfolders build automatically.
+`diagrams/` stays clean. The examples' committed renders are refreshed by copying them over.
+Without arguments the builder scans `diagrams/` **recursively**.
 
 ## Authoring a figure
 
-**Each diagram gets its own folder** under a topic group in `diagrams/` (e.g.
-`diagrams/architectures/rewoo-agent/`), never loose in `diagrams/` — the spec lives there,
-and any variants of the same diagram share that folder. (Rendered images go to
-`~/.cache/generated/<name>/`, not here — see the build section.) Create
-`figure/diagrams/<topic>/<diagram>/<name>.fig.mjs` with a default-exported spec.
+Keep `<name>.fig.mjs` **in the project the figure belongs to** and pass its path to the
+builder; a package update can replace this skill's folder. `diagrams/` is for the skill's own
+examples. The file default-exports a spec.
 Coordinates are absolute; `(x,y)` is a node's top-left; author on a loose grid. See
 `../diagrams/architectures/rewoo-agent/rewoo-agent.fig.mjs` for a worked example.
 
@@ -89,7 +89,7 @@ export default {
 | field | meaning |
 |-------|---------|
 | `from, to` | node ids |
-| `fromSide, toSide` | anchor sides `top/right/bottom/left`; omit for auto |
+| `fromSide, toSide` | anchor sides `top/right/bottom/left`; each one omitted is chosen automatically |
 | `path` | explicit polyline `[[x,y],…]` for L-shaped routes (overrides auto) |
 | `dashed` | default `true`; set `false` for a solid arrow |
 | `badge` | step number in the cream/orange-dashed badge |
@@ -111,12 +111,14 @@ fine-tune a specific label. In the example, the only override is one `labelT` to
 
 ## Design notes
 
-- **Icons are embedded, not linked** — the output SVG is self-contained (nested `<svg>`),
-  so it renders anywhere and needs no sidecar files.
+- **Icons are embedded, not linked** (nested `<svg>`), so the SVG needs no sidecar files.
+- **The font is not embedded in the SVG.** A viewer without Patrick Hand installed shows its
+  own cursive font; share the PNG when the exact look matters.
+- **Strokes wobble, but repeatably** — each element's wobble is seeded by its id.
 - **Consistency comes from the library**, not the spec: palette, font, badge/arrow/box
   styling live in `compose.mjs`. Change them there and every figure updates on rebuild.
 - **No sans, ever** — all text is Patrick Hand with a `cursive` fallback (see
-  `../styleguide/SKILL.md` §3).
+  `../styleguide/STYLE.md` §3).
 - Everything the compositor draws is self-made/CC0; keep it that way (`../LICENSING.md`).
-- Prefer this route for pipeline/architecture diagrams that must stay consistent across the
-  thesis. For one-off freehand sketches, Excalidraw in the same style is still fine.
+- Prefer this route for pipeline/architecture diagrams that must stay consistent across a
+  document. For one-off freehand sketches, Excalidraw in the same style is still fine.

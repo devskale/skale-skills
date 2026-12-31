@@ -1,5 +1,16 @@
 ## Unreleased
 
+### figure 1.3.0 — wirklich handgezeichnet, Text bleibt lesbar, Lint findet mehr
+- Kästen und Pfeile haben jetzt einen leichten Handstrich. Gleiche Spec ergibt weiter dieselbe Datei.
+- PNGs nutzen die mitgelieferte Patrick Hand, ohne dass sie installiert ist. Die SVG bettet sie nicht ein;
+  die Doku hatte das behauptet.
+- Beschriftungen liegen nicht mehr unter Schritt-Nummern; Textbreiten kommen aus der Schrift statt aus
+  einer Schätzung. Der Rahmen ist hellblau wie im Styleguide (bisher immer dunkel).
+- Anführungszeichen im Titel ergaben eine kaputte SVG bei Exit 0. Behoben; schlägt ein PNG fehl, ist es Exit 1.
+- Lint: unbekannte Icons, doppelte IDs, fehlende Koordinaten und Ziele sind Fehler statt Absturz. Neu
+  gewarnt wird bei Pfeilen durch Kästen oder ins Leere und bei Text über Kastenrändern. `--strict` für Tests.
+- Specs gehören ins eigene Projekt, nicht in den Skill-Ordner. Die Scope-Maps der Thesis sind entfernt.
+
 ### vtd 1.4.0 — Originalsprache als Standard, kein Transkript geht mehr still verloren
 - **Standard geändert:** Ohne `--lang` kommt die Sprache, die im Video gesprochen wird. Bisher immer
   Englisch, bei deutschen Videos oft Fehler 429.

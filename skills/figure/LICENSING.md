@@ -29,7 +29,7 @@ recorded → treat as unpublishable.
    attribution requirement** — the OFL only governs *redistributing the font files*, not
    documents that use the font. **The house font is `Patrick Hand` (OFL)**, vendored at
    `assets/fonts/PatrickHand-Regular.ttf` with its `OFL.txt`. It is the single font for all
-   figures — no sans anywhere (see `styleguide/SKILL.md` §3).
+   figures — no sans anywhere (see `styleguide/STYLE.md` §3).
 
 ## What is grey (avoid unless CC0 alternative is unavailable)
 
@@ -58,7 +58,7 @@ recorded → treat as unpublishable.
 2. If you reuse an external icon, take it **only** from a CC0/public-domain source.
 3. Strip/replace any vendor logo with a generic equivalent.
 4. Record it in `assets/README.md` with its **License** and **Source** columns filled in.
-5. Keep this file's rule in mind at export time (see the checklist in `styleguide/SKILL.md`).
+5. Keep this file's rule in mind at export time (see the checklist in `styleguide/STYLE.md`).
 
 ## Font embedding note
 

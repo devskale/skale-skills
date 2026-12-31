@@ -5,7 +5,7 @@ license: MIT
 compatibility: "Node 18+ (build scripts use ESM .mjs)"
 metadata:
   author: skale-dev
-  version: "1.2.1"
+  version: "1.3.0"
 disable-model-invocation: true
 ---
 
@@ -31,24 +31,24 @@ time; a palette change in the library re-styles every figure on rebuild.
 ## Quick start
 
 ```bash
-cd skills/figure
-node build/build_figures.mjs diagrams/my-fig.fig.mjs   # -> ~/.cache/generated/<name>/{*.svg,*.png}
-node build/build_figures.mjs                           # build every *.fig.mjs under diagrams/
+# <skill> = this skill's folder; run from your own project
+node <skill>/build/build_figures.mjs my-fig.fig.mjs    # -> ~/.cache/generated/<name>/{*.svg,*.png}
+FIGURE_OUT_DIR=docs/figures node <skill>/build/build_figures.mjs my-fig.fig.mjs
 ```
 
 - **Output:** `$XDG_CACHE_HOME/generated` (default `~/.cache/generated/`); override with `FIGURE_OUT_DIR`.
 - **Needs:** Node ≥18. PNG uses `rsvg-convert` (`brew install librsvg`) — no
-  Playwright/Chromium; if missing, the build emits SVG and skips PNG with a warning.
-- **Always-on lint:** every build prints geometry checks to stderr — out-of-bounds
-  nodes/labels, text collisions, node overlaps (warnings, non-blocking) and a hard
-  exit 1 when an edge's `from`/`to` isn't a declared node. Standalone:
-  `node build/review_figure.mjs diagrams/x.fig.mjs`.
+  Playwright/Chromium; if missing, the build emits only the SVG and says so.
+- **Share the PNG:** the SVG does not embed Patrick Hand, so it needs the font installed.
+- **Always-on lint:** specs that can't be drawn (unknown icon or node, missing coordinates,
+  duplicate ids) exit 1. Warnings don't block: text collisions, labels too big for their
+  box, arrows through nodes or ending in space, anything out of bounds. Fix them, then look
+  at the PNG. Lint only: `node <skill>/build/review_figure.mjs --strict x.fig.mjs`.
 
 ## Authoring
 
-Each figure gets a folder under a topic group in `diagrams/` (e.g.
-`diagrams/architectures/rewoo-agent/`) containing `<name>.fig.mjs`, a default-exported
-spec. Coordinates are absolute; `(x,y)` is a node's top-left; author on a loose grid.
+Keep `<name>.fig.mjs` (a default-exported spec) in the project the figure belongs to, not in
+this skill's folder: a package update can replace it. Coordinates are absolute; `(x,y)` is a node's top-left; author on a loose grid.
 Full node/edge field reference: `build/README.md`. Worked example:
 `diagrams/architectures/rewoo-agent/rewoo-agent.fig.mjs`.
 
@@ -87,7 +87,7 @@ no CC-BY): `LICENSING.md`.
 | `build/` | compositor — `compose.mjs` (library), `raster.mjs` (SVG→PNG), `build_figures.mjs` (CLI); see `build/README.md` |
 | `assets/` | CC0 icons, images, house font — **reuse before redrawing**; see `assets/README.md` |
 | `styleguide/` | house style (`STYLE.md`) + reference NOTICE |
-| `diagrams/` | specs + built output — kept examples: `architectures/` (react/rewoo/traditional RAG), `scope/` |
+| `diagrams/` | specs + built output — examples: `architectures/` (react/rewoo/traditional RAG), `examples/` |
 | `_scratch/` | **gitignored** local one-off figures — don't commit |
 
 ## Install

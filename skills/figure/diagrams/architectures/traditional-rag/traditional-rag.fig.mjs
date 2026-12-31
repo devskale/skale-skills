@@ -1,7 +1,7 @@
 // P0 — Traditional (baseline) retrieve-then-read RAG.
 // Embed the criterion query, retrieve top-k passages in ONE pass, and read once.
 // The reader's prompt = query + retrieved passages (no reasoning loop, no re-retrieval).
-// Build:  NODE_PATH=/opt/node22/lib/node_modules node figure/build/build_figures.mjs figure/diagrams/architectures/traditional-rag/traditional-rag.fig.mjs
+// Build:  node build/build_figures.mjs diagrams/architectures/traditional-rag/traditional-rag.fig.mjs
 
 export default {
   name: 'traditional-rag',

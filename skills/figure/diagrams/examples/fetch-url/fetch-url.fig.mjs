@@ -51,19 +51,19 @@ export default {
 
   edges: [
     // ── spine (numbered): request → try → return ──
-    { from: 'call',   to: 'select', badge: 1, badgeT: 0.3 },    // nudged toward `call` — clears the select node label (model review)
+    { from: 'call',   to: 'select', badge: 1 },
 
     // select → w3m: the ONLY edge in the left channel. "try" + badge 2 live here alone.
-    { from: 'select', to: 'w3m',    badge: 2, label: 'try', labelT: 0.2,
+    { from: 'select', to: 'w3m',    badge: 2, label: 'try', labelT: 0.1,
       path: [[400, 325], [480, 325], [480, 125], [560, 125]] },
 
     // ── success: each tool → fetch (RIGHT). "ok" = success. Unnumbered alternatives. ──
     { from: 'w3m',    to: 'fetch',  label: 'ok',
-      path: [[710, 125], [780, 125], [780, 265], [850, 265]] },
+      path: [[710, 125], [780, 125], [780, 315], [850, 315]] },
     { from: 'jina',   to: 'fetch',  label: 'ok',
-      path: [[710, 330], [850, 330]] },
+      path: [[710, 350], [850, 350]] },
     { from: 'chrome', to: 'fetch',  label: 'ok',
-      path: [[710, 535], [780, 535], [780, 355], [850, 355]] },
+      path: [[710, 535], [780, 535], [780, 385], [850, 385]] },
 
     // ── fallback: SHORT VERTICAL DROP to the tool directly below. "NO" = fail → next.
     //    Sits in the tool column (x≈635), far from the left-channel "try"/badge 2.

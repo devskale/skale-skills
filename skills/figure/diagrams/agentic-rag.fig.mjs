@@ -1,5 +1,5 @@
 // Example figure spec — an Agentic-RAG flow assembled from the CC0 icon set.
-// Build:  NODE_PATH=/opt/node22/lib/node_modules node figure/build/build_figures.mjs
+// Build:  node build/build_figures.mjs diagrams/agentic-rag.fig.mjs
 // Edit the numbers, rebuild, and the SVG + PNG regenerate identically every time.
 
 export default {
@@ -36,15 +36,18 @@ export default {
     // Badges/labels are auto-placed in clear space; only the routing is authored.
     { from: 'need', to: 'llm', fromSide: 'bottom', toSide: 'top',
       path: [[855, 260], [855, 300], [435, 300], [435, 360]],
-      badge: 12, branch: 'no', label: 'Prompt', labelT: 0.95 },
+      badge: 11, branch: 'no', branchAt: [855, 280], branchOffset: [-28, 0], label: 'Prompt', labelT: 0.95 },
 
     { from: 'source', to: 'db', badge: 5 },
     { from: 'db', to: 'ctx', fromSide: 'left', toSide: 'right', badge: 6,
       path: [[1050, 425], [770, 425]] },
-    { from: 'web', to: 'ctx', fromSide: 'top', toSide: 'bottom', badge: 7,
-      path: [[945, 540], [945, 460], [690, 460], [690, 500]] },
+    { from: 'source', to: 'tools', badge: 7,
+      path: [[1200, 185], [1235, 185], [1235, 605], [1180, 605]] },
+    { from: 'tools', to: 'web' },                     // gap too short for a badge
+    { from: 'web', to: 'ctx', badge: 8,
+      path: [[880, 605], [695, 605], [695, 510]] },
 
-    { from: 'ctx', to: 'llm', badge: 8, label: 'Prompt' },
-    { from: 'llm', to: 'resp', badge: 9 },
+    { from: 'ctx', to: 'llm', badge: 9, label: 'Prompt' },
+    { from: 'llm', to: 'resp', badge: 10 },
   ],
 };

@@ -48,9 +48,9 @@ export default {
     { from: 'layout', to: 'model',  badge: 2, label: 'resolve' },
 
     // the seam: the SAME model feeds both consumers (concurrent, not sequential -> unnumbered)
-    { from: 'model',  to: 'compose', label: 'model',
+    { from: 'model',  to: 'compose', label: 'model', labelT: 0.38,
       path: [[740, 300], [790, 300], [790, 170], [840, 170]] },
-    { from: 'model',  to: 'review',  label: 'model',
+    { from: 'model',  to: 'review',  label: 'model', labelT: 0.3, labelOffset: [30, 0],
       path: [[740, 330], [790, 330], [790, 410], [840, 410]] },
 
     { from: 'compose', to: 'svg',  label: 'emit' },

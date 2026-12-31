@@ -3,7 +3,7 @@
 // far, the agent either FINISHES (enough) or issues another ACTION (retrieve more).
 // The observation ALWAYS loops back into reasoning — it is not itself a branch.
 // Interleaved reason/act (Yao et al. 2023).
-// Build:  NODE_PATH=/opt/node22/lib/node_modules node figure/build/build_figures.mjs figure/diagrams/architectures/react-agent/react-agent.fig.mjs
+// Build:  node build/build_figures.mjs diagrams/architectures/react-agent/react-agent.fig.mjs
 
 export default {
   name: 'react-agent',
@@ -15,11 +15,11 @@ export default {
     { id: 'answer', x: 340, y: 120, icon: 'doc-lines-success', color: 'green', label: 'Answer\n+ citations' },
 
     { id: 'query',  x: 60,  y: 380, icon: 'doc-envelope',      color: 'tan',   label: 'Query\n(criterion)' },
-    { id: 'think',  x: 340, y: 380, icon: 'llm-agent-brain',   agent: true,    label: 'Thought:\nenough\nevidence?' },
-    { id: 'act',    x: 620, y: 380, icon: 'llm-agent-brain',   agent: true,    label: 'Action:\ncall retrieval\ntool' },
+    { id: 'think',  x: 340, y: 380, icon: 'llm-agent-brain',   agent: true,    label: 'Thought:\nenough\nevidence?', labelSize: 17 },
+    { id: 'act',    x: 620, y: 380, icon: 'llm-agent-brain',   agent: true,    label: 'Action:\ncall retrieval\ntool', labelSize: 17 },
     { id: 'rtool',  x: 900, y: 380, icon: 'code-tools',        color: 'green',  label: 'Retrieval\ntool' },
 
-    { id: 'obs',    x: 620, y: 600, icon: 'doc-lines',         color: 'lilac',  label: 'Observation:\nretrieved\npassages' },
+    { id: 'obs',    x: 620, y: 600, icon: 'doc-lines',         color: 'lilac',  label: 'Observation:\nretrieved\npassages', labelSize: 17 },
   ],
 
   edges: [
@@ -36,7 +36,7 @@ export default {
       path: [[975, 530], [975, 560], [695, 560], [695, 600]] },
 
     // observation ALWAYS feeds back into reasoning (unconditional — not a branch)
-    { from: 'obs', to: 'think', fromSide: 'left', toSide: 'bottom', badge: 5, label: 'observe',
+    { from: 'obs', to: 'think', fromSide: 'left', toSide: 'bottom', badge: 5, label: 'observe', labelT: 0.35,
       path: [[620, 675], [415, 675], [415, 530]] },
   ],
 };

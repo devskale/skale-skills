@@ -136,7 +136,7 @@ every figure.
 Palette (pastel, low-saturation):
 
 - Red `#E8443A` · Orange/amber `#F5A623` · Green `#7FB77E` / fill `#CDEAC0`
-- Lilac/purple `#B9A7D6` · Blue `#8FB8DE` · Cream/tan `#F3E2C7` · badge fill `#FDF0D0`
+- Lilac/purple `#B9A7D6` · Blue `#6E9BD1` · Cream/tan `#F3E2C7` · badge fill `#FDF0D0`
 - Frame border light blue `#AFC7E8` or light teal `#CDE3DD`; text dark grey `#3A3A3A`.
 
 ## 8. Layout & flow
@@ -165,7 +165,7 @@ Palette (pastel, low-saturation):
 - [ ] Icons reused from `../assets/`; any new icon saved back + logged
 - [ ] **Publishable:** every element self-made / CC0 / OFL — no vendor logos, no CC-BY (`../LICENSING.md`)
 - [ ] Patrick Hand only — no sans anywhere; font stack ends in `cursive`
-- [ ] OFL font embedded on export
+- [ ] Shared as PNG where Patrick Hand may not be installed (the SVG does not embed it)
 - [ ] Exported to SVG **and** a matching PNG (for phone/preview); `.excalidraw` source kept
       alongside. For `assets/` SVGs, `node figure/assets/render_pngs.mjs` makes the PNGs.
 

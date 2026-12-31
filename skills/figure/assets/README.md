@@ -1,7 +1,7 @@
 # assets/ — reusable icons & images
 
 Shared building blocks for thesis figures. **Reuse before redrawing.** Everything here
-should follow the house style in `../styleguide/SKILL.md`.
+should follow the house style in `../styleguide/STYLE.md`.
 
 > **Publishable-without-attribution only.** Every asset here must be self-made, CC0 /
 > public domain, or an OFL font. No CC-BY, no "free for personal use", no vendor logos.
@@ -14,7 +14,7 @@ should follow the house style in `../styleguide/SKILL.md`.
 - `images/` — larger reusable illustrations or exported sub-diagrams.
 - `fonts/` — the house font **Patrick Hand** (`PatrickHand-Regular.ttf`, OFL, with
   `OFL.txt`). The single font for every figure — titles, labels, badges. **No sans, ever;**
-  SVG/CSS font stacks must end in `cursive`, not `sans-serif` (see `../styleguide/SKILL.md` §3).
+  SVG/CSS font stacks must end in `cursive`, not `sans-serif` (see `../styleguide/STYLE.md` §3).
 
 ## PNG alongside every SVG
 
@@ -25,11 +25,10 @@ generated preview at 4× scale, transparent background.
 Regenerate after adding or editing any SVG:
 
 ```
-cd figure && npm run icons                                             # normal machines (see build/README.md setup)
-NODE_PATH=/opt/node22/lib/node_modules node figure/assets/render_pngs.mjs figure/assets   # this sandbox
+npm run icons        # from the skill folder
 ```
 
-`render_pngs.mjs` walks for `*.svg`, loads the Patrick Hand house font (so text never falls
+`render_pngs.mjs` walks for `*.svg`, uses the bundled Patrick Hand (so text never falls
 back to sans), and writes a `*.png` next to each. Pass a directory to limit the scope.
 
 ## Naming

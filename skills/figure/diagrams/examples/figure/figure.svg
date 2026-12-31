@@ -4,15 +4,17 @@
       <path d="M1 1 L9 5 L1 9" fill="none" stroke="#3A3A3A" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
     </marker>
   </defs>
-<rect x="6" y="6" width="1268" height="548" rx="26" fill="#FCFDFF" stroke="#3A3A3A" stroke-width="2.4"/>
+<path d="M31.5 6.8 C437.2 5.4 842.8 6.2 1248.5 5.8 Q1274.0 6.0 1275.1 32.0 C1272.9 197.3 1275.0 362.5 1272.8 527.8 Q1274.0 554.0 1246.8 553.4 C841.7 552.1 436.5 553.1 31.3 553.1 Q6.0 554.0 5.4 528.1 C4.2 362.6 3.5 197.0 5.0 31.4 Q6.0 6.0 31.5 6.8 Z" fill="#FCFDFF" stroke="#AFC7E8" stroke-width="2.4" stroke-linejoin="round"/>
+<path d="M32.5 5.5 C437.9 4.8 843.3 7.5 1248.6 7.1 Q1274.0 6.0 1273.2 32.9 C1275.1 197.6 1274.4 362.4 1275.1 527.1 Q1274.0 554.0 1247.9 554.5 C842.7 556.2 437.5 553.8 32.3 554.6 Q6.0 554.0 5.1 527.1 C5.5 361.8 6.1 196.5 6.3 31.2 Q6.0 6.0 32.5 5.5 Z" fill="none" stroke="#AFC7E8" stroke-width="1.2" stroke-linejoin="round"/>
 <text x="46" y="62" font-family="'Patrick Hand', cursive" font-size="40" font-weight="700" fill="#3A3A3A">figure skill — itself</text>
-<path d="M210.0 315.0 L270.0 315.0" fill="none" stroke="#3A3A3A" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="7 6" marker-end="url(#arrow)"/>
-<path d="M460.0 315.0 L540.0 315.0" fill="none" stroke="#3A3A3A" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="7 6" marker-end="url(#arrow)"/>
-<path d="M740.0 300.0 L790.0 300.0 L790.0 170.0 L840.0 170.0" fill="none" stroke="#3A3A3A" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="7 6" marker-end="url(#arrow)"/>
-<path d="M740.0 330.0 L790.0 330.0 L790.0 410.0 L840.0 410.0" fill="none" stroke="#3A3A3A" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="7 6" marker-end="url(#arrow)"/>
-<path d="M1030.0 170.0 L1100.0 165.0" fill="none" stroke="#3A3A3A" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="7 6" marker-end="url(#arrow)"/>
-<path d="M1030.0 410.0 L1100.0 405.0" fill="none" stroke="#3A3A3A" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="7 6" marker-end="url(#arrow)"/>
-<rect x="40" y="250" width="170" height="130" rx="16" fill="#F3E2C7" stroke="#C79A54" stroke-width="2.6"/>
+<path d="M210.0 315.0 C230.0 315.8 250.0 315.4 270.0 315.0" fill="none" stroke="#3A3A3A" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="7 6" marker-end="url(#arrow)"/>
+<path d="M460.0 315.0 C486.7 314.3 513.3 315.6 540.0 315.0" fill="none" stroke="#3A3A3A" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="7 6" marker-end="url(#arrow)"/>
+<path d="M740.0 300.0 C756.7 300.3 773.3 299.7 790.0 300.0 C787.7 256.7 788.1 213.3 790.0 170.0 C806.7 170.4 823.3 169.1 840.0 170.0" fill="none" stroke="#3A3A3A" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="7 6" marker-end="url(#arrow)"/>
+<path d="M740.0 330.0 C756.7 330.9 773.3 329.5 790.0 330.0 C791.2 356.7 791.7 383.3 790.0 410.0 C806.7 410.9 823.3 409.5 840.0 410.0" fill="none" stroke="#3A3A3A" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="7 6" marker-end="url(#arrow)"/>
+<path d="M1030.0 170.0 C1053.3 168.0 1076.6 166.1 1100.0 165.0" fill="none" stroke="#3A3A3A" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="7 6" marker-end="url(#arrow)"/>
+<path d="M1030.0 410.0 C1053.3 407.2 1076.8 408.3 1100.0 405.0" fill="none" stroke="#3A3A3A" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="7 6" marker-end="url(#arrow)"/>
+<path d="M56.6 250.7 C102.1 252.5 147.5 252.3 192.9 249.7 Q210.0 250.0 210.8 265.0 C213.0 298.2 210.6 331.3 210.2 364.4 Q210.0 380.0 193.2 380.6 C147.7 378.7 102.3 378.4 56.8 379.6 Q40.0 380.0 39.1 364.0 C37.9 331.0 40.1 298.1 39.6 265.1 Q40.0 250.0 56.6 250.7 Z" fill="#F3E2C7" stroke="#C79A54" stroke-width="2.6" stroke-linejoin="round"/>
+<path d="M56.5 250.9 C102.3 251.0 148.1 252.9 193.9 249.9 Q210.0 250.0 211.0 265.1 C210.9 297.9 210.1 330.8 209.7 363.6 Q210.0 380.0 195.1 380.5 C148.5 377.4 102.0 378.5 55.4 379.8 Q40.0 380.0 40.1 364.4 C38.5 331.7 42.7 298.9 40.7 266.2 Q40.0 250.0 56.5 250.9 Z" fill="none" stroke="#C79A54" stroke-width="1.3" stroke-linejoin="round"/>
 <svg x="92.5" y="264.3" width="65" height="65" viewBox="0 0 120 120" overflow="visible">
   <!-- Self-made, CC0. Role: Retrieved context / generic document. Colour: lilac #B9A7D6 -->
   <!-- Recolour stroke/fill for variants: green #7FB77E (relevant/final), maroon #B4685F (irrelevant). -->
@@ -23,7 +25,8 @@
   </g>
 </svg>
 <text text-anchor="middle" dominant-baseline="central" font-family="'Patrick Hand', cursive" font-size="16" font-weight="400" fill="#3A3A3A"><tspan x="125" y="343.0">spec</tspan><tspan x="125" y="359.8">.fig.mjs</tspan></text>
-<rect x="270" y="250" width="190" height="130" rx="16" fill="#FFFFFF" stroke="#3A3A3A" stroke-width="2.6"/>
+<path d="M285.6 248.8 C338.6 249.7 391.7 246.8 444.8 249.9 Q460.0 250.0 460.3 265.8 C458.4 298.2 457.8 330.6 459.5 363.1 Q460.0 380.0 444.2 380.5 C391.5 378.7 338.7 379.8 286.0 379.3 Q270.0 380.0 269.9 363.8 C268.7 330.8 269.5 297.9 270.8 264.9 Q270.0 250.0 285.6 248.8 Z" fill="#FFFFFF" stroke="#3A3A3A" stroke-width="2.6" stroke-linejoin="round"/>
+<path d="M286.5 249.9 C338.8 251.3 391.0 249.3 443.3 249.7 Q460.0 250.0 459.6 264.9 C458.9 297.5 462.3 330.2 460.4 362.9 Q460.0 380.0 444.2 380.2 C391.7 383.1 339.3 379.0 286.8 380.8 Q270.0 380.0 269.8 363.7 C267.5 331.1 267.9 298.5 268.9 265.9 Q270.0 250.0 286.5 249.9 Z" fill="none" stroke="#3A3A3A" stroke-width="1.3" stroke-linejoin="round"/>
 <svg x="332.5" y="264.3" width="65" height="65" viewBox="0 0 120 120" overflow="visible">
   <!-- Self-made, CC0. House-style circuit-brain. Role: LLM Agent (decides). Colour: red #E8443A -->
   <g fill="none" stroke="#E8443A" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round">
@@ -57,7 +60,8 @@
   </g>
 </svg>
 <text text-anchor="middle" dominant-baseline="central" font-family="'Patrick Hand', cursive" font-size="17" font-weight="400" fill="#3A3A3A"><tspan x="365" y="351.4">layout(spec)</tspan></text>
-<rect x="540" y="250" width="200" height="130" rx="16" fill="#EBE3F3" stroke="#B9A7D6" stroke-width="2.6"/>
+<path d="M555.7 250.1 C611.9 248.5 668.2 250.1 724.5 249.0 Q740.0 250.0 740.0 267.0 C739.3 299.7 738.3 332.4 740.9 365.1 Q740.0 380.0 723.6 379.0 C667.9 380.3 612.2 380.5 556.5 379.9 Q540.0 380.0 540.4 364.7 C539.5 331.9 542.2 299.2 541.2 266.4 Q540.0 250.0 555.7 250.1 Z" fill="#EBE3F3" stroke="#B9A7D6" stroke-width="2.6" stroke-linejoin="round"/>
+<path d="M555.1 250.8 C611.3 249.3 667.6 251.6 723.9 249.1 Q740.0 250.0 739.2 266.9 C739.6 298.9 738.7 331.0 739.9 363.1 Q740.0 380.0 725.1 380.5 C668.9 380.5 612.7 378.5 556.5 379.4 Q540.0 380.0 539.7 364.3 C538.8 331.8 541.2 299.4 541.1 267.0 Q540.0 250.0 555.1 250.8 Z" fill="none" stroke="#B9A7D6" stroke-width="1.3" stroke-linejoin="round"/>
 <svg x="607.5" y="264.3" width="65" height="65" viewBox="0 0 120 120" overflow="visible">
   <!-- Self-made, CC0. Role: Retrieved context / generic document. Colour: lilac #B9A7D6 -->
   <!-- Recolour stroke/fill for variants: green #7FB77E (relevant/final), maroon #B4685F (irrelevant). -->
@@ -68,7 +72,8 @@
   </g>
 </svg>
 <text text-anchor="middle" dominant-baseline="central" font-family="'Patrick Hand', cursive" font-size="16" font-weight="400" fill="#3A3A3A"><tspan x="640" y="343.0">resolved</tspan><tspan x="640" y="359.8">model</tspan></text>
-<rect x="840" y="110" width="190" height="120" rx="16" fill="#E7F2E4" stroke="#7FB77E" stroke-width="2.6"/>
+<path d="M855.0 110.8 C907.8 108.2 960.7 111.7 1013.5 109.9 Q1030.0 110.0 1029.4 126.9 C1028.0 156.2 1029.2 185.5 1029.9 214.8 Q1030.0 230.0 1014.7 229.7 C961.7 226.9 908.6 233.0 855.6 230.2 Q840.0 230.0 839.4 214.5 C839.7 185.3 841.0 156.2 841.1 127.0 Q840.0 110.0 855.0 110.8 Z" fill="#E7F2E4" stroke="#7FB77E" stroke-width="2.6" stroke-linejoin="round"/>
+<path d="M856.7 110.4 C909.4 107.7 962.2 111.7 1014.9 108.9 Q1030.0 110.0 1031.1 126.1 C1031.3 155.5 1029.4 184.9 1030.9 214.3 Q1030.0 230.0 1013.0 228.9 C960.5 229.1 908.0 231.7 855.5 229.8 Q840.0 230.0 840.8 214.6 C838.8 184.9 840.6 155.2 840.1 125.6 Q840.0 110.0 856.7 110.4 Z" fill="none" stroke="#7FB77E" stroke-width="1.3" stroke-linejoin="round"/>
 <svg x="905" y="123.19999999999999" width="60" height="60" viewBox="0 0 120 120" overflow="visible">
   <!-- Self-made, CC0. Role: Tools & APIs. Colour: green #7FB77E -->
   <circle cx="60" cy="60" r="40" fill="#E7F2E4" stroke="#7FB77E" stroke-width="3.4"/>
@@ -82,7 +87,8 @@
   </g>
 </svg>
 <text text-anchor="middle" dominant-baseline="central" font-family="'Patrick Hand', cursive" font-size="15" font-weight="400" fill="#3A3A3A"><tspan x="935" y="195.7">composeSVG</tspan><tspan x="935" y="211.5">model -&gt; SVG</tspan></text>
-<rect x="840" y="350" width="190" height="120" rx="16" fill="#E3EDF7" stroke="#6E9BD1" stroke-width="2.6"/>
+<path d="M855.9 350.2 C908.5 352.8 961.1 349.2 1013.8 350.4 Q1030.0 350.0 1029.5 367.2 C1030.4 396.2 1030.6 425.2 1030.4 454.2 Q1030.0 470.0 1013.3 470.5 C961.0 468.1 908.7 470.3 856.4 469.3 Q840.0 470.0 839.7 454.6 C838.3 425.0 840.1 395.3 840.6 365.7 Q840.0 350.0 855.9 350.2 Z" fill="#E3EDF7" stroke="#6E9BD1" stroke-width="2.6" stroke-linejoin="round"/>
+<path d="M855.6 351.0 C908.3 348.6 961.1 352.0 1013.8 350.1 Q1030.0 350.0 1029.9 367.0 C1029.8 395.6 1031.5 424.3 1029.8 453.0 Q1030.0 470.0 1012.8 470.0 C960.6 471.2 908.4 471.7 856.2 469.7 Q840.0 470.0 840.7 454.4 C839.1 425.1 839.0 395.9 840.9 366.6 Q840.0 350.0 855.6 351.0 Z" fill="none" stroke="#6E9BD1" stroke-width="1.3" stroke-linejoin="round"/>
 <svg x="905" y="363.2" width="60" height="60" viewBox="0 0 120 120" overflow="visible">
   <!-- Self-made, CC0. Role: Tools & APIs. Colour: green #7FB77E -->
   <circle cx="60" cy="60" r="40" fill="#E7F2E4" stroke="#7FB77E" stroke-width="3.4"/>
@@ -96,7 +102,8 @@
   </g>
 </svg>
 <text text-anchor="middle" dominant-baseline="central" font-family="'Patrick Hand', cursive" font-size="15" font-weight="400" fill="#3A3A3A"><tspan x="935" y="435.7">review_figure</tspan><tspan x="935" y="451.5">bounds + collisions</tspan></text>
-<rect x="1100" y="110" width="150" height="110" rx="16" fill="#E7F2E4" stroke="#7FB77E" stroke-width="2.6"/>
+<path d="M1115.5 110.9 C1155.3 110.9 1195.1 111.8 1234.8 110.6 Q1250.0 110.0 1250.8 125.0 C1250.5 151.0 1250.2 177.0 1251.1 202.9 Q1250.0 220.0 1234.4 219.9 C1195.3 217.2 1156.1 220.1 1116.9 220.2 Q1100.0 220.0 1099.8 202.9 C1100.6 177.5 1102.3 152.2 1100.8 126.8 Q1100.0 110.0 1115.5 110.9 Z" fill="#E7F2E4" stroke="#7FB77E" stroke-width="2.6" stroke-linejoin="round"/>
+<path d="M1116.8 109.3 C1155.7 107.0 1194.5 108.4 1233.4 109.7 Q1250.0 110.0 1250.7 125.0 C1251.3 151.5 1248.0 177.9 1249.6 204.3 Q1250.0 220.0 1233.0 220.6 C1194.0 221.6 1155.1 217.3 1116.1 219.2 Q1100.0 220.0 1099.8 203.1 C1101.3 177.8 1101.1 152.4 1099.5 127.1 Q1100.0 110.0 1116.8 109.3 Z" fill="none" stroke="#7FB77E" stroke-width="1.3" stroke-linejoin="round"/>
 <svg x="1147.5" y="122.1" width="55" height="55" viewBox="0 0 120 120" overflow="visible">
   <!-- Self-made, CC0. Role: Final response / relevant context. Colour: green #7FB77E on #CDEAC0 -->
   <g stroke-linecap="round" stroke-linejoin="round">
@@ -106,7 +113,8 @@
   </g>
 </svg>
 <text text-anchor="middle" dominant-baseline="central" font-family="'Patrick Hand', cursive" font-size="16" font-weight="400" fill="#3A3A3A"><tspan x="1175" y="195.8">SVG</tspan></text>
-<rect x="1100" y="350" width="160" height="110" rx="16" fill="#E7F2E4" stroke="#7FB77E" stroke-width="2.6"/>
+<path d="M1115.4 349.6 C1158.5 349.1 1201.6 351.5 1244.7 350.4 Q1260.0 350.0 1259.0 367.1 C1259.3 392.9 1258.8 418.8 1259.7 444.7 Q1260.0 460.0 1243.9 459.2 C1201.0 461.0 1158.0 458.3 1115.1 460.5 Q1100.0 460.0 1100.0 444.0 C1101.6 417.7 1097.5 391.5 1098.9 365.2 Q1100.0 350.0 1115.4 349.6 Z" fill="#E7F2E4" stroke="#7FB77E" stroke-width="2.6" stroke-linejoin="round"/>
+<path d="M1115.3 349.9 C1158.0 348.3 1200.7 348.1 1243.4 349.0 Q1260.0 350.0 1260.8 366.4 C1260.9 392.1 1261.6 417.7 1260.6 443.4 Q1260.0 460.0 1243.6 460.0 C1201.0 463.2 1158.5 462.2 1115.9 460.8 Q1100.0 460.0 1099.7 444.8 C1100.2 418.7 1097.8 392.7 1099.1 366.6 Q1100.0 350.0 1115.3 349.9 Z" fill="none" stroke="#7FB77E" stroke-width="1.3" stroke-linejoin="round"/>
 <svg x="1152.5" y="362.1" width="55" height="55" viewBox="0 0 120 120" overflow="visible">
   <!-- Self-made, CC0. Role: Final response / relevant context. Colour: green #7FB77E on #CDEAC0 -->
   <g stroke-linecap="round" stroke-linejoin="round">
@@ -121,7 +129,7 @@
     <text text-anchor="middle" dominant-baseline="central" font-family="'Patrick Hand', cursive" font-size="18" font-weight="400" fill="#3A3A3A"><tspan x="240" y="315.0">1</tspan></text>
   </g>
 <g>
-    <rect x="458.1" y="272.0" width="83.8" height="25.9" rx="7" fill="#FCFDFF" opacity="0.9"/>
+    <rect x="469.0" y="272.0" width="62.1" height="25.9" rx="7" fill="#FCFDFF" opacity="0.9"/>
     <text text-anchor="middle" dominant-baseline="central" font-family="'Patrick Hand', cursive" font-size="19" font-weight="400" fill="#3A3A3A"><tspan x="500" y="285.0">resolve</tspan></text>
   </g>
 <g>
@@ -129,19 +137,19 @@
     <text text-anchor="middle" dominant-baseline="central" font-family="'Patrick Hand', cursive" font-size="18" font-weight="400" fill="#3A3A3A"><tspan x="500" y="315.0">2</tspan></text>
   </g>
 <g>
-    <rect x="780.4" y="222.0" width="63.3" height="25.9" rx="7" fill="#FCFDFF" opacity="0.9"/>
-    <text text-anchor="middle" dominant-baseline="central" font-family="'Patrick Hand', cursive" font-size="19" font-weight="400" fill="#3A3A3A"><tspan x="812" y="235.0">model</tspan></text>
+    <rect x="796.0" y="249.6" width="52.6" height="25.9" rx="7" fill="#FCFDFF" opacity="0.9"/>
+    <text text-anchor="middle" dominant-baseline="central" font-family="'Patrick Hand', cursive" font-size="19" font-weight="400" fill="#3A3A3A"><tspan x="822.3015" y="262.6">model</tspan></text>
   </g>
 <g>
-    <rect x="736.4" y="357.0" width="63.3" height="25.9" rx="7" fill="#FCFDFF" opacity="0.9"/>
-    <text text-anchor="middle" dominant-baseline="central" font-family="'Patrick Hand', cursive" font-size="19" font-weight="400" fill="#3A3A3A"><tspan x="768" y="370.0">model</tspan></text>
+    <rect x="793.7" y="321.0" width="52.6" height="25.9" rx="7" fill="#FCFDFF" opacity="0.9"/>
+    <text text-anchor="middle" dominant-baseline="central" font-family="'Patrick Hand', cursive" font-size="19" font-weight="400" fill="#3A3A3A"><tspan x="820" y="334.0">model</tspan></text>
   </g>
 <g>
-    <rect x="1036.9" y="132.6" width="53.0" height="25.9" rx="7" fill="#FCFDFF" opacity="0.9"/>
+    <rect x="1041.8" y="132.6" width="43.3" height="25.9" rx="7" fill="#FCFDFF" opacity="0.9"/>
     <text text-anchor="middle" dominant-baseline="central" font-family="'Patrick Hand', cursive" font-size="19" font-weight="400" fill="#3A3A3A"><tspan x="1063.432564900266" y="145.6">emit</tspan></text>
   </g>
 <g>
-    <rect x="1031.8" y="372.6" width="63.3" height="25.9" rx="7" fill="#FCFDFF" opacity="0.9"/>
+    <rect x="1038.3" y="372.6" width="50.2" height="25.9" rx="7" fill="#FCFDFF" opacity="0.9"/>
     <text text-anchor="middle" dominant-baseline="central" font-family="'Patrick Hand', cursive" font-size="19" font-weight="400" fill="#3A3A3A"><tspan x="1063.432564900266" y="385.6">check</tspan></text>
   </g>
 </svg>

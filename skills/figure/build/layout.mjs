@@ -8,10 +8,9 @@
 //
 // The model is additive: a new overlay kind is a new optional field, not a rewrite.
 //
-// NOTE on label width: halfW/halfH come from one shared heuristic (textBox) — the same
-// formula composeSVG uses for its halo. True font-metric width needs rendering; this makes
-// the two consumers AGREE on the rect rather than be exact. If real metrics (opentype.js)
-// ever land, textBox is the single swap point.
+// Text extents come from textBox: real Patrick Hand glyph widths, one home for both consumers.
+
+import { textWidth } from './font-metrics.mjs';
 
 // resolved box: { x, y, w, h, cx, cy }
 function boxOf(n) {
@@ -41,8 +40,8 @@ function autoSides(a, b) {
 function edgePts(e, boxes) {
   if (e.path) return e.path.slice();
   const A = boxes[e.from], B = boxes[e.to];
-  const [sa, sb] = (e.fromSide && e.toSide) ? [e.fromSide, e.toSide] : autoSides(A, B);
-  return [anchor(A, sa), anchor(B, sb)];
+  const [autoFrom, autoTo] = autoSides(A, B);      // each side falls back on its own
+  return [anchor(A, e.fromSide ?? autoFrom), anchor(B, e.toSide ?? autoTo)];
 }
 
 // cumulative segment lengths of a polyline: { segs:[], total } — shared by pointAlong
@@ -98,46 +97,59 @@ function normalAt(pts, t) {
 
 // SHARED halo dims for a label — the single width model both compose and review use.
 // halfW/halfH are half-extents so a consumer forms the rect as pos ± half.
-// (Heuristic: true font-metric width needs rendering; this makes consumers AGREE. Swap
-// point for real metrics here, one place.) Exported so emitters can stay in sync if needed.
+// Padding: 6px left/right, 3px top/bottom.
 export function textBox(text, size) {
   const lines = String(text).split('\n');
-  const maxLen = Math.max(1, ...lines.map((l) => l.length));
   return {
-    halfW: (maxLen * size * 0.54 + 12) / 2,
+    halfW: (textWidth(text, size) + 12) / 2,
     halfH: (lines.length * size * 1.05 + 6) / 2,
   };
+}
+
+const BADGE_HALF = 16;
+
+// Distance to push a text box off the line along the unit normal so its whole rect clears
+// the line (and the edge's badge, if any). A box's reach along the normal depends on its
+// width for vertical edges and its height for horizontal ones; `min` is the house default.
+function clearGap([nx, ny], { halfW, halfH }, hasBadge, min) {
+  const reach = halfW * Math.abs(nx) + halfH * Math.abs(ny);
+  const obstacle = hasBadge ? BADGE_HALF * (Math.abs(nx) + Math.abs(ny)) + 1 : 6;
+  return Math.max(min, reach + obstacle);
 }
 
 // resolve a label overlay: { pos, halfW, halfH, text, size } (pos from path geometry)
 function resolveLabel(e, pts) {
   const size = 19;
   const t = e.labelT ?? 0.5;
+  const dims = textBox(e.label, size);
   const base = e.labelAt ?? pointAlong(pts, t);
   let pos;
   if (e.labelOffset) {
     pos = [base[0] + e.labelOffset[0], base[1] + e.labelOffset[1]];
   } else {
     const [nx, ny] = normalAt(pts, t);
-    const gap = e.badge != null ? 30 : 22;      // clear the 15px badge when both present
+    const hasBadge = e.badge != null;
+    const gap = clearGap([nx, ny], dims, hasBadge, hasBadge ? 30 : 22);
     pos = [base[0] + nx * gap, base[1] + ny * gap];
   }
-  return { pos, text: e.label, size, ...textBox(e.label, size) };
+  return { pos, text: e.label, size, ...dims };
 }
 
 // resolve a branch (YES/NO) overlay: { pos, text } (near source, offset off the line)
 function resolveBranch(e, pts, rects) {
   const t = e.branchT ?? 0.2;
+  const text = String(e.branch).toUpperCase();
+  const dims = textBox(text, 20);
   const base = e.branchAt ?? clearPointOnPath(pts, rects, t);
   let pos;
   if (e.branchOffset) {
     pos = [base[0] + e.branchOffset[0], base[1] + e.branchOffset[1]];
   } else {
     const [nx, ny] = normalAt(pts, t);
-    pos = [base[0] + nx * 24, base[1] + ny * 24];
+    const gap = clearGap([nx, ny], dims, e.badge != null, 24);
+    pos = [base[0] + nx * gap, base[1] + ny * gap];
   }
-  const text = String(e.branch).toUpperCase();
-  return { pos, text, ...textBox(text, 20) };
+  return { pos, text, ...dims };
 }
 
 // is point p within margin m of any node rect?
@@ -190,7 +202,7 @@ export function layout(spec) {
     if (e.label != null) out.label = resolveLabel(e, pts);
     if (e.badge != null || e.branch != null) {
       const rects = Object.values(boxes);          // hoisted: computed once per edge
-      if (e.badge != null) out.badge = { pos: e.badgeAt ?? clearPointOnPath(pts, rects, e.badgeT ?? 0.5), n: e.badge, halfW: 16, halfH: 16 };
+      if (e.badge != null) out.badge = { pos: e.badgeAt ?? clearPointOnPath(pts, rects, e.badgeT ?? 0.5), n: e.badge, halfW: BADGE_HALF, halfH: BADGE_HALF };
       if (e.branch != null) out.branch = resolveBranch(e, pts, rects);
     }
     return out;
