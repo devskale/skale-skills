@@ -430,6 +430,32 @@ if search.requests is not None:
     check("exa error redacts api key and names origin",
           "error" in err_res[0] and "Exa API" in err_res[0]["error"] and "secret-exa-tok" not in err_res[0]["error"])
 
+    # No key → Exa/Brave/Tavily are never contacted: not in auto-detect, not when forced.
+    http_calls = []
+
+    def record_http(url, **kw):
+        http_calls.append(url)
+        raise search.requests.ConnectionError("unexpected request")
+
+    search.requests.post = record_http
+    search.requests.get = record_http
+    orig_resolve = search._resolve_provider_key
+    search._resolve_provider_key = lambda *a, **kw: None
+    try:
+        avail = search._available_backends()
+        check("no key: exa/brave/tavily unavailable",
+              not (avail["exa"] or avail["brave"] or avail["tavily"]))
+        for extra in ({}, {"categories": "news"}, {"categories": "images"}, {"filetype": "pdf"}):
+            order = search.select_backend_order(_mk_args(**extra), avail, {})
+            check(f"no key: auto-detect skips paid backends {extra}",
+                  not {"exa", "brave", "tavily"} & set(order) and order[-1] == "searxng")
+        for name in ("exa", "brave", "tavily"):
+            res = search._run_backend(name, _mk_args(**{name: True}), explicit=True)
+            check(f"no key: forced --{name} errors without any request",
+                  "key not set" in res[0].get("error", "") and not http_calls)
+    finally:
+        search._resolve_provider_key = orig_resolve
+
     search.requests.post = orig_post
     search.requests.get = orig_get
 
