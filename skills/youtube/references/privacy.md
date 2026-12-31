@@ -8,8 +8,8 @@
 
 | Action | Path | Anonymous? | Who sees it |
 |--------|------|------------|-------------|
-| **Search** | Invidious (skill default) | ✅ vs Google | Instance operator sees your IP + query; YouTube sees the instance's IP, not yours |
-| Search | yt-dlp (`playlist-import`, future `--backend ytdlp`) | ❌ | YouTube sees your IP + query — no account, but IP-profileable |
+| **Search** | Invidious (tried first; the only path with `--anonymous`) | ✅ vs Google | Instance operator sees your IP + query; YouTube sees the instance's IP, not yours |
+| Search | yt-dlp (automatic fallback when no instance answers, `--backend ytdlp`, `playlist-import`) | ❌ | YouTube sees your IP + query — no account, but IP-profileable |
 | Search | yt-dlp + `--proxy socks5://…` / Tor | ✅ | YouTube sees the exit node — slow, rate-limit prone (researched 2026-10) |
 | **Transcript** | vtd fast path (`youtube-transcript-plus`) | ⚠️ | YouTube sees your IP + *which video* — no account identity |
 | Transcript | vtd yt-dlp subtitles | ⚠️ | same — IP yes, identity no |
@@ -18,8 +18,9 @@
 
 ## The three honest sentences
 
-1. **Searches are anonymous against Google** as long as they run over Invidious
-   (the skill default). The trade: you swap Google for the instance operator
+1. **Searches are anonymous against Google** as long as they run over Invidious.
+   That is tried first; if no instance answers, yt-dlp takes over and says so.
+   `--anonymous` rules that out: the search fails instead. The trade: you swap Google for the instance operator
    as observer — they see your IP and your queries.
 2. **Transcript downloads are never anonymous.** From the moment text arrives,
    your IP talks to YouTube — every transcribed video is visible to them.
@@ -30,7 +31,7 @@
 
 ## Practical guidance
 
-- **Sensitive topic?** Search via the Invidious default (anonymous). Think
+- **Sensitive topic?** Search with `--anonymous`. Think
   twice before transcribing — the transcript fetch itself is visible.
 - **More privacy on the yt-dlp path?** `-- --proxy socks5://127.0.0.1:9050`
   (Tor) works with yt-dlp but is slow and rate-limited; the transcript fast

@@ -1,5 +1,21 @@
 ## Unreleased
 
+### youtube 2.4.0 — anonym zuerst, Listen bleiben erhalten, Optionen wirken oder werden genannt
+- **Standard geändert:** Die Suche läuft zuerst anonym über Invidious. Nur wenn keine Instanz antwortet,
+  übernimmt yt-dlp, mit Meldung. Mit `--anonymous` bleibt es strikt anonym, sonst Abbruch. Bisher war
+  yt-dlp der Standard, und auch `--backend invidious` wich bei Ausfall auf YouTube mit eigener IP aus.
+- **Listen werden nie überschrieben:** Dieselbe Suche oder derselbe Playlist-Import ergänzt neue Videos
+  unter `## New candidates <Datum>`. Bisher war die Handarbeit ohne Warnung weg.
+- Suchen in anderen Schriften bekommen eigene Listen (bisher alle `search.md`); aus „Käse Öl“ wird
+  `käse-öl.md` statt `k-se-l.md`.
+- `exclude --channel` prüft nur den Kanal, nicht den Titel, und nennt, was wegfiel.
+- yt-dlp: `--captions` und `--rank` wirken, `--fresh` prüft jeden Treffer statt nur 25. `--region` und
+  unbekannte Daten werden gemeldet.
+- Gesperrte Kanäle fehlen auch bei `--rank` und `expand --more`; `expand --more` nutzt die Suchfilter.
+- `--min-duration` gilt auch mit `--any-length`; falsche Werte sind Fehler (Exit 2) statt Absturz.
+- `dedup` und `exclude` erkennen `/shorts/`, `/live/` und `watch?…&v=`; Hosts mit `http://` gehen überall.
+- Suite gestrafft: Verhalten offline geprüft, Code im Repo statt des installierten Befehls.
+
 ### web-search 2.6.0 — SearXNG-Login bleibt beim eigenen Server, Optionen wirken oder werden genannt
 - **Sicherheit:** Das Login des privaten SearXNG ging bei dessen Ausfall auch an öffentliche Instanzen.
   Jetzt bekommt es nur noch der eigene Server, auch nicht über Weiterleitungen. **Passwort wechseln.**

@@ -3,6 +3,12 @@
 > dev/: Maintainer-Wissen — warum die Backends so gewichtet sind wie sie sind.
 > Messdaten und Web-Recherche aus der Review-Session 2026-10-23/24.
 
+## Reihenfolge seit 2.4.0 (Nutzer, 2027-01-01)
+
+Anonym bevorzugt: Invidious zuerst, yt-dlp nur bei Totalausfall und mit Meldung. Mit
+`--anonymous` strikt anonym. In 2.3 war yt-dlp still der Standard, und `--backend invidious`
+wich bei Ausfall trotzdem auf yt-dlp aus. Budget vor dem Wechsel: `ANONYMOUS_BUDGET_S` (20 s).
+
 ## Warum Invidious Default bleibt (und trotzdem stirbt)
 
 - **Live-Messung 2026-10-23/24:** 2/9 Instanzen alive (Probe);
@@ -29,7 +35,7 @@
 ## Offen (aus dem Rewrite-Issue)
 
 - `expand --like` via yt-dlp (Invidious-Umweg über Channel funktioniert)
-- Concurrency-Tuning beim Enrichment (aktuell 6 Worker, cap 25)
+- Concurrency-Tuning beim Enrichment (aktuell 6 Worker, kein Limit: `--fresh` muss jeden Treffer prüfen)
 
 ## Verwandte Dokumente
 

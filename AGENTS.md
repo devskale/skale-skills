@@ -34,7 +34,7 @@ image-slim, image-normalize, xmodel, skillbert, ladybird, stale-deps, model-upda
 |-------|---------|------|
 | fetch-url | `fetch-url "url"` | Web content extraction with smart fallback |
 | web-search | `web-search "query"` | Search via SearXNG + Duck API |
-| youtube | `youtube "query"` | YouTube search via Invidious, auto-fallback |
+| youtube | `youtube "query"` | YouTube search, anonymous via Invidious first, yt-dlp as fallback |
 | vtd | `vtd transcript --url '...'` | Video/audio/transcript downloader (yt-dlp) |
 | rodney | `rodney start/open/stop` | Headless Chrome. **Binary: Go fork at `~/code/clones/rodney` (branch `skale`) — build/test/release only on request** |
 | surf | `surf open/click/read` | Drive your real Chrome (macOS AppleScript) |

@@ -23,6 +23,8 @@ _Search: 2026-08-01 · pool 24 · preset deep · `<query>`_
 ## Excluded         ← what you rejected and why (so you don't re-add it)
 - [**…**](https://www.youtube.com/watch?v=ID) — … `#excluded channel:foo`
 
+## New candidates 2026-09-01   ← same search again: what was new
+
 ## Expanded         ← appended by `youtube expand …`
 - [**…**](https://www.youtube.com/watch?v=ID) — …
 ```
@@ -57,7 +59,8 @@ youtube dedup                  --list <name>               # drop duplicate vide
 youtube expand  --like <url> | --channel <name> | --more "<q>"  [--list <name>]  # add candidates
 ```
 
-- `exclude --channel` matches by `ucid:` if present, else by channel-name substring.
+- `exclude --channel` matches the UCID or a part of the channel name, never the title, and names what it removed.
+- `expand --more` uses the filters of a normal search and takes its flags (`--any-length`, `--anonymous`, …).
 - `expand --like <url>` resolves the video's channel (from the entry's `ucid:`, or the
   Invidious `/videos` endpoint) and appends more from that creator. If Invidious blocks
   the endpoint and the video isn't in the list, use `--channel <name>` or `--more "<topic>"`.
@@ -79,7 +82,7 @@ Blocked channels are filtered out before ranking; favourites get a score boost
 
 ## The full refine loop
 
-1. `youtube "<q>" [filters]` → writes `./lists/<slug>.md`
+1. `youtube "<q>" [filters]` → writes `./lists/<slug>.md` (again: adds new videos at the end, keeps your edits)
 2. read the list, curate by editing (promote / section / tag / drop)
 3. bulk ops via the CLI helpers above
 4. repeat until the `## Picks` are what the user wants

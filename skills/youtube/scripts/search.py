@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""YouTube search via Invidious — find fresh, long, deep content; curate it into lists.
+"""YouTube search via yt-dlp or Invidious — find fresh, long, deep content; curate it into lists.
 
 v2 — list-centric:
   youtube "<query>" [filters]        → search, save ./lists/<slug>.md, print path + preview
@@ -9,8 +9,8 @@ v2 — list-centric:
   youtube dedup   [--list <name>]
   youtube channel --fav|--block <name|id> | --list
 
-Zero external dependencies (stdlib only). Backend: public Invidious API with
-automatic instance fallback. A global channel store (~/.config/youtube-skill/
+Stdlib only. Backend: the public Invidious API (anonymous) with automatic instance
+fallback; when it is out, the yt-dlp command. `--anonymous` never leaves Invidious. A global channel store (~/.config/youtube-skill/
 channels.md) auto-excludes blocked channels and boosts favourites on every query.
 """
 
@@ -25,7 +25,8 @@ import shutil
 import time
 import math
 import argparse
-from typing import Iterator, List, Optional, Dict, Any, Tuple
+import unicodedata
+from typing import Callable, Iterator, List, Optional, Dict, Any, Tuple
 
 # ── Instance management ───────────────────────────────────────────────────────
 
@@ -67,6 +68,7 @@ DEFAULT_MIN_DURATION_S = 20 * 60  # 20 min (longform)
 DEFAULT_MAX_AGE = "18m"
 DEFAULT_POOL = 30        # candidates fetched + filtered + ranked
 DEFAULT_NUM = 8          # surfaced as Picks (rest → Candidates)
+ANONYMOUS_BUDGET_S = 20  # then yt-dlp takes over (unless --anonymous)
 FAV_BOOST = 1.25         # score multiplier for favourite channels
 
 # Ranking presets → (recency, views, duration, relevance) weights.
@@ -125,8 +127,9 @@ def format_age(published: Any, now: float) -> str:
 
 
 def slugify(text: str) -> str:
-    text = (text or "").strip().lower()
-    text = re.sub(r"[^a-z0-9]+", "-", text).strip("-")
+    """File name for a list. Keeps letters of every script, so queries stay distinct."""
+    text = unicodedata.normalize("NFC", text or "").lower()
+    text = re.sub(r"[\W_]+", "-", text).strip("-")
     return text[:60] or "search"
 
 
@@ -155,6 +158,12 @@ def _get_json(url: str, timeout: int = 15, ua: Optional[str] = None) -> Any:
     req = urllib.request.Request(url, headers={"User-Agent": ua or UA})
     with urllib.request.urlopen(req, timeout=timeout) as resp:
         return json.loads(resp.read().decode())
+
+
+def _api(host: str, path: str) -> str:
+    """API URL of an instance; a host may carry its own scheme (http://localhost:3000)."""
+    base = host if host.startswith(("http://", "https://")) else f"https://{host}"
+    return f"{base.rstrip('/')}/api/v1/{path}"
 
 
 def load_cached_instances() -> List[str]:
@@ -242,10 +251,7 @@ def _probe_instance(host: str, timeout: int = 6) -> bool:
     (some instances 403 non-browser agents)."""
     for ua in (UA, BROWSER_UA):
         try:
-            base = host if host.startswith("http://") or host.startswith("https://") else f"https://{host}"
-            data = _get_json(
-                f"{base}/api/v1/search?q=test&type=video", timeout=timeout, ua=ua
-            )
+            data = _get_json(_api(host, "search?q=test&type=video"), timeout=timeout, ua=ua)
             if isinstance(data, list) and data:
                 return True
         except Exception:
@@ -326,10 +332,10 @@ def _cache_writes_enabled() -> bool:
 
 
 def promote_instance(host: str) -> None:
-    if not _cache_writes_enabled():
-        return
     """Move a just-successful host to the front of the cache (write-through,
     so the next call starts with a known-healthy instance)."""
+    if not _cache_writes_enabled():
+        return
     cached = load_cached_instances()
     if host in cached:
         cached.remove(host)
@@ -455,7 +461,7 @@ def resolve_channel(name_or_id: str) -> Optional[Tuple[str, str]]:
     for host in get_instances():
         try:
             data = _get_json(
-                f"https://{host}/api/v1/search?q={urllib.parse.quote(s)}&type=channel", timeout=10
+                _api(host, f"search?q={urllib.parse.quote(s)}&type=channel"), timeout=10
             )
             for ch in data if isinstance(data, list) else []:
                 if ch.get("authorId"):
@@ -484,8 +490,7 @@ def search_instance(
         params["features"] = features
     if region:
         params["region"] = region
-    base = host if host.startswith("http://") or host.startswith("https://") else f"https://{host}"
-    url = f"{base}/api/v1/search?{urllib.parse.urlencode(params)}"
+    url = _api(host, f"search?{urllib.parse.urlencode(params)}")
     # First try with the skill UA; on failure retry with a browser UA
     # (some instances 403 non-browser agents but serve the API fine).
     last_err = ""
@@ -511,9 +516,9 @@ def search_instance(
 def search_channel(host: str, ucid: str, query: str, num: int) -> Optional[List[Dict[str, Any]]]:
     """Search within a channel (/channels/{ucid}/search). Empty query → latest videos."""
     if query:
-        url = f"https://{host}/api/v1/channels/{ucid}/search?{urllib.parse.urlencode({'q': query, 'type': 'video'})}"
+        url = _api(host, f"channels/{ucid}/search?{urllib.parse.urlencode({'q': query, 'type': 'video'})}")
     else:
-        url = f"https://{host}/api/v1/channels/{ucid}/videos"
+        url = _api(host, f"channels/{ucid}/videos")
     try:
         data = _get_json(url)
         vids = data if query else data.get("videos", []) if isinstance(data, dict) else data
@@ -524,22 +529,12 @@ def search_channel(host: str, ucid: str, query: str, num: int) -> Optional[List[
     return None
 
 
-def get_related(host: str, video_id: str) -> Optional[List[Dict[str, Any]]]:
-    """Recommended/related videos for a given video (/videos/{id})."""
-    try:
-        data = _get_json(f"https://{host}/api/v1/videos/{video_id}")
-        rel = data.get("recommendedVideos") or data.get("relatedStreams") or []
-        return [v for v in rel if v.get("videoId")]
-    except Exception:
-        return None
-
-
 def video_id_from_url(s: str) -> str:
-    m = re.search(r"(?:v=|youtu\.be/|/embed/)([A-Za-z0-9_-]{6,})", s)
+    m = VIDEO_ID_RE.search(s)
     return m.group(1) if m else s.strip()
 
 
-# ╔ yt-dlp search backend (optional; Invidious stays the anonymous default) ═
+# ╔ yt-dlp search backend (not anonymous: fallback or --backend ytdlp) ══
 # Two-stage design (issue youtube-ytdlp-rewrite, validated live 2026-10-23:
 # ytsearch30 flat = 2.1s / 44 fields):
 #   1. flat pool  — ytsearch{pool} --flat-playlist: all fields except dates
@@ -629,7 +624,9 @@ def _ytdlp_enrich(video_ids: List[str], max_workers: int = 6) -> Dict[str, Dict[
                 d = json.loads(proc.stdout.strip().splitlines()[0])
                 return vid, {"timestamp": d.get("timestamp"),
                              "upload_date": d.get("upload_date"),
-                             "age_limit": d.get("age_limit")}
+                             "age_limit": d.get("age_limit"),
+                             "captions": bool(d.get("automatic_captions")
+                                              or set(d.get("subtitles") or {}) - {"live_chat"})}
         except Exception:
             pass  # loud-ok: enrichment is best-effort; missing date = unknown age
         return vid, None
@@ -638,7 +635,8 @@ def _ytdlp_enrich(video_ids: List[str], max_workers: int = 6) -> Dict[str, Dict[
         return {vid: e for vid, e in ex.map(one, video_ids) if e}
 
 
-def ytdlp_search(query: str, pool: int, hard_filter, enrich_cap: int = 25) -> List[Dict[str, Any]]:
+def ytdlp_search(query: str, pool: int,
+                 hard_filter: Callable[[Dict[str, Any]], bool]) -> List[Dict[str, Any]]:
     """Full yt-dlp search: flat pool → hard filter (no-date fields) →
     enrich survivors → normalized video dicts for the shared pipeline.
     `hard_filter(video_dict) -> bool` runs on the NORMALIZED shape."""
@@ -650,9 +648,8 @@ def ytdlp_search(query: str, pool: int, hard_filter, enrich_cap: int = 25) -> Li
     if not survivors:
         return videos  # nothing survived — return the raw pool; the pipeline's
         # own report explains that filters were too strict
-    ids = [v["videoId"] for v in survivors[:enrich_cap]]
-    enrich = _ytdlp_enrich(ids)
-    for v in survivors[:enrich_cap]:
+    enrich = _ytdlp_enrich([v["videoId"] for v in survivors])
+    for v in survivors:
         e = enrich.get(v["videoId"])
         if e:
             # merge ONLY the enriched fields — a full _ytdlp_to_video({"id": …})
@@ -660,6 +657,7 @@ def ytdlp_search(query: str, pool: int, hard_filter, enrich_cap: int = 25) -> Li
             v["published"] = _parse_upload_date(e.get("timestamp") or e.get("upload_date"))
             age = e.get("age_limit")
             v["isAgeLimited"] = bool(age and age > 0)
+            v["captions"] = e.get("captions")
     return videos
 
 
@@ -725,7 +723,8 @@ def score_video(
 
 # ╔ The list artifact (./lists/<slug>.md) ═════════════════════════════════
 
-VIDEO_ID_RE = re.compile(r"(?:youtube\.com/watch\?v=|youtu\.be/|/embed/)([A-Za-z0-9_-]{6,})")
+VIDEO_ID_RE = re.compile(
+    r"(?:youtube\.com/(?:watch\?(?:[^\s)#]*&)?v=|shorts/|live/)|youtu\.be/|/embed/)([A-Za-z0-9_-]{6,})")
 UCID_RE = re.compile(r"ucid:(UC[A-Za-z0-9_-]+)")
 
 
@@ -755,27 +754,33 @@ def entry_line(v: Dict[str, Any], now: float, score: Optional[float] = None) -> 
     )
 
 
-def write_list(
-    path: str,
-    topic: str,
-    picks: List[Tuple[float, Dict[str, Any]]],
-    candidates: List[Tuple[float, Dict[str, Any]]],
-    now: float,
-    meta: str,
-) -> None:
-    os.makedirs(os.path.dirname(path), exist_ok=True)
+def save_list(path: str, header: List[str], sections: List[Tuple[str, List[Tuple[str, str]]]],
+              now: float) -> str:
+    """Create the list, or add to it: an existing list was curated by hand and is never rewritten.
 
-    def section(title_: str, items: List[Tuple[float, Dict[str, Any]]]) -> List[str]:
-        lines = [f"## {title_}"] if items else []
-        for score, v in items:
-            lines.append(entry_line(v, now, score=score))
-        return lines + ([""] if items else [])
-
-    out: List[str] = [f"# {topic}", meta, ""]
-    out += section("Picks", picks)
-    out += section("Candidates", candidates)
-    with open(path, "w", encoding="utf-8") as f:
-        f.write("\n".join(out).rstrip() + "\n")
+    `sections` holds (heading, [(video_id, entry line)]). Entries the list does not know yet go
+    under a heading of their own, which `vtd transcript --list` (Picks only) leaves alone.
+    Returns a one-line report."""
+    os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
+    if not os.path.exists(path):
+        out = list(header)
+        for title, rows in sections:
+            if rows:
+                out += ["", f"## {title}"] + [line for _vid, line in rows]
+        with open(path, "w", encoding="utf-8") as f:
+            f.write("\n".join(out) + "\n")
+        return f"New list, {sum(len(rows) for _t, rows in sections)} videos."
+    with open(path, encoding="utf-8") as f:
+        text = f.read()
+    known = {vid for _ln, _raw, vid, _u in parse_list_entries(text)}
+    rows = [row for _t, section in sections for row in section]
+    new = [line for vid, line in rows if vid not in known]
+    if new:
+        heading = f"## New candidates {time.strftime('%Y-%m-%d', time.localtime(now))}"
+        with open(path, "a", encoding="utf-8") as f:
+            f.write(("" if text.endswith("\n") else "\n") + "\n".join(["", heading, *new]) + "\n")
+    return (f"List existed and was kept: {len(new)} new added at the end, "
+            f"{len(rows) - len(new)} already in it.")
 
 
 def parse_list_entries(text: str) -> Iterator[Tuple[int, str, str, str]]:
@@ -790,7 +795,7 @@ def parse_list_entries(text: str) -> Iterator[Tuple[int, str, str, str]]:
 
 def entry_channel(raw: str) -> str:
     """Extract the channel name from an entry line: '... ) — Channel · dur · ...'."""
-    m = re.search(r"\)\s*—\s*(.+?)\s*·", raw)
+    m = re.search(r"\]\(https?://[^)\s]*\)\s*—\s*(.+?)\s+·", raw)
     return m.group(1).strip() if m else ""
 
 
@@ -886,129 +891,139 @@ def _finish_search(args, scored: List[Tuple[float, Dict[str, Any]]], now: float,
     meta = (f"_Search: {time.strftime('%Y-%m-%d', time.localtime(now))} · "
             f"pool {pool_size} · preset {args.preset} · "
             f"`{args.query}`" + (f" · channel:{channel_ucid}" if channel_ucid else "") + "_")
-    write_list(path, args.query or slug, picks, candidates, now, meta)
+
+    def rows(items: List[Tuple[float, Dict[str, Any]]]) -> List[Tuple[str, str]]:
+        return [(v.get("videoId", ""), entry_line(v, now, score=score)) for score, v in items]
+
+    report = save_list(path, [f"# {args.query or slug}", meta],
+                       [("Picks", rows(picks)), ("Candidates", rows(candidates))], now)
     print(path)
-    # Preview: first ~6 lines so the agent/user sees what landed.
-    with open(path, encoding="utf-8") as f:
-        for i, line in enumerate(f):
-            if i >= 6:
-                break
-            print(line.rstrip())
+    print(report)
+    for _vid, line in rows(picks[:3]):   # preview: what this search found
+        print(line)
     return 0
 
 
-def _resolve_backend(
-    requested: str,
-    has_channel: bool = False,
-    has_hosts_env: bool = False,
-    has_ytdlp: Optional[bool] = None,
-) -> str:
-    """Choose the search backend for `do_search`.
+def _backend_order(requested: str, has_channel: bool = False, has_hosts_env: bool = False,
+                   has_ytdlp: Optional[bool] = None) -> List[str]:
+    """Backends to try, in order.
 
-    Structure over heuristic:
-      - Explicit `ytdlp` or `invidious` always wins.
-      - `auto` (default): `invidious` when YOUTUBE_HOSTS is explicitly set or
-        when `--channel` is requested (Invidious-only); otherwise `ytdlp` when
-        yt-dlp is on PATH (reliable default), falling back to `invidious`.
-    """
-    req = (requested or "auto").strip().lower()
-    if req in ("ytdlp", "invidious"):
-        return req
-    if has_hosts_env or has_channel:
-        return "invidious"
+    `auto` prefers the anonymous one and names the switch to yt-dlp when it comes to that.
+    An explicit backend stands alone: whoever asked for Invidious must never end up at YouTube
+    with their own IP. The same holds for pinned hosts (YOUTUBE_HOSTS); channel searches
+    only exist on Invidious."""
+    if requested != "auto":
+        return [requested]
+    if has_channel or has_hosts_env:
+        return ["invidious"]
     if has_ytdlp is None:
         has_ytdlp = shutil.which("yt-dlp") is not None
-    return "ytdlp" if has_ytdlp else "invidious"
+    return ["invidious", "ytdlp"] if has_ytdlp else ["invidious"]
 
 
-def do_search(args) -> int:
-    now = time.time()
+class Found:
+    """What a search came up with, ranked best first."""
+
+    def __init__(self, scored: List[Tuple[float, Dict[str, Any]]], pool_size: int,
+                 channel_ucid: Optional[str] = None, host: Optional[str] = None) -> None:
+        self.scored, self.pool_size = scored, pool_size
+        self.channel_ucid, self.host = channel_ucid, host
+
+
+def find_videos(args: argparse.Namespace, now: float) -> Optional[Found]:
+    """Search, filter and rank. None = nothing found, already reported on stderr.
+
+    Deep mode brings default filters (length, age, views). `--rank` drops the defaults, but
+    filters given explicitly and blocked channels count in every mode."""
+    if args.anonymous:
+        if args.backend == "ytdlp":
+            print("error: --anonymous and --backend ytdlp contradict each other", file=sys.stderr)
+            return None
+        args.backend = "invidious"
     raw_mode = args.rank is not None
-    # Blocked channels always excluded; favourites skipped only with --no-favs.
     channels = load_channels()
     blocked = channels["block"]
     favs = {} if args.no_favs else channels["fav"]
+    weights = PRESETS[args.preset]
+    fetch_n = max(args.pool, args.num)
 
-    weights = PRESETS.get(args.preset, PRESETS["deep"])
+    min_views = args.min_views if args.min_views is not None else (0 if raw_mode else DEFAULT_MIN_VIEWS)
+    max_age = parse_age_spec(args.fresh if args.fresh is not None
+                             else ("all" if raw_mode else DEFAULT_MAX_AGE))
+    min_duration = args.min_duration if args.min_duration is not None else (
+        0 if raw_mode or args.any_length else DEFAULT_MIN_DURATION_S)
+    exclude_channels = [c.strip() for c in args.exclude_channel if c.strip()]
+
+    def passes(v: Dict[str, Any], age: Optional[float] = max_age) -> bool:
+        return passes_filters(v, now, min_views, age, min_duration, args.max_duration,
+                              blocked, exclude_channels)
+
+    def rank(pool: List[Dict[str, Any]]) -> List[Tuple[float, Dict[str, Any]]]:
+        hits = [v for v in pool if passes(v)]
+        undated = sum(1 for v in hits if not v.get("published"))
+        if undated and (max_age is not None or args.rank == "date"):
+            print(f"Note: {undated} of {len(hits)} videos have no known date — "
+                  "their age is not checked (shown as 'unknown age').", file=sys.stderr)
+        if raw_mode:
+            key = {"date": "published", "views": "viewCount"}.get(args.rank)
+            if key:
+                hits.sort(key=lambda v: _to_int(v.get(key)), reverse=True)
+            return [(0.0, v) for v in hits]
+        scored = [(score_video(v, n, len(hits), now, weights, favs), v) for n, v in enumerate(hits)]
+        return sorted(scored, key=lambda sv: sv[0], reverse=True)
 
     # Resolve --channel (name → UCID) once.
     channel_ucid: Optional[str] = None
     if args.channel:
+        if args.backend == "ytdlp":
+            print("error: --channel with --backend ytdlp is not supported (yet) — "
+                  "use --backend invidious for channel searches", file=sys.stderr)
+            return None
         resolved = resolve_channel(args.channel)
         if not resolved:
             print(f"Error: could not resolve channel {args.channel!r}", file=sys.stderr)
-            return 1
+            return None
         channel_ucid = resolved[0]
         if args.verbose:
             print(f"Channel: {resolved[1]} ({resolved[0]})", file=sys.stderr)
+        for flag, given in (("--captions", args.captions), ("--region", args.region)):
+            if given:
+                print(f"Warning: {flag} has no effect together with --channel.", file=sys.stderr)
+    if args.verbose:
+        print(f"Mode: {'rank=' + args.rank if raw_mode else 'preset=' + args.preset} pool={fetch_n} "
+              f"top={args.num} captions={args.captions} region={args.region or '-'} "
+              f"favs={len(favs)} blocked={len(blocked)}", file=sys.stderr)
 
-    sort_map = {"relevance": "relevance", "date": "upload_date", "views": "view_count",
-                "rating": "rating", "ranking": "rating"}
-    api_sort = sort_map.get(args.rank, "relevance") if raw_mode else "relevance"
+    order = _backend_order(args.backend, has_channel=bool(channel_ucid),
+                           has_hosts_env=not _cache_writes_enabled())
 
-    if raw_mode:
-        fetch_n = args.num
-        duration = features = region = None
-    else:
-        fetch_n = args.pool
-        duration = None if args.any_length else "2"
-        features = "subtitles" if args.captions else None
-        region = args.region
+    def via_ytdlp() -> Optional[Found]:
         if args.verbose:
-            print(f"Mode: preset={args.preset} pool={fetch_n} top={args.num} "
-                  f"captions={bool(features)} region={region or '-'} favs={len(favs)} "
-                  f"blocked={len(blocked)}", file=sys.stderr)
-
-    exclude_channels = [c.strip() for c in (args.exclude_channel or []) if c.strip()]
-
-    def _hard_filter(v: Dict[str, Any]) -> bool:
-        """No-date filters only — the yt-dlp backend enriches dates AFTER this."""
-        return passes_filters(v, now, args.min_views, None,
-                              0 if args.any_length else args.min_duration,
-                              args.max_duration, blocked, exclude_channels)
-
-    requested_backend = getattr(args, "backend", "auto") or "auto"
-    override_hosts_env = bool(os.environ.get("YOUTUBE_HOSTS", "").strip())
-    backend = _resolve_backend(
-        requested_backend,
-        has_channel=bool(channel_ucid),
-        has_hosts_env=override_hosts_env,
-    )
-    if backend == "ytdlp":
-        if channel_ucid:
-            print("error: --channel with --backend ytdlp is not supported (yet) — "
-                  "use --backend invidious for channel searches", file=sys.stderr)
-            return 1
-        if args.verbose:
-            print("Trying yt-dlp (youtube.com) — see references/privacy.md",
-                  file=sys.stderr)
-        pool = ytdlp_search(args.query, fetch_n, _hard_filter)
+            print("Trying yt-dlp (youtube.com) — see references/privacy.md", file=sys.stderr)
+        # Dates and captions are only known after the enrichment, so they are filtered after it.
+        pool = ytdlp_search(args.query, fetch_n, lambda v: passes(v, None))
         if not pool:
-            if requested_backend == "auto":
-                print("note: yt-dlp returned nothing — falling back to Invidious",
-                      file=sys.stderr)
-            else:
-                print("error: yt-dlp backend returned nothing (query too exotic, or yt-dlp "
-                      "outdated — try `yt-dlp -U`)", file=sys.stderr)
-                return 1
-        else:
-            if raw_mode:
-                print_results(pool, now)
-                return 0
-            filtered = [v for v in pool if passes_filters(
-                v, now, args.min_views, parse_age_spec(args.fresh),
-                0 if args.any_length else args.min_duration, args.max_duration, blocked, exclude_channels)]
-            if not filtered:
-                report_search_failure(dead=[], errors={},
-                                      filtered_hosts=[("yt-dlp (youtube.com)", len(pool))])
-                return 1
-            scored = [(score_video(v, rank, len(filtered), now, weights, favs), v)
-                      for rank, v in enumerate(filtered)]
-            scored.sort(key=lambda sv: sv[0], reverse=True)
-            return _finish_search(args, scored, now, pool_size=len(pool),
-                                  channel_ucid=None)
+            print("error: yt-dlp returned nothing (query too exotic, or yt-dlp outdated — "
+                  "try `yt-dlp -U`)", file=sys.stderr)
+            return None
+        if args.region:
+            print("Warning: --region has no effect with yt-dlp.", file=sys.stderr)
+        if args.rank in ("rating", "ranking"):
+            print(f"Warning: --rank {args.rank} is not available with yt-dlp — "
+                  "sorted by relevance.", file=sys.stderr)
+        scored = rank([v for v in pool if v.get("captions")] if args.captions else pool)
+        if not scored:
+            report_search_failure(dead=[], errors={},
+                                  filtered_hosts=[("yt-dlp (youtube.com)", len(pool))])
+            return None
+        return Found(scored, len(pool))
 
-    tried: List[str] = []
+    if order == ["ytdlp"]:
+        return via_ytdlp()
+
+    api_sort = {"date": "upload_date", "views": "view_count", "rating": "rating",
+                "ranking": "rating"}.get(args.rank or "", "relevance")
+    duration = "2" if min_duration >= DEFAULT_MIN_DURATION_S else None  # "2" = longer than 20 min
     dead: List[str] = []
     errors: Dict[str, str] = {}
     filtered_hosts: List[Tuple[str, int]] = []  # (host, fetched) — alive, filters killed all
@@ -1016,105 +1031,96 @@ def do_search(args) -> int:
     # filters pass `num` — one host's pool often can't satisfy strict filters
     # (fresh 18m + min-views + min-duration), and returning fewer than asked
     # without a word violates fail-loud.
-    pool: List[Dict[str, Any]] = []
+    pool = []
     seen_ids: set = set()
     first_healthy: Optional[str] = None
     # Top-up only from known-healthy hosts (cache / YOUTUBE_HOSTS) — once we
     # hold results, never walk the static cold-start pool for more: it is
     # mostly dead instances, each costing up to 2 x 8s of timeouts.
-    override_hosts = os.environ.get("YOUTUBE_HOSTS", "").strip()
-    topup_hosts = set(h.strip() for h in override_hosts.split(",")) if override_hosts \
-        else set(load_cached_instances())
-    for host in get_instances():
+    hosts = get_instances()
+    # With yt-dlp in reserve, dead instances (up to 2 x 8s each) must not stall the search.
+    give_up_at = time.monotonic() + ANONYMOUS_BUDGET_S if "ytdlp" in order else None
+    topup_hosts = set(load_cached_instances()) if _cache_writes_enabled() else set(hosts)
+    for host in hosts:
         if pool and host not in topup_hosts:
             break
-        tried.append(host)
+        if give_up_at is not None and time.monotonic() > give_up_at:
+            break
         if args.verbose:
             print(f"Trying {host}...", file=sys.stderr)
         if channel_ucid:
             result = search_channel(host, channel_ucid, args.query, fetch_n)
         else:
-            result = search_instance(host, args.query, fetch_n, api_sort,
-                                     duration=duration, features=features, region=region,
-                                     errors=errors)
+            result = search_instance(host, args.query, fetch_n, api_sort, duration=duration,
+                                     features="subtitles" if args.captions else None,
+                                     region=args.region, errors=errors)
         if not result:
             dead.append(host)
             if args.verbose and host in errors:
                 print(f"  ✗ {host}: {errors[host]}", file=sys.stderr)
             continue
-
-        if raw_mode:
-            print_results(result, now)
-            promote_instance(host)
-            return 0
-
-        if first_healthy is None:
-            first_healthy = host
+        first_healthy = first_healthy or host
         for v in result:
             vid = v.get("videoId") or ""
-            if vid and vid in seen_ids:
-                continue
+            if vid not in seen_ids:
+                pool.append(v)
             if vid:
                 seen_ids.add(vid)
-            pool.append(v)
-        host_passed = sum(1 for v in pool if passes_filters(
-            v, now, args.min_views, parse_age_spec(args.fresh),
-            0 if args.any_length else args.min_duration, args.max_duration, blocked, exclude_channels))
-        if host_passed == 0:
-            filtered_hosts.append((host, len(pool)))
-            continue
-        if host_passed >= args.num:
+        passed = sum(1 for v in pool if passes(v))
+        if passed == 0:
+            filtered_hosts.append((host, len(result)))
+        elif passed >= args.num:
             break  # enough — score and return
-    if not pool or not any(passes_filters(
-            v, now, args.min_views, parse_age_spec(args.fresh),
-            0 if args.any_length else args.min_duration, args.max_duration, blocked, exclude_channels)
-            for v in pool):
+    scored = rank(pool)
+    if not scored:
         # Self-heal: hosts that never answered are dead — evict them from the
         # cache so the next call re-probes. Hosts that answered but whose
         # results were all filtered out stay cached (they're healthy; the
         # filters were just strict for this query).
         evict_instances(dead)
-        # Relief valve: a TOTAL instance failure (no pool at all) retries via
-        # yt-dlp — less anonymous (your IP queries YouTube, references/
-        # privacy.md), loudly announced. A filters-killed-everything case
-        # gets no fallback: the same videos would be filtered there too.
-        if not pool and not raw_mode and not channel_ucid:
-            print("note: every Invidious instance failed — retrying via yt-dlp "
-                  "(less anonymous: your IP queries YouTube)", file=sys.stderr)
-            yt_pool = ytdlp_search(args.query, fetch_n, _hard_filter)
-            yt_filtered = [v for v in (yt_pool or []) if passes_filters(
-                v, now, args.min_views, parse_age_spec(args.fresh),
-                0 if args.any_length else args.min_duration, args.max_duration,
-                blocked, exclude_channels)]
-            if yt_filtered:
-                scored = [(score_video(v, rank, len(yt_filtered), now, weights, favs), v)
-                          for rank, v in enumerate(yt_filtered)]
-                scored.sort(key=lambda sv: sv[0], reverse=True)
-                return _finish_search(args, scored, now, pool_size=len(yt_pool))
+        # Healthy instances whose videos all failed the filters are an answer, no outage:
+        # that is no reason to give up anonymity.
+        if not pool and "ytdlp" in order:
+            print("Note: no anonymous instance answered — searching with yt-dlp instead. "
+                  "NOT anonymous: YouTube sees your IP and the query (--anonymous prevents this).",
+                  file=sys.stderr)
+            return via_ytdlp()
         report_search_failure(dead, errors, filtered_hosts)
-        return 1
+        if not channel_ucid:
+            print("  Not anonymous, but more reliable (YouTube sees your IP and the query):\n"
+                  "    --backend ytdlp", file=sys.stderr)
+        return None
+    return Found(scored, len(pool), channel_ucid, first_healthy)
 
-    filtered = [v for v in pool if passes_filters(
-        v, now, args.min_views, parse_age_spec(args.fresh),
-        0 if args.any_length else args.min_duration, args.max_duration, blocked, exclude_channels)]
-    scored = [(score_video(v, rank, len(filtered), now, weights, favs), v)
-              for rank, v in enumerate(filtered)]
-    scored.sort(key=lambda sv: sv[0], reverse=True)
-    return _finish_search(args, scored, now, pool_size=len(pool),
-                          channel_ucid=channel_ucid,
-                          promote_host=first_healthy or (tried[0] if tried else None))
+
+def do_search(args: argparse.Namespace) -> int:
+    now = time.time()
+    found = find_videos(args, now)
+    if found is None:
+        return 1
+    if args.rank is not None:   # raw listing: print only, never saved
+        if found.host:
+            promote_instance(found.host)
+        print_results([v for _, v in found.scored[: args.num]], now)
+        return 0
+    return _finish_search(args, found.scored, now, pool_size=found.pool_size,
+                          channel_ucid=found.channel_ucid, promote_host=found.host)
 
 
 # ╔ Subcommands ══════════════════════════════════════════════════════════
 
 def cmd_expand(rest: List[str]) -> int:
-    p = argparse.ArgumentParser(prog="youtube expand", description="Append candidates to a list")
+    p = argparse.ArgumentParser(prog="youtube expand", description="Append candidates to a list",
+                                allow_abbrev=False,
+                                epilog="--more takes the search flags too, e.g. --any-length --fresh all")
     p.add_argument("--like", help="video URL/ID — append more from its channel")
     p.add_argument("--channel", help="channel name/UCID — append that channel's videos")
     p.add_argument("--more", help="run another search and append its results")
     p.add_argument("--list", help="target list name (default: newest in ./lists/)")
-    p.add_argument("--num", type=int, default=10)
-    a = p.parse_args(rest)
+    p.add_argument("--num", type=_int_from(1), default=10)
+    a, search_flags = p.parse_known_args(rest)
+    if search_flags and not a.more:
+        p.error(f"unrecognized arguments: {' '.join(search_flags)}")
     if not (a.like or a.channel or a.more):
         p.error("need one of --like / --channel / --more")
 
@@ -1148,7 +1154,7 @@ def cmd_expand(rest: List[str]) -> int:
         if not ucid:
             for host in get_instances():
                 try:
-                    vd = _get_json(f"https://{host}/api/v1/videos/{vid}", timeout=8)
+                    vd = _get_json(_api(host, f"videos/{vid}"), timeout=8)
                     ucid = vd.get("authorId") or ""
                     if ucid:
                         break
@@ -1166,19 +1172,24 @@ def cmd_expand(rest: List[str]) -> int:
             return 1
         ucid = resolved[0]
 
-    new: List[Dict[str, Any]] = []
-    for host in get_instances():
-        if ucid:
-            new = search_channel(host, ucid, "", a.num) or []
-        else:
-            new = search_instance(host, a.more, a.num) or []
-        if new:
-            break
-    if not new:
-        print("Error: found nothing to add.", file=sys.stderr)
-        return 1
-
     now = time.time()
+    new: List[Dict[str, Any]] = []
+    if ucid:
+        for host in get_instances():
+            new = search_channel(host, ucid, "", a.num) or []
+            if new:
+                break
+        if not new:
+            print("Error: found nothing to add.", file=sys.stderr)
+            return 1
+    else:
+        # Same filters, blocked channels and backend as a normal search.
+        found = find_videos(search_parser().parse_args(
+            [*search_flags, "--num", str(a.num), "--", a.more]), now)
+        if found is None:
+            return 1
+        new = [v for _score, v in found.scored]
+
     existing = {vid_ for _ln, _raw, vid_, _u in parse_list_entries(open(path, encoding="utf-8").read())}
     additions = [v for v in new if v.get("videoId") not in existing][: a.num]
     if not additions:
@@ -1205,22 +1216,24 @@ def cmd_exclude(rest: List[str]) -> int:
         return 1
     terms = [c.lower() for c in a.channel]
     lines = open(path, encoding="utf-8").read().splitlines()
-    kept, dropped = [], 0
+    kept: List[str] = []
+    dropped: List[str] = []
     for raw in lines:
-        m = VIDEO_ID_RE.search(raw)
-        if not m:
+        if not VIDEO_ID_RE.search(raw):
             kept.append(raw)
             continue
         um = UCID_RE.search(raw)
         ucid = um.group(1).lower() if um else ""
-        author = raw.lower()
-        if (ucid and ucid in terms) or any(t in author for t in terms):
-            dropped += 1
+        channel = entry_channel(raw)   # never the title: it often names other channels
+        if (ucid and ucid in terms) or any(t in channel.lower() for t in terms):
+            dropped.append(channel or ucid)
         else:
             kept.append(raw)
     with open(path, "w", encoding="utf-8") as f:
         f.write("\n".join(kept).rstrip() + "\n")
-    print(f"Removed {dropped} entr{'y' if dropped == 1 else 'ies'} from {path}")
+    print(f"Removed {len(dropped)} entr{'y' if len(dropped) == 1 else 'ies'} from {path}")
+    for name in sorted(set(dropped)):
+        print(f"  {dropped.count(name)} × {name}")
     return 0
 
 
@@ -1456,22 +1469,16 @@ def cmd_playlist_import(rest: List[str]) -> int:
     title = meta.get("title") or "playlist"
     slug = slugify(a.save) if a.save else slugify(title)
     out_dir = os.path.join(".", "lists")
-    os.makedirs(out_dir, exist_ok=True)
     out_path = os.path.join(out_dir, f"{slug}.md")
-    today = time.strftime("%Y-%m-%d")
-    lines = [
-        f"# {slug}",
-        f"_Import: {today} · playlist:{meta.get('id')} \"{title}\" ({meta.get('uploader')}) "
-        f"· {len(entries)} videos_",
-        "",
-        "## Picks",
-    ]
-    lines += [_playlist_entry_line(d) for d in entries]
-    with open(out_path, "w", encoding="utf-8") as fh:
-        fh.write("\n".join(lines) + "\n")
-
+    now = time.time()
+    header = [f"# {slug}",
+              f"_Import: {time.strftime('%Y-%m-%d', time.localtime(now))} · playlist:{meta.get('id')} "
+              f"\"{title}\" ({meta.get('uploader')}) · {len(entries)} videos_"]
+    rows = [(d.get("id") or "", _playlist_entry_line(d)) for d in entries]
+    report = save_list(out_path, header, [("Picks", rows)], now)
     print(f"✓ {os.path.abspath(out_path)}  ({len(entries)} videos)")
-    for line in lines[4:4 + 3]:
+    print(report)
+    for _vid, line in rows[:3]:
         print(f"  {line}")
     if len(entries) > 3:
         print(f"  … +{len(entries) - 3} more")
@@ -1488,42 +1495,71 @@ SUBCOMMANDS = {
 }
 
 
-def main() -> int:
-    raw = sys.argv[1:]
-    if raw and raw[0] in SUBCOMMANDS:
-        return SUBCOMMANDS[raw[0]](raw[1:])
+def _int_from(lowest: int) -> Callable[[str], int]:
+    """argparse type: whole number, at least `lowest`."""
+    def number(text: str) -> int:
+        try:
+            value = int(text)
+        except ValueError:
+            value = lowest - 1
+        if value < lowest:
+            raise argparse.ArgumentTypeError(f"{text!r} — need a whole number from {lowest}")
+        return value
+    return number
 
+
+def _age(text: str) -> str:
+    """argparse type: an age that parse_age_spec understands."""
+    try:
+        parse_age_spec(text)
+    except ValueError as e:
+        raise argparse.ArgumentTypeError(str(e)) from None
+    return text
+
+
+def search_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        description="YouTube via Invidious — find fresh/long/deep content; save a curated list",
+        prog="youtube",
+        description="Search YouTube — find fresh/long/deep content; save a curated list",
     )
     parser.add_argument("query", nargs="?", default="", help="Search query")
-    parser.add_argument("--num", type=int, default=DEFAULT_NUM, help=f"Picks to surface (default {DEFAULT_NUM})")
-    parser.add_argument("--pool", type=int, default=DEFAULT_POOL, help=f"Candidates to fetch (default {DEFAULT_POOL})")
+    parser.add_argument("--num", type=_int_from(1), default=DEFAULT_NUM, help=f"Picks to surface (default {DEFAULT_NUM})")
+    parser.add_argument("--pool", type=_int_from(1), default=DEFAULT_POOL, help=f"Candidates to fetch (default {DEFAULT_POOL})")
     parser.add_argument("--preset", choices=list(PRESETS), default="deep", help="Ranking preset (default deep)")
     parser.add_argument("--rank", choices=["relevance", "date", "views", "rating", "ranking"],
-                        default=None, help="Raw single-dimension sort (disables deep mode)")
+                        default=None, help="Print the pool sorted by one criterion, without deep mode's default filters")
     # Filters — existing
-    parser.add_argument("--min-views", type=int, default=DEFAULT_MIN_VIEWS)
-    parser.add_argument("--fresh", default=DEFAULT_MAX_AGE, help="Max age: 3m/1y/2w/14d/all")
+    parser.add_argument("--min-views", type=_int_from(0), help=f"View floor (default {DEFAULT_MIN_VIEWS})")
+    parser.add_argument("--fresh", type=_age, help=f"Max age: 3m/1y/2w/14d/all (default {DEFAULT_MAX_AGE})")
     parser.add_argument("--any-length", action="store_true", help="Include shorts")
     # Filters — new
     parser.add_argument("--captions", action="store_true", help="Only videos with subtitles")
     parser.add_argument("--channel", help="Search within a channel (name or UCID)")
     parser.add_argument("--exclude-channel", action="append", default=[], help="Drop a channel (repeatable)")
-    parser.add_argument("--min-duration", type=int, default=DEFAULT_MIN_DURATION_S,
-                        help="Min duration seconds (default 1200)")
-    parser.add_argument("--max-duration", type=int, default=None, help="Max duration seconds")
+    parser.add_argument("--min-duration", type=_int_from(0),
+                        help=f"Min duration seconds (default {DEFAULT_MIN_DURATION_S})")
+    parser.add_argument("--max-duration", type=_int_from(1), help="Max duration seconds")
     parser.add_argument("--region", help="Region code (e.g. US, DE)")
     parser.add_argument("--backend", choices=["auto", "ytdlp", "invidious"], default="auto",
-                        help="search backend: auto (default: yt-dlp when installed, Invidious "
-                             "fallback & for --channel), ytdlp (reliable, YOUR IP queries YouTube), "
-                             "or invidious (anonymous via public instances)")
+                        help="auto (default): Invidious, anonymous; yt-dlp only if no instance "
+                             "answers. invidious: anonymous or nothing. ytdlp: reliable, but "
+                             "YouTube sees your IP")
+    parser.add_argument("--anonymous", action="store_true",
+                        help="Only anonymous: never contact YouTube from your IP, fail instead")
     parser.add_argument("--no-favs", action="store_true", help="Disable favourite-channel boost")
     # Output
     parser.add_argument("--stdout", action="store_true", help="Print to stdout (don't save a list)")
     parser.add_argument("--save", help="Name the list explicitly (overrides slug)")
     parser.add_argument("--discover", action="store_true", help="Re-discover Invidious instances")
     parser.add_argument("-v", "--verbose", action="store_true")
+    return parser
+
+
+def main() -> int:
+    raw = sys.argv[1:]
+    if raw and raw[0] in SUBCOMMANDS:
+        return SUBCOMMANDS[raw[0]](raw[1:])
+    parser = search_parser()
     args = parser.parse_args(raw)
 
     if args.discover:
@@ -1540,7 +1576,7 @@ def main() -> int:
         return 0
 
     if not args.query:
-        parser.error("query is required (or use a subcommand: expand|exclude|dedup|channel)")
+        parser.error(f"query is required (or use a subcommand: {'|'.join(SUBCOMMANDS)})")
 
     return do_search(args)
 

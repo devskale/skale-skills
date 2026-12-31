@@ -192,7 +192,7 @@ visualize gate page.html && visualize share page.html
 | **[fetch-url](skills/fetch-url)** ⭐ | Web content extraction with smart fallback (Reddit, SO, GitHub, docs) |
 | **[figure](skills/figure)** ⭐ | Hand-drawn architecture/pipeline figures from a small spec |
 | **[rodney](skills/rodney)** | Headless Chrome automation (scrape, screenshot, PDF, a11y, CI assertions) |
-| **[youtube](skills/youtube)** | YouTube search via Invidious with auto-fallback |
+| **[youtube](skills/youtube)** | YouTube search, anonymous via Invidious first (`--anonymous`: only) |
 | **[video-transcript-downloader](skills/video-transcript-downloader)** | Download video/audio/subtitles/transcripts (yt-dlp) |
 | **[d2](skills/d2)** | Diagrams-as-code with the D2 language |
 | ~~**viewimg**~~ | **DEPRECATED** — use `read img.jpg` (canonical) or `read_image`/`/readimg` for VLM analysis. Archived at [`deprecated/viewimg/`](deprecated/viewimg/); [migration guide](docs/image-display-deprecation.md) |

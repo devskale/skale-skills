@@ -1,13 +1,11 @@
 #!/usr/bin/env python3
 """Network-independent unit tests for the youtube skill's core logic.
 
-Covers the parts that give the skill its intelligence but that the live
-test.sh smoke test can't reach deterministically: age/duration/views parsing,
-deep-mode filtering (passes_filters) and ranking (score_video), and the
-list-artifact parsing helpers.
+Helpers (parsing, filters, ranking, instance health) plus whole command runs
+(TestCli) against a fake Invidious and a fake yt-dlp.
 
 Run:  python3 tests/youtube/test_unit.py
-      (or via test.sh section [13])
+      (or via test.sh)
 """
 
 import os
@@ -70,7 +68,8 @@ class TestSlugify(unittest.TestCase):
         self.assertEqual(search.slugify("System Design Interviews"), "system-design-interviews")
         self.assertEqual(search.slugify("  Rust  Async  "), "rust-async")
         self.assertEqual(search.slugify(""), "search")
-        self.assertEqual(search.slugify("Über café"), "ber-caf")  # non-ascii stripped
+        self.assertEqual(search.slugify("Käse_Öl"), "käse-öl")
+        self.assertEqual(search.slugify("機械学習 入門"), "機械学習-入門")
 
 
 class TestPassesFilters(unittest.TestCase):
@@ -432,7 +431,6 @@ class TestYtdlpBackend(unittest.TestCase):
         self.assertTrue(v["isAgeLimited"])
 
     def test_ytdlp_flat_parses_dump_lines(self):
-        import subprocess as real_sp
         lines = "\n".join([
             json.dumps({"id": "a", "title": "A", "view_count": 10, "duration": 30}),
             "not json at all",
@@ -455,7 +453,6 @@ class TestYtdlpBackend(unittest.TestCase):
             {"id": "good", "title": "g", "view_count": 9000, "duration": 1800},
             {"id": "tiny", "title": "t", "view_count": 2, "duration": 5},
         ]
-        import subprocess as real_sp
         flat_lines = "\n".join(json.dumps(d) for d in flat)
         class _P:
             returncode = 0
@@ -607,7 +604,8 @@ class TestPlaylistImport(unittest.TestCase):
                     rc = search.cmd_playlist_import(["https://www.youtube.com/playlist?list=PLCtvg0SUrK7M"])
                 self.assertEqual(rc, 0)
                 self.assertTrue(os.path.exists("lists/deeptech-physics.md"))
-                body = open("lists/deeptech-physics.md").read()
+                with open("lists/deeptech-physics.md") as fh:
+                    body = fh.read()
                 self.assertIn("## Picks", body)
                 self.assertIn("playlist:PLCtvg0SUrK7M", body)
                 self.assertIn("History of General Relativity", body)
@@ -633,20 +631,253 @@ class TestPlaylistImport(unittest.TestCase):
                 os.chdir(orig)
 
 
-class TestBackendSelection(unittest.TestCase):
-    def test_auto_prefers_ytdlp_when_installed(self):
-        self.assertEqual(search._resolve_backend("auto", has_ytdlp=True), "ytdlp")
+class TestBackendOrder(unittest.TestCase):
+    def test_auto_prefers_anonymous(self):
+        self.assertEqual(search._backend_order("auto", has_ytdlp=True), ["invidious", "ytdlp"])
+        self.assertEqual(search._backend_order("auto", has_ytdlp=False), ["invidious"])
 
-    def test_auto_falls_back_to_invidious_without_ytdlp(self):
-        self.assertEqual(search._resolve_backend("auto", has_ytdlp=False), "invidious")
+    def test_pinned_hosts_and_channels_stay_anonymous(self):
+        for kw in ({"has_channel": True}, {"has_hosts_env": True}):
+            self.assertEqual(search._backend_order("auto", has_ytdlp=True, **kw), ["invidious"])
 
-    def test_auto_uses_invidious_for_channel_and_hosts_override(self):
-        self.assertEqual(search._resolve_backend("auto", has_channel=True, has_ytdlp=True), "invidious")
-        self.assertEqual(search._resolve_backend("auto", has_hosts_env=True, has_ytdlp=True), "invidious")
+    def test_explicit_backend_stands_alone(self):
+        for backend in ("invidious", "ytdlp"):
+            self.assertEqual(search._backend_order(backend, has_ytdlp=True), [backend])
 
-    def test_explicit_flags_always_win(self):
-        self.assertEqual(search._resolve_backend("invidious", has_ytdlp=True), "invidious")
-        self.assertEqual(search._resolve_backend("ytdlp", has_hosts_env=True, has_ytdlp=False), "ytdlp")
+
+def _vid(n, views=50_000, minutes=40, days=10, author="Chan", ucid=None, title=None):
+    return {"videoId": f"video{n:05d}", "title": title or f"Talk {n}", "author": author,
+            "authorId": ucid or f"UC{author}", "viewCount": views, "lengthSeconds": minutes * 60,
+            "published": time.time() - days * DAY}
+
+
+class TestCli(unittest.TestCase):
+    """Whole runs of main(). self.hosts: host -> videos (None = dead); self.ytdlp: videos or None."""
+
+    def setUp(self):
+        import tempfile
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.lists = os.path.join(os.path.realpath(tmp.name), "lists")
+        self.channels = os.path.join(tmp.name, "channels.md")
+        self.hosts, self.ytdlp, self.urls, self.ytdlp_calls = {}, None, [], []
+        self.addCleanup(os.chdir, os.getcwd())
+        os.chdir(tmp.name)
+        for name, value in (("LISTS_DIR", self.lists), ("CHANNELS_FILE", self.channels),
+                            ("CACHE_FILE", tmp.name + "/c"), ("STATS_FILE", tmp.name + "/s"),
+                            ("REGISTRY_META_FILE", tmp.name + "/r"), ("_get_json", self._get_json),
+                            ("get_instances", lambda: list(self.hosts)),
+                            ("load_cached_instances", lambda: list(self.hosts))):
+            patch = unittest_mock.patch.object(search, name, value)
+            patch.start()
+            self.addCleanup(patch.stop)
+        for target, value in (("subprocess.run", self._run), ("shutil.which", lambda _n: "/bin/yt-dlp")):
+            patch = unittest_mock.patch(target, value)
+            patch.start()
+            self.addCleanup(patch.stop)
+        patch = unittest_mock.patch.dict(os.environ)
+        patch.start()
+        self.addCleanup(patch.stop)
+        os.environ.pop("YOUTUBE_HOSTS", None)
+
+    def _get_json(self, url, timeout=15, ua=None):
+        self.urls.append(url)
+        for host, videos in self.hosts.items():
+            if url.startswith(host if "://" in host else f"https://{host}/"):
+                if videos is None:
+                    raise OSError("down")
+                return videos
+        raise OSError("unknown host")
+
+    def _run(self, cmd, **_kw):
+        self.ytdlp_calls.append(cmd)
+        videos = {v["videoId"]: v for v in self.ytdlp or []}
+        def dump(v, full):
+            d = {"id": v["videoId"], "title": v["title"], "channel": v["author"], "channel_id": v["authorId"],
+                 "view_count": v["viewCount"], "duration": v["lengthSeconds"], "playlist_title": "pl", "playlist_id": "PL1"}
+            if full:
+                d.update(timestamp=v["published"], automatic_captions=v.get("subs", {"en": 1}), subtitles={"live_chat": 1})
+            return json.dumps(d)
+        if "--flat-playlist" in cmd:
+            m = search.re.match(r"ytsearch(\d+):", cmd[-1])
+            out = [dump(v, False) for v in list(videos.values())[:int(m.group(1)) if m else None]]
+        else:
+            v = videos[cmd[-1].split("v=")[1]]
+            out = [dump(v, True)] if v["published"] else []
+        return unittest_mock.Mock(returncode=0 if out else 1, stdout="\n".join(out), stderr="")
+
+    def run_cli(self, *argv):
+        import contextlib
+        import io
+        self.urls.clear()
+        self.ytdlp_calls.clear()
+        out, err = io.StringIO(), io.StringIO()
+        with unittest_mock.patch.object(sys, "argv", ["youtube", *argv]), \
+                contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            try:
+                rc = search.main()
+            except SystemExit as e:
+                rc = e.code
+        return rc, out.getvalue(), err.getvalue()
+
+    def ids(self, *argv):
+        return [int(n) for n in search.re.findall(r"v=video(\d+)", self.run_cli(*argv, "--stdout")[1])]
+
+    def read(self, name):
+        with open(os.path.join(self.lists, name + ".md"), encoding="utf-8") as f:
+            return f.read()
+
+    # ── anonymity ──
+    def test_anonymous_first_and_ytdlp_untouched(self):
+        self.hosts, self.ytdlp = {"a": [_vid(1)]}, [_vid(2)]
+        self.assertEqual(self.ids("q"), [1])
+        self.assertEqual(self.ytdlp_calls, [])
+
+    def test_outage_falls_back_loudly(self):
+        self.hosts, self.ytdlp = {"a": None}, [_vid(2)]
+        rc, out, err = self.run_cli("q", "--stdout")
+        self.assertEqual(rc, 0)
+        self.assertIn("video00002", out)
+        self.assertIn("NOT anonymous", err)
+
+    def test_anonymous_only_never_reaches_ytdlp(self):
+        self.hosts, self.ytdlp = {"a": None}, [_vid(2)]
+        for argv in (["q", "--anonymous"], ["q", "--backend", "invidious"], ["q", "--anonymous", "--backend", "ytdlp"],
+                     ["q", "--backend", "ytdlp", "--anonymous"], ["q", "--anonymous", "--backend", "auto"]):
+            rc, out, _err = self.run_cli(*argv)
+            self.assertEqual((rc, out, self.ytdlp_calls), (1, "", []), argv)
+
+    def test_strict_filters_do_not_cost_anonymity(self):
+        self.hosts, self.ytdlp = {"a": [_vid(1, views=1)]}, [_vid(2)]
+        self.assertEqual(self.run_cli("q")[0], 1)
+        self.assertEqual(self.ytdlp_calls, [])
+
+    def test_dead_instances_do_not_stall(self):
+        self.hosts, self.ytdlp = {h: None for h in "abcdef"}, [_vid(2)]
+        with unittest_mock.patch.object(search, "ANONYMOUS_BUDGET_S", -1):
+            self.assertEqual(self.ids("q"), [2])
+            self.assertEqual(self.urls, [])
+            self.run_cli("q", "--anonymous")
+        self.assertEqual(len({u.split("/")[2] for u in self.urls}), 6)  # no reserve: all are tried
+
+    # ── lists belong to the person ──
+    def test_repeated_search_keeps_the_curated_list(self):
+        self.hosts = {"a": [_vid(1), _vid(2)]}
+        self.run_cli("my topic")
+        path = os.path.join(self.lists, "my-topic.md")
+        curated = "# mine\n\n## Picks\n- [**Hand**](https://youtu.be/handpicked1) — Me · #lecture\n" \
+                  "## Excluded\n- [x](https://www.youtube.com/watch?v=video00001)"
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(curated)
+        _rc, out, _err = self.run_cli("my topic")
+        text = self.read("my-topic")
+        self.assertTrue(text.startswith(curated + "\n"))
+        self.assertEqual(text.count("video00001"), 1)
+        self.assertRegex(text, r"## New candidates \d{4}-\d\d-\d\d\n- .*video00002")
+        self.assertIn("1 new added at the end, 1 already in it", out)
+        self.run_cli("my topic")
+        self.assertEqual(self.read("my-topic"), text)  # nothing new: untouched
+
+    def test_playlist_import_keeps_the_curated_list(self):
+        self.ytdlp = [_vid(1), _vid(2)]
+        os.makedirs(self.lists)
+        with open(os.path.join(self.lists, "pl.md"), "w", encoding="utf-8") as f:
+            f.write("KEEP\n- https://www.youtube.com/watch?v=video00001\n")
+        self.assertEqual(self.run_cli("playlist-import", "PLabcdefghijkl", "--save", "pl")[0], 0)
+        self.assertTrue(self.read("pl").startswith("KEEP\n"))
+        self.assertEqual((self.read("pl").count("video00001"), self.read("pl").count("video00002")), (1, 1))
+
+    def test_queries_in_other_scripts_get_their_own_list(self):
+        self.hosts = {"a": [_vid(1)]}
+        for query in ("機械学習 入門", "машинное обучение", "Käse Öl"):
+            self.run_cli(query)
+        self.assertEqual(len(os.listdir(self.lists)), 3)
+
+    def test_exclude_looks_at_the_channel_only(self):
+        self.hosts = {"a": [_vid(1, author="Lex Fridman"), _vid(2, author="Clips", title="Lex Fridman (best) — of ·")]}
+        self.run_cli("t")
+        out = self.run_cli("exclude", "--channel", "lex fridman", "--list", "t")[1]
+        self.assertIn("1 × Lex Fridman", out)
+        self.assertNotIn("video00001", self.read("t"))
+        self.assertIn("video00002", self.read("t"))
+
+    def test_dedup_knows_every_link_form(self):
+        os.makedirs(self.lists)
+        forms = ("watch?v=", "watch?app=desktop&v=", "shorts/", "live/", "embed/")
+        with open(os.path.join(self.lists, "u.md"), "w", encoding="utf-8") as f:
+            f.writelines(f"- [a](https://www.youtube.com/{form}abcdefghijk)\n" for form in forms)
+        self.assertIn("Removed 4 duplicates", self.run_cli("dedup", "--list", "u")[1])
+
+    # ── options work or are named ──
+    def test_rank_sorts_with_both_backends(self):
+        videos = [_vid(1, views=10, days=3), _vid(2, views=30, days=1), _vid(3, views=20, days=2)]
+        self.hosts, self.ytdlp = {"a": videos}, videos
+        for backend in ("invidious", "ytdlp"):
+            self.assertEqual(self.ids("q", "--rank", "views", "--backend", backend), [2, 3, 1])
+            self.assertEqual(self.ids("q", "--rank", "date", "--num", "2", "--backend", backend), [2, 3])
+        self.assertEqual(self.ids("q", "--rank", "views", "--min-views", "20"), [2, 3])  # given filter counts
+        self.assertIn("--rank rating is not available", self.run_cli("q", "--rank", "rating", "--backend", "ytdlp")[2])
+
+    def test_ytdlp_captions_and_region(self):
+        self.ytdlp = [_vid(1), {**_vid(2), "subs": {}}]
+        self.assertEqual(self.ids("q", "--captions", "--backend", "ytdlp"), [1])
+        self.assertIn("--region has no effect", self.run_cli("q", "--region", "AT", "--backend", "ytdlp")[2])
+
+    def test_ytdlp_checks_the_age_of_every_hit(self):
+        self.ytdlp = [_vid(n, days=3000 if n >= 25 else 10) for n in range(40)]
+        self.assertEqual(sorted(self.ids("q", "--pool", "40", "--num", "40", "--backend", "ytdlp")), list(range(25)))
+
+    def test_unknown_date_is_named(self):
+        self.ytdlp = [_vid(1), {**_vid(2), "published": None}]
+        self.assertIn("1 of 2 videos have no known date", self.run_cli("q", "--backend", "ytdlp")[2])
+
+    def test_explicit_min_duration_beats_any_length(self):
+        self.hosts = {"a": [_vid(1, minutes=2), _vid(2, minutes=6)]}
+        self.assertEqual(self.ids("q", "--any-length"), [1, 2])
+        self.assertEqual(self.ids("q", "--any-length", "--min-duration", "300"), [2])
+        self.assertNotIn("duration=", self.urls[0])  # the instance must not cut at 20 minutes
+
+    def test_blocked_channel_stays_out_everywhere(self):
+        self.hosts = {"a": [_vid(1), _vid(2, author="Spam"), _vid(3, views=3, minutes=1)]}
+        with open(self.channels, "w", encoding="utf-8") as f:
+            f.write("# Blocked channels\nUCSpam | Spam\n")
+        self.assertEqual(self.ids("q"), [1])
+        self.assertEqual(self.ids("q", "--rank", "relevance"), [1, 3])
+        os.makedirs(self.lists)
+        for flags, want in (([], ["1"]), (["--any-length", "--min-views", "0"], ["1", "3"])):
+            with open(os.path.join(self.lists, "l.md"), "w", encoding="utf-8") as f:
+                f.write("# l\n")
+            self.run_cli("expand", "--more", "x", "--list", "l", *flags)
+            self.assertEqual(search.re.findall(r"v=video0000(\d)", self.read("l")), want)
+        self.assertEqual(self.run_cli("expand", "--channel", "x", "--any-length")[0], 2)
+
+    def test_bad_values_are_usage_errors(self):
+        for argv in (["--fresh", "3months"], ["--num", "0"], ["--num", "-2"], ["--pool", "x"], ["--min-views", "-1"]):
+            rc, _out, err = self.run_cli("q", *argv)
+            self.assertEqual((rc, self.urls), (2, []), argv)
+            self.assertIn(argv[0], err)
+
+    def test_host_with_scheme_works_for_channels(self):
+        self.hosts = {"http://localhost:1": [{"authorId": "UCx", "author": "X"}]}
+        self.assertIn("Favourited X (UCx)", self.run_cli("channel", "--fav", "x")[1])
+
+    # ── several hosts ──
+    def test_hosts_top_up_and_short_count_is_named(self):
+        self.hosts = {"dead": None, "a": [_vid(1), _vid(2, days=900)], "b": [_vid(1), _vid(3), _vid(4)]}
+        rc, out, err = self.run_cli("q", "--num", "3", "--stdout")
+        self.assertEqual(sorted(search.re.findall(r"v=video0000(\d)", out)), ["1", "3", "4"])
+        self.assertNotIn("Note:", err)
+        err = self.run_cli("q", "--num", "5", "--stdout")[2]
+        self.assertIn("only 3/5 passed", err)
+        self.assertIn("--fresh", err)
+
+    def test_hosts_probe(self):
+        self.hosts = {"a": [_vid(1)], "b": None}
+        with unittest_mock.patch.object(search, "KNOWN_INSTANCES", []):
+            out = self.run_cli("hosts", "--probe")[1]
+        self.assertRegex(out, r"✓ a .*alive")
+        self.assertRegex(out, r"✗ b .*dead")
+        self.assertIn("1/2 alive", out)
 
 
 if __name__ == "__main__":

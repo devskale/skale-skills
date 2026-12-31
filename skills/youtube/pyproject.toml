@@ -1,5 +1,5 @@
 [project]
 name = "youtube-skill"
-version = "2.3.1"
-description = "Search YouTube for fresh, long, deep content; curate ranked lists — yt-dlp default, Invidious fallback"
+version = "2.4.0"
+description = "Search YouTube for fresh, long, deep content; curate ranked lists — anonymous via Invidious, yt-dlp as fallback"
 requires-python = ">=3.9"
