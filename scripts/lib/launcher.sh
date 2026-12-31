@@ -152,13 +152,15 @@ skale_launcher_version() {
 
 skale_launcher_update() {
     echo "Updating ${SKALE_SKILL_NAME}..."
+    if [ ! -d "$GIT_ROOT/.git" ]; then
+        echo "✗ not a git checkout — nothing to update (a copied skill tracks no repo)" >&2
+        exit 1
+    fi
     cd "$GIT_ROOT" || exit 1
-    if [ -d "$GIT_ROOT/.git" ]; then
-        # -c pull.rebase=false: pure fast-forward regardless of global pull.rebase=true
-        if ! git -c pull.rebase=false pull --ff-only; then
-            echo "✗ git pull failed — staying on current code, stamp NOT updated" >&2
-            exit 1
-        fi
+    # -c pull.rebase=false: pure fast-forward regardless of global pull.rebase=true
+    if ! git -c pull.rebase=false pull --ff-only; then
+        echo "✗ git pull failed — staying on current code, stamp NOT updated" >&2
+        exit 1
     fi
     if [ "$SKALE_USE_UV" -eq 1 ]; then
         if ! skale_launcher_uv_sync; then
