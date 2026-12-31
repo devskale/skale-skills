@@ -7,99 +7,59 @@ while [ -L "$SELF" ]; do
     [[ "$SELF" != /* ]] && SELF="$DIR/$SELF"
 done
 SKILL_DIR="$(cd "$(dirname "$SELF")" && pwd)"
-STAMP_FILE="$SKILL_DIR/.last-update"
 
-# Enclosing git repo root (pi-package layout: <repo>/skills/<skill>/, .git is at ../..).
-GIT_ROOT="$SKILL_DIR"
-while [ -n "$GIT_ROOT" ] && [ ! -d "$GIT_ROOT/.git" ]; do
-    GIT_ROOT="$(dirname "$GIT_ROOT" 2>/dev/null)"
-    [ "$GIT_ROOT" = "/" ] && GIT_ROOT=""
-done
-GIT_ROOT="${GIT_ROOT:-$SKILL_DIR}"
+# shellcheck source=../../scripts/lib/launcher.sh
+source "$SKILL_DIR/../../scripts/lib/launcher.sh"
+skale_launcher_init "vtd" --cache-env VTD_ENV_DIR --cache-slug video-transcript-downloader --version-source packagejson
 
-# ── Python venv for yt-dlp (kept OUTSIDE the repo) ──
-# pi's package update runs `git clean -fdx`, which deletes ANY untracked/
-# gitignored file inside the package — including an in-repo `.venv/`. Keep the
-# venv in the cache dir so updates never wipe it. scripts/vtd.js resolves the
-# yt-dlp binary from VTD_ENV_DIR. See docs/agent-skills-best-practices.md →
-# Python dependencies & pi package updates.
-ENV_DIR="${VTD_ENV_DIR:-$HOME/.cache/skale-skills/video-transcript-downloader}"
 export VTD_ENV_DIR="$ENV_DIR"
 
 install_ytdlp() {
-    command -v uv &>/dev/null || return 0
-    if [ ! -x "$ENV_DIR/bin/yt-dlp" ] && [ ! -x "$ENV_DIR/Scripts/yt-dlp.exe" ]; then
-        uv venv "$ENV_DIR" &>/dev/null || true
-    fi
+    command -v uv >/dev/null || { echo "vtd: uv not found — yt-dlp not installed" >&2; return 1; }
+    [ -x "$ENV_DIR/bin/python" ] || [ -x "$ENV_DIR/Scripts/python.exe" ] || uv venv --quiet --allow-existing "$ENV_DIR" || return 1
     local py="$ENV_DIR/bin/python"
     [ -x "$py" ] || py="$ENV_DIR/Scripts/python.exe"
-    [ -x "$py" ] && uv pip install --python "$py" yt-dlp &>/dev/null || true
+    uv pip install --quiet --upgrade --python "$py" yt-dlp || return 1
 }
 
-case "${1:-}" in
-    --update|--self-update)
-        cd "$SKILL_DIR"
-        echo "Updating video-transcript-downloader..."
-        if ! (cd "$GIT_ROOT" && git -c pull.rebase=false pull --ff-only); then
-            echo "✗ git pull failed — staying on current code, stamp NOT updated" >&2
-            exit 1
-        fi
-        install_ytdlp
-        date +%s > "$STAMP_FILE"
-        echo "Updated."
-        exit 0
-        ;;
-    --selfcheck)
-        version=$(grep '"version"' package.json 2>/dev/null | grep -o '[0-9][0-9.]*' || echo "?")
-        last=""
-        [ -f "$STAMP_FILE" ] && last=$(date -r "$STAMP_FILE" "+%Y-%m-%d %H:%M" 2>/dev/null || stat -f "%Sm" "$STAMP_FILE" 2>/dev/null || echo "never")
-        has_node=$([ -d "$SKILL_DIR/node_modules" ] && echo "yes" || echo "no")
-        has_venv=$([ -x "$ENV_DIR/bin/yt-dlp" ] || [ -x "$ENV_DIR/Scripts/yt-dlp.exe" ] || [ -d "$SKILL_DIR/.venv" ] && echo "yes" || echo "no")
-        echo "vtd v${version}"
-        echo "  dir:  $SKILL_DIR"
-        echo "  last: ${last}"
-        echo "  node: $has_node"
-        echo "  venv: $has_venv ($ENV_DIR)"
-        exit 0
-        ;;
-    --install)
-        cd "$SKILL_DIR"
-        echo "Installing video-transcript-downloader..."
-        mkdir -p "$HOME/.local/bin"
-        # Python venv for yt-dlp (outside the repo)
-        install_ytdlp
-        # Node deps
-        if command -v pnpm &>/dev/null; then
-            pnpm install 2>/dev/null
-        elif command -v npm &>/dev/null; then
-            npm install 2>/dev/null
-        fi
-        ln -sf "$SKILL_DIR/vtd" "$HOME/.local/bin/vtd"
-        date +%s > "$STAMP_FILE"
-        echo "Done. Use: vtd transcript --url 'https://...'"
-        exit 0
-        ;;
-esac
+# Outside the repo like the venv: `git clean -fdx` on package updates wipes
+# a node_modules in the skill dir.
+install_node_deps() {
+    command -v npm >/dev/null || { echo "vtd: npm not found — transcripts use yt-dlp only" >&2; return 1; }
+    mkdir -p "$ENV_DIR/node" && cp "$SKILL_DIR/package.json" "$ENV_DIR/node/package.json" || return 1
+    npm install --prefix "$ENV_DIR/node" --omit=dev --ignore-scripts --no-audit --no-fund --loglevel=error || return 1
+}
 
-# Auto-update after 7 days
-if [ -f "$STAMP_FILE" ]; then
-    last=$(cat "$STAMP_FILE" 2>/dev/null || echo 0)
-    now=$(date +%s)
-    age=$(( (now - last) / 86400 ))
-    if [ "$age" -gt 7 ]; then
-        # Hard rule (AGENTS.md): failures are loud, never silenced. stdout is
-        # discarded, stderr stays attached; NO stamp on failure → next run retries.
-        (
-            cd "$GIT_ROOT" || exit 1
-            if ! git -c pull.rebase=false pull --ff-only --quiet; then
-                echo "vtd: auto-update git pull failed — staying on current code, will retry next run" >&2
-                exit 1
-            fi
-            install_ytdlp
-            date +%s > "$STAMP_FILE"
-        ) >/dev/null &
-    fi
+skill_post_update() {
+    local rc=0
+    install_ytdlp || rc=1
+    install_node_deps || rc=1
+    return "$rc"
+}
+
+skill_selfcheck_extra() {
+    local has_node has_venv
+    has_node=$([ -d "$ENV_DIR/node/node_modules/youtube-transcript-plus" ] && echo "yes" || echo "no")
+    has_venv=$([ -x "$ENV_DIR/bin/yt-dlp" ] || [ -x "$ENV_DIR/Scripts/yt-dlp.exe" ] || [ -d "$SKILL_DIR/.venv" ] && echo "yes" || echo "no")
+    echo "  node: $has_node"
+    echo "  venv: $has_venv ($ENV_DIR)"
+}
+
+if [ "${1:-}" = "--install" ]; then
+    cd "$SKILL_DIR" || exit 1
+    echo "Installing video-transcript-downloader..."
+    mkdir -p "$HOME/.local/bin"
+    install_ytdlp || { echo "vtd: installing yt-dlp failed" >&2; exit 1; }
+    install_node_deps || echo "vtd: Node package missing — transcripts fall back to yt-dlp" >&2
+    ln -sf "$SKILL_DIR/vtd" "$HOME/.local/bin/vtd"
+    date +%s > "$STAMP_FILE"
+    rm -f "$FAIL_STAMP"
+    echo "Done. Use: vtd transcript --url 'https://...'"
+    exit 0
 fi
+
+skale_launcher_handle_meta "$@"
+skale_launcher_autoupdate "$@"
 
 # Capture where the user invoked us BEFORE we cd into the skill dir.
 # The default --transcript-dir (./transcripts/) resolves relative to THIS

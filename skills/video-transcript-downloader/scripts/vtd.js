@@ -3,9 +3,7 @@ import { spawn } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
-
-import { YoutubeTranscript } from "youtube-transcript-plus";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -324,7 +322,24 @@ function bodyFromCleaned(cleaned, { timestamps, sections, chapters }) {
 
 // ── Segment fetchers (both return {offset(ms), text}) ────────────────────────
 
+// The package lives in $VTD_ENV_DIR/node: package updates run `git clean -fdx`,
+// which wipes a node_modules in here. Loaded only when needed, so a missing
+// package costs the fast path and not the whole command.
+async function loadYoutubeTranscript() {
+  const envDir = process.env.VTD_ENV_DIR
+    || path.join(os.homedir(), ".cache", "skale-skills", "video-transcript-downloader");
+  const pkgDir = path.join(envDir, "node", "node_modules", "youtube-transcript-plus");
+  if (!fs.existsSync(pkgDir)) {
+    process.stderr.write("NOTE  youtube-transcript-plus is missing, using yt-dlp (fix: vtd --install)\n");
+    throw new Error("youtube-transcript-plus is not installed");
+  }
+  const pkg = JSON.parse(fs.readFileSync(path.join(pkgDir, "package.json"), "utf8"));
+  const entry = pkg.module || pkg.main || "index.js";
+  return (await import(pathToFileURL(path.join(pkgDir, entry)).href)).YoutubeTranscript;
+}
+
 async function fetchYoutubeSegments(id, lang) {
+  const YoutubeTranscript = await loadYoutubeTranscript();
   const transcript = await YoutubeTranscript.fetchTranscript(id, { lang });
   return transcript.map((e) => ({
     offset: Math.round((Number(e.offset) || 0) * 1000),

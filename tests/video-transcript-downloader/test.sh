@@ -42,9 +42,10 @@ echo ""
 # ── 3. Launcher ───────────────────────────────────────────────────────
 echo "[3] Launcher..."
 assert "launcher executable" "[ -x vtd ]"
-assert "launcher resolves enclosing git root" "grep -q 'GIT_ROOT=' vtd"
-assert "has --selfcheck"    "grep -q '\-\-selfcheck' vtd"
-assert "has --update"       "grep -q '\-\-update' vtd"
+assert "launcher uses shared launcher.sh" "grep -q 'scripts/lib/launcher\.sh' vtd"
+assert "launcher.sh resolves enclosing git root" "grep -q 'GIT_ROOT=' ../../scripts/lib/launcher.sh"
+assert "has --selfcheck"    "grep -q '\-\-selfcheck' ../../scripts/lib/launcher.sh"
+assert "has --update"       "grep -q '\-\-update' ../../scripts/lib/launcher.sh"
 assert "has --install"      "grep -q '\-\-install' vtd"
 assert "has BASH_SOURCE"   "grep -q 'BASH_SOURCE' vtd"
 assert "no readlink -f"    "! grep -q 'readlink -f' vtd"
@@ -56,8 +57,9 @@ echo ""
 echo "[4] install.sh..."
 assert "install executable" "[ -x install.sh ]"
 assert "symlinks to .local/bin" "grep -q '.local/bin/vtd' install.sh"
-assert "installs yt-dlp"   "grep -q 'yt-dlp' install.sh"
-assert "installs node deps" "grep -q 'pnpm\\|npm' install.sh"
+assert "installs yt-dlp"   "grep -q 'install_ytdlp' vtd"
+assert "installs node deps" "grep -q 'npm install --prefix' vtd"
+assert "install failures are not swallowed" "! grep -Eq '(uv|npm) .*(2>|&>)/dev/null' vtd"
 echo ""
 
 # ── 5. Node code quality ─────────────────────────────────────────────
@@ -125,7 +127,21 @@ echo ""
 echo "[11] Dependencies..."
 VTD_CACHE_VENV="$HOME/.cache/skale-skills/video-transcript-downloader"
 assert "yt-dlp installed"   "[ -x '$VTD_CACHE_VENV/bin/yt-dlp' ] || [ -x '$VTD_CACHE_VENV/Scripts/yt-dlp.exe' ] || [ -f .venv/bin/yt-dlp ] || command -v yt-dlp &>/dev/null"
-assert "node_modules exist" "[ -d node_modules/youtube-transcript-plus ]"
+assert "node package outside repo" "[ -d '$VTD_CACHE_VENV/node/node_modules/youtube-transcript-plus' ]"
+# a missing package must not take the whole command down (it did: every call
+# died with ERR_MODULE_NOT_FOUND after a package update wiped node_modules)
+EMPTY_ENV="$(mktemp -d)"
+OUT=$(VTD_ENV_DIR="$EMPTY_ENV" node scripts/vtd.js --help 2>&1); RC=$?
+assert "--help works without the node package" "[ $RC -eq 0 ]"
+OUT=$(VTD_ENV_DIR="$EMPTY_ENV" timeout 40 node scripts/vtd.js transcript --url 'https://www.youtube.com/watch?v=jNQXAC9IVRw' --no-file 2>&1) || true
+if grep -q "ERR_MODULE_NOT_FOUND" <<<"$OUT"; then
+    FAIL=$((FAIL + 1)); echo "  FAIL: missing node package crashes transcript"
+elif grep -qi "elephants" <<<"$OUT"; then
+    PASS=$((PASS + 1))
+else
+    WARN=$((WARN + 1)); echo "  WARN: yt-dlp fallback not verified (network?)"
+fi
+rm -rf "$EMPTY_ENV"
 assert "launcher exports VTD_ENV_DIR" "grep -q 'export VTD_ENV_DIR' vtd"
 echo ""
 

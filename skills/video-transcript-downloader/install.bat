@@ -32,15 +32,16 @@ uv pip install --python "%ENV_DIR%\Scripts\python.exe" yt-dlp
 
 :: Node dependencies — avoid running npm/pnpm inside parenthesized blocks
 set "HAS_PM="
-where pnpm >nul 2>&1 && set "HAS_PM=pnpm"
-if not defined HAS_PM where npm >nul 2>&1 && set "HAS_PM=npm"
+where npm >nul 2>&1 && set "HAS_PM=npm"
 if defined HAS_PM goto :do_npm_install
 echo Warning: No pnpm/npm found. Node deps may be missing.
 goto :after_npm
 
 :do_npm_install
 echo Installing Node dependencies (%HAS_PM%)...
-call %HAS_PM% install
+if not exist "%ENV_DIR%\node" mkdir "%ENV_DIR%\node"
+copy /y "%SKILL_DIR%\package.json" "%ENV_DIR%\node\package.json" >nul
+call npm install --prefix "%ENV_DIR%\node" --omit=dev --ignore-scripts --no-audit --no-fund
 
 :after_npm
 
