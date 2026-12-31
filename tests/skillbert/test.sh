@@ -420,6 +420,63 @@ assert "install.sh + install.bat exist" "[ -f skills/skillbert/install.sh ] && [
 assert ".gitignore covers the stamp"    "grep -q '^\.last-update' skills/skillbert/.gitignore"
 assert "no readlink -f anywhere in the skill" "! grep -rn 'readlink -f' skills/skillbert/ --include='*' 2>/dev/null | grep -v '/tests/' | grep -q ."
 
+echo "  [15] 0.6.0: nothing lost, nothing claimed"
+R="$(mktemp -d)"; R="$(cd "$R" && pwd -P)"
+RS="$R/.agents/skills"; RP="$R/.pi/agent"
+mks() { mkdir -p "$1"; printf -- '---\nname: %s\ndescription: "d"\n---\nx\n' "$(basename "$1")" > "$1/SKILL.md"; }
+rset() { echo "$1" > "$RP/settings.json"; }
+rb() { ( cd "$R/work" && HOME="$R" uv run --no-project "$OLDPWD/$SB" "$@" 2>&1 ); }
+state_of() { rb list --json | python3 -c "import json,sys; print(next(('on' if r['enabled'] else 'off') for r in json.load(sys.stdin) if r['skill']==sys.argv[1]))" "$1"; }
+mkdir -p "$R/work" "$RP"; mks "$RS/alpha"; mks "$RS/grp/one"; mks "$RS/grp/two"; mks "$R/dev/s"; ln -s "$R/dev/s" "$RS/s"
+mkdir -p "$RS/notes" "$RS/void/deep"; echo keep > "$RS/notes/draft.md"
+mks "$RP/git/github.com/u/r/skills/pkg"
+rset '{"skills":["!skills/al*/**","!skills/gone/**"],"packages":["git:github.com/u/r"]}'
+rb group enable grp --uses 3 >/dev/null
+OUT="$(rb cleanup --apply)"
+assert "cleanup keeps a folder with files and names it" "[ -f '$RS/notes/draft.md' ] && echo \"\$OUT\" | grep -q 'no-skill-inside.*notes'"
+assert "cleanup removes a really empty folder" "[ ! -e '$RS/void' ]"
+assert "cleanup keeps a wildcard filter, drops a stale one" "grep -qF '!skills/al*/**' '$RP/settings.json' && ! grep -q gone '$RP/settings.json'"
+assert "cleanup keeps the timer of a group" "grep -q '\"remaining\": 3' '$R/.skillbert/state.json'"
+assert "a linked skill is listed" "[ \"\$(state_of s)\" = on ]"
+assert "a package without filter is listed" "[ \"\$(state_of pkg)\" = on ]"
+rb disable pkg --package >/dev/null
+assert "disable --package switches the package skill off" "[ \"\$(state_of pkg)\" = off ]"
+assert "--package refuses a skill that is in no package" "! rb disable alpha --package"
+rset '{"skills":["-skills/alpha/SKILL.md"]}'; rb enable alpha >/dev/null
+assert "enable beats a leftover - entry" "[ \"\$(state_of alpha)\" = on ]"
+rset '{"skills":["+skills/alpha/SKILL.md"]}'; rb disable alpha >/dev/null
+assert "disable beats a leftover + entry" "[ \"\$(state_of alpha)\" = off ]"
+rset '{"skills":["!skills/*/**"]}'; rb group enable grp >/dev/null
+assert "group enable gets past a wider filter" "[ \"\$(state_of grp/two)\" = on ]"
+OUT="$(rb park s)"
+assert "parking a link leaves the linked folder alone" "[ -f '$R/dev/s/SKILL.md' ] && [ ! -e '$RS/s' ]"
+rset '{"skills":[]}'
+assert_grep "unpark states the real status" "(on" "rb unpark s"
+assert "park group/name and back" "rb park grp/one && rb unpark grp/one && [ -f '$RS/grp/one/SKILL.md' ]"
+assert "park refuses .." "! rb park ../skills"
+for c in "shares --agent nope" "group enable grp --uses x" "group enable grp --uses 0" "enable alpha --globl"; do
+    OUT="$(rb $c)"; rc=$?
+    assert "clear error, no traceback: $c" "[ \$rc -eq 1 ] && ! echo \"\$OUT\" | grep -q Traceback"
+done
+rb group add a alpha >/dev/null; rb group add b @a >/dev/null
+assert "a group cannot contain itself" "! rb group add a @b"
+rset '{"packages":["git:github.com/u/r"]}'
+mkdir -p "$R/bin"; printf '#!/bin/sh\necho boom >&2; exit 7\n' > "$R/bin/pi"; chmod +x "$R/bin/pi"
+OUT="$(PATH="$R/bin:$PATH" rb update pkg)"; rc=$?
+assert "a failed update exits 1 and shows why" "[ \$rc -eq 1 ] && echo \"\$OUT\" | grep -q boom"
+echo '{broken' > "$R/.skillbert/state.json"; OUT="$(rb why alpha)"
+assert "a damaged state file is kept aside, loudly" "echo \"\$OUT\" | grep -q damaged && grep -q broken '$R'/.skillbert/state.json.damaged-*"
+rm -rf "$R"
+
+echo "  [16] parity with a real pi"
+if command -v pi >/dev/null; then
+    OUT="$(python3 tests/skillbert/pi_parity.py "$SB" 2>&1)"; rc=$?
+    assert "skillbert list = what pi loads" "[ $rc -eq 0 ]"
+    [ "$rc" -eq 0 ] || echo "$OUT" >&2
+else
+    echo "  WARN: pi not installed — parity not checked"
+fi
+
 echo
 echo "PASS=$PASS FAIL=$FAIL"
 [ "$FAIL" -eq 0 ]

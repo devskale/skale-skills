@@ -1,23 +1,18 @@
 """skillbert doctor + audit: sanity checks and one-page management summary."""
 from __future__ import annotations
 
-from .core import USER_SETTINGS, filter_entries, load_settings, load_state
-from .discovery import skill_tokens
+from .core import load_state
+from .discovery import parse_frontmatter, skill_tokens
 from .groups import named_groups
-from .status import collect_rows, pattern_matches
+from .status import collect_rows, unused_entries
 
 
 def cmd_doctor() -> None:
     problems: list[str] = []
     rows = collect_rows()
-    by_skill = {r["skill"]: r for r in rows}
     # 1. stale patterns: cover no known skill (groups' tree-globs are fine)
-    entries = filter_entries(load_settings(USER_SETTINGS))
-    for e in entries:
-        if e.startswith(("+", "-", "!")) and not any(pattern_matches(k, e) for k in by_skill):
-            problems.append(f"stale pattern: {e} (covers no known skill)")
+    problems += [f"stale pattern: {e} (covers no known skill)" for e in unused_entries(rows)[0]]
     # 2. broken frontmatter (missing/empty description)
-    from .discovery import parse_frontmatter
     for r in rows:
         fm = parse_frontmatter(r["path"])
         desc = fm.get("description", "")

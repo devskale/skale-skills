@@ -39,11 +39,7 @@ echo   Created launcher: %LAUNCHER% -^> %SKILL_DIR%\scripts\skillbert.py
 
 :: ── 2b. Create bash launcher (for git-bash users) ──
 set "BASH_LAUNCHER=%BIN_DIR%\skillbert"
-copy /y "%SKILL_DIR%\skillbert" "%BASH_LAUNCHER%" >nul
-chmod +x "%BASH_LAUNCHER%" 2>nul
-if errorlevel 1 (
-    echo   ! Could not set execute bit. For bash: chmod +x "%BASH_LAUNCHER%"
-)
+powershell -NoProfile -Command "$q=[char]34; $n=[char]10; $d=$env:SKILL_DIR.Replace('\','/'); [IO.File]::WriteAllText($env:BASH_LAUNCHER, '#'+[char]33+'/usr/bin/env bash'+$n+'exec bash '+$q+$d+'/skillbert'+$q+' '+$q+'$@'+$q+$n)"
 if exist "%BASH_LAUNCHER%" (
     echo   Created bash launcher: %BASH_LAUNCHER%
 ) else (
@@ -52,12 +48,12 @@ if exist "%BASH_LAUNCHER%" (
 
 :: ── 3. Verify installation ──
 echo   Verifying...
-call "%LAUNCHER%" --selfcheck >nul 2>&1
+call "%LAUNCHER%" --help >nul 2>&1
 if not errorlevel 1 (
     echo   + skillbert works
 ) else (
     echo   ! skillbert installed but verification failed. Try running manually:
-    echo     %LAUNCHER% --selfcheck
+    echo     %LAUNCHER% --help
 )
 
 :: ── 4. Write update timestamp ──
@@ -71,6 +67,6 @@ echo   skillbert list                       # all skills with state
 echo   skillbert audit                      # one-page summary
 echo   skillbert enable^|disable <name>
 echo.
-echo Update:
+echo Update (git-bash; in CMD run git pull in the repo):
 echo   skillbert --update
 echo   skillbert --selfcheck

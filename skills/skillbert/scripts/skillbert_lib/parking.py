@@ -3,14 +3,10 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from .core import (
-    PARKING_DIR,
-    USER_SETTINGS,
-    die,
-    filter_entries,
-    load_settings,
-    save_settings,
-)
+from .core import PARKING_DIR, USER_AGENTS_SKILLS, die
+from .discovery import discover_groups, discover_skills, scan_skill_sources
+from .status import collect_rows
+from .switch import forget
 
 # ── parking (physically away from pi's sight) ──────────────────────────────
 
@@ -39,51 +35,43 @@ def cmd_park(rest: list[str]) -> None:
         if dest.exists():
             die(f"already parked: {name}")
         # remove any filter patterns touching it, then move
-        remove_patterns(name)
-        # resolve symlinks: park the REAL dir, not the link (a moved symlink
-        # points back and the skill stays visible)
+        forget(name)
+        dest.parent.mkdir(parents=True, exist_ok=True)
         real = src.resolve()
-        shutil.move(str(real), str(dest))
-        # if the source was a symlink, remove the now-dangling link too
-        if real != src:
-            src.unlink(missing_ok=True)
-        print(f"parked {name}: {real} → {dest}")
+        # A link into another skills dir: park the REAL dir, else pi still sees it there. A link
+        # to anywhere else (a checkout under development) is parked as a link — the folder stays.
+        inside = any(real.is_relative_to((base / "skills").resolve()) for _l, base, _sp in scan_skill_sources())
+        if src.is_symlink() and not inside:
+            dest.symlink_to(real)
+            src.unlink()
+            print(f"parked {name}: the link — {real} stays where it is")
+        else:
+            shutil.move(str(real), str(dest))
+            if src.is_symlink():
+                src.unlink()
+            print(f"parked {name}: {real} → {dest}")
         print("restart pi (or /reload) to apply")
         return
     if sub == "unpark" and len(rest) >= 2:
         import shutil
         name = rest[1]
         src = PARKING_DIR / name
-        if not src.is_dir():
+        if ".." in Path(name).parts or not name.strip("/.") or not src.is_dir():
             die(f"not parked: {name}")
-        from .core import HOME
-        dest = HOME / ".agents" / "skills" / name
-        if dest.exists():
+        dest = USER_AGENTS_SKILLS / name
+        if dest.exists() or dest.is_symlink():
             die(f"target already exists: {dest}")
+        dest.parent.mkdir(parents=True, exist_ok=True)
         shutil.move(str(src), str(dest))
-        print(f"unparked {name} → {dest} (off — enable when needed)")
+        on = any(r["enabled"] for r in collect_rows() if r["skill"] == name or r["skill"].startswith(name + "/"))
+        print(f"unparked {name} → {dest} ({'on — skillbert disable to switch it off' if on else 'off — enable when needed'})")
         return
     die("usage: park <name> | unpark <name> | parking")
 
 
 def _find_skill_dir(name: str) -> Path | None:
-    """Find the dir of a skill (group/name or name) in any source."""
-    from .discovery import scan_skill_sources
+    """The folder of a skill (group/name or name) or physical group, in pi's order."""
     for _l, base, _sp in scan_skill_sources():
-        cand = base / "skills" / name
-        if cand.is_dir():
-            return cand
+        if name in discover_skills(base) or name in discover_groups(base):
+            return base / "skills" / name
     return None
-
-
-def remove_patterns(name: str) -> None:
-    """Remove ALL patterns touching a skill/group (park path)."""
-    data = load_settings(USER_SETTINGS)
-    entries = filter_entries(data)
-    def strip(e: str) -> str:
-        return e[1:] if e[:1] in "+-!" else e
-    forms = {f"skills/{name}", f"skills/{name}/**"}
-    data["skills"] = [e for e in entries if strip(e) not in forms]
-    save_settings(USER_SETTINGS, data)
-
-

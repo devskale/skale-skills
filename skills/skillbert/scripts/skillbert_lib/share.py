@@ -16,7 +16,7 @@ import os
 from pathlib import Path
 
 from .core import AGENT_SKILLS, die
-from .discovery import discover_groups, scan_skill_sources
+from .discovery import discover_groups, discover_skills, scan_skill_sources
 from .status import collect_rows
 
 
@@ -37,13 +37,8 @@ def _share_targets(name: str) -> list[tuple[str, Path]]:
             return [(name.split("/")[-1], Path(r["path"]).parent.resolve())]
     for _label, base, _sp in scan_skill_sources():
         if name in discover_groups(base):
-            group_dir = (base / "skills" / name).resolve()
-            # the group dir holds the members directly — rglob its SKILL.md files
-            members = sorted(group_dir.rglob("SKILL.md"))
-            return [
-                (md.parent.relative_to(group_dir).parts[-1], md.parent.resolve())
-                for md in members
-            ]
+            return [(key.split("/")[-1], md.parent.resolve())
+                    for key, md in discover_skills(base).items() if key.startswith(name + "/")]
     die(f"unknown skill or group: {name}")
 
 
@@ -88,6 +83,8 @@ def cmd_unshare(name: str, agent: str) -> None:
 
 
 def cmd_shares(agent: str | None) -> None:
+    if agent:
+        agent_dir(agent)  # dies for an unknown agent
     agents = [agent] if agent else sorted(AGENT_SKILLS)
     found = False
     for a in agents:

@@ -4,7 +4,7 @@ description: "Manage pi skill enablement — list, enable, disable skills across
 license: MIT
 compatibility: "Python 3.11+ (uv), pi settings.json"
 metadata:
-  version: "0.5.7"
+  version: "0.6.0"
 ---
 
 # Skillbert
@@ -21,11 +21,11 @@ skillbert enable <name>     # global force-include (+skills/<name>)
 skillbert disable <name>    # global glob-exclude (!skills/<name>/**)
 skillbert enable <name> --project   # project scope (<projekt>/.pi/settings.json)
 skillbert disable <name> --project
-skillbert enable <name> --package   # skale-skills package filter
+skillbert enable <name> --package   # the filter of the package it comes from
 skillbert disable <name> --package
 skillbert why <name>        # which filter entry causes the status
 skillbert groups             # list skill groups (member counts, status)
-skillbert group enable <g>    # whole group on (one tree-glob)
+skillbert group enable <g>    # whole group on
 skillbert group disable <g>   # whole group off
 skillbert group enable <g> --uses N  # timed: auto-off after N days
 skillbert rank               # usage ranking
@@ -36,7 +36,7 @@ skillbert install <owner/repo> [--skill <s>] [--agent <a>] [--list]   # adopt a 
 skillbert share <name> [--agent <a>]   # symlink-share one skill/group into another agent's skills dir (unshare, shares likewise)
 skillbert sync [--agent <a>] [--dry-run]  # every skill pi loads into every agent (or one) it can't already see; stale shares go
 skillbert agents             # who reaches what of pi's skills, and what sync would do
-skillbert cleanup [--apply]  # sweep: dangling symlinks, stale patterns/counters, empty dirs
+skillbert cleanup [--apply]  # sweep: dangling symlinks, stale patterns/counters, empty dirs (folders with files are only reported)
 skillbert recommend list    # curated interesting skills
   recommend add <n> [--type s] [--cat c] [--why "..."]
   recommend trial <n> [--days N]          # sandbox a recommendation
@@ -51,7 +51,7 @@ A group is a **subdirectory of a skills dir without its own SKILL.md** (e.g. `~/
 
 **Timed groups** (`--uses N`): for "ab und wann dazuschalten" sets. One calendar day = one use; every skillbert run ticks the counter (`~/.skillbert/state.json`) and auto-disables the group at 0. No hook needed — self-healing on next run.
 
-**Trial sandbox** (`trial install <path> [--days N]`): newest hype skills land in `~/.agents/skills/.trial/`, enabled with auto-expiry. Expired trials are DELETED — no permanent clutter. `trial keep <name>` promotes a winner to permanent. `recommend` keeps a curated list of interesting skills/groups; `recommend trial <name>` sandboxes one. **Adoption** (`install <owner/repo>`): the explicit step after a verdict — runs the real `npx skills add -g` into `~/.agents/skills/`, registers the upstream for `update`; only on the user's explicit wish (trying ≠ adopting, see `references/sources.md`). It refuses to overwrite a skill that is already there under the same name. Upstream's security audit is advisory (a flagged skill installs with a warning) — read the `Security Risk Assessments` lines before `enable`.
+**Trial sandbox** (`trial install <path> [--days N]`): newest hype skills land in `~/.agents/skills/trial/`, enabled with auto-expiry. Expired trials are DELETED — no permanent clutter. `trial keep <name>` promotes a winner to permanent. `recommend` keeps a curated list of interesting skills/groups; `recommend trial <name>` sandboxes one. **Adoption** (`install <owner/repo>`): the explicit step after a verdict — runs the real `npx skills add -g` into `~/.agents/skills/`, registers the upstream for `update`; only on the user's explicit wish (trying ≠ adopting, see `references/sources.md`). It refuses to overwrite a skill that is already there under the same name. Upstream's security audit is advisory (a flagged skill installs with a warning) — read the `Security Risk Assessments` lines before `enable`.
 
 ## Agent shares
 
@@ -68,7 +68,7 @@ Agents: `claude-code` → `~/.claude/skills` (default), `codex`, `cursor`, `copi
 
 ## Must-haves
 
-`skillbert`, `web-search`, `fetch-url` are never disabled (script refuses).
+Keep `skillbert`, `web-search` and `fetch-url` on. That is a house rule: the script does not stop you.
 
 ## The three skill states (verified against pi source)
 
@@ -83,11 +83,11 @@ Agents: `claude-code` → `~/.claude/skills` (default), `codex`, `cursor`, `copi
 ## Gotchas
 
 - **Apply after change:** restart pi or `/reload` — settings.json is read at startup.
-- **Three scopes:** global (`~/.pi/agent/settings.json` skills[]), project (`<projekt>/.pi/settings.json`), package (skale-skills `packages[].skills`). One command per scope: no flag, `--project`, `--package`.
+- **Three scopes:** global (`~/.pi/agent/settings.json` skills[]), project (`<projekt>/.pi/settings.json`), package (`packages[].skills`). No flag = global, or the package when the skill comes only from there. A project can add a global skill, not switch one off.
 - **Plain-path entries:** `skills[]` entries without `!`/`+`/`-` are paths pi loads directly (e.g. `"../../.pi/skills"`), resolved relative to the settings file. `list` shows these as `:path` source.
 - **Package filter semantics differ:** plain patterns form an include-set (only listed skills load); global/project filters default to everything-on. skillbert writes the correct form per scope.
 - **Extensions & MCP servers** are NOT skills — those stay with `scripts/skill-filter.sh` in the skale-skills repo.
-- **`-` vs `!`:** `-path` matches exact paths only (no `**` globs); `!pattern` is the glob exclude. skillbert always writes the correct form.
+- **`+`/`-` vs `!`:** `+path` and `-path` match exact paths only (no `**` globs); `!pattern` is the glob exclude. Every switch is checked against these rules and fails loudly if another entry wins.
 - **Project trust:** project skills load only when pi trusts the project (`.pi/` resources require trust confirmation on first start).
 - **Three states, not two:** `disable-model-invocation: true` (frontmatter) ≠ disabled. The flag hides the skill from the system prompt but `/skill:name` still works; a `!` filter unloads it completely. See the state table above.
 

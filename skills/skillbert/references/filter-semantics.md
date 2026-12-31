@@ -1,4 +1,4 @@
-# Filter semantics (verified against pi package-manager.js)
+# Filter semantics (verified against pi 1.12.0, `package-manager.ts`)
 
 pi's `skills[]` array in settings.json controls enablement. Default: everything enabled.
 
@@ -45,5 +45,15 @@ if any -path matches     -> enabled = false   (final)
 
 - enable: `+skills/<name>`
 - disable: `!skills/<name>/**`
+
+- group enable: removes what blocks the group; a member a wider `!` still blocks gets its own
+  `+skills/<group>/<name>` (pi reads `+skills/<group>/**` as a literal path — it does nothing)
+- package skill: edits that package's `skills[]`, keeping the include-set where there is one
+
+Before writing, every older entry for exactly this skill is dropped, in any spelling. After it, the
+result is evaluated again; if another entry still wins, the command fails and names it.
+
+pi never looks into folders starting with a dot, and follows symlinks. `tests/skillbert/pi_parity.py`
+compares all of this with a real pi.
 
 Both forms work for all loose-skill sources. Removing an entry re-enables the default (enabled).

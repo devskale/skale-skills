@@ -26,7 +26,7 @@ from skillbert_lib.commands import (
     cmd_why,
     track_usage,
 )
-from skillbert_lib.core import DEFAULT_SHARE_AGENT, die, info
+from skillbert_lib.core import DEFAULT_SHARE_AGENT, die, info, positive_int
 from skillbert_lib.doctor import cmd_audit, cmd_doctor
 from skillbert_lib.groups import named_groups, tick_counters
 from skillbert_lib.parking import cmd_park
@@ -38,13 +38,13 @@ from skillbert_lib.sync import agents as cmd_agents, sync as cmd_sync
 USAGE = """usage: skillbert <command> [args]
 
   list [--json]                     all skills with state + token estimate
-  enable <name> [--project]         skill on (name may be group/name)
-  disable <name> [--project]        skill off
+  enable <name> [--project|--package]   skill on (name may be group/name)
+  disable <name> [--project|--package]  skill off
   why <name>                        why is this skill on/off/manual
   groups                            physical + named groups overview
   group add <name> <member...>      named group (members: skills or @group)
   group remove <name>               delete named group
-  group enable|disable <name>      whole group on/off (one tree-glob)
+  group enable|disable <name>      whole group on/off
     [--uses N]                      timed: auto-off after N days
   trial install <path> [--days N]   sandbox a skill, auto-removed at 0
   trial keep <name>                 promote trial → permanent
@@ -92,10 +92,13 @@ def main(argv: list[str]) -> None:
         info(n)
     if cmd == "list":
         cmd_list(json_out)
-    elif cmd == "enable" and rest:
-        cmd_enable(rest[0], "--project" in rest)
-    elif cmd == "disable" and rest:
-        cmd_disable(rest[0], "--project" in rest)
+    elif cmd in ("enable", "disable") and rest:
+        names = [a for a in rest if not a.startswith("--")]
+        unknown = [a for a in rest if a.startswith("--") and a not in ("--project", "--package")]
+        if len(names) != 1 or unknown or ("--project" in rest and "--package" in rest):
+            die(f"usage: {cmd} <name> [--project | --package]")
+        scope = "project" if "--project" in rest else "package" if "--package" in rest else None
+        (cmd_enable if cmd == "enable" else cmd_disable)(names[0], scope)
     elif cmd == "why" and rest:
         track_usage(rest[0])
         cmd_why(rest[0])
@@ -110,7 +113,7 @@ def main(argv: list[str]) -> None:
             uses = None
             for i, a in enumerate(rest):
                 if a == "--uses" and i + 1 < len(rest):
-                    uses = int(rest[i + 1])
+                    uses = positive_int(rest[i + 1], "--uses")
             name = rest[1]
             if name in named_groups():
                 cmd_named_enable(name, rest[0] == "enable", uses)
@@ -123,7 +126,7 @@ def main(argv: list[str]) -> None:
             days = 1
             for i, a in enumerate(rest):
                 if a == "--days" and i + 1 < len(rest):
-                    days = int(rest[i + 1])
+                    days = positive_int(rest[i + 1], "--days")
             cmd_trial(rest[1], days)
         elif rest[0] == "keep" and len(rest) >= 2:
             cmd_trial_keep(rest[1])

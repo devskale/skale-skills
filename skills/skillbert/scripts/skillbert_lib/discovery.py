@@ -1,10 +1,13 @@
 """skillbert discovery: scan skill dirs, find skills/groups, frontmatter."""
 from __future__ import annotations
 
+import json
+import os
 import re
 from pathlib import Path
 
 from .core import USER_AGENTS_SKILLS, USER_PI, USER_SETTINGS
+from .patterns import SKILL_FILE, covers
 
 FM_RE = re.compile(r"^---\s*\n(.*?)\n---\s*\n", re.DOTALL)
 
@@ -58,33 +61,120 @@ def scan_skill_sources() -> list[tuple[str, Path, Path]]:
     return out
 
 
-def discover_skills(base_dir: Path) -> dict[str, Path]:
-    """name -> SKILL.md path, recursive. Nested skills get group/name keys."""
-    skills_dir = base_dir / "skills"
-    if not skills_dir.is_dir():
-        return {}
-    out: dict[str, Path] = {}
-    for md in sorted(skills_dir.rglob("SKILL.md")):
-        rel = md.parent.relative_to(skills_dir)
-        out[str(rel)] = md  # "name" or "group/name"
+def walk_skills(root: Path) -> list[Path]:
+    """Every SKILL.md pi finds under a skills dir (collectSkillEntries): links are followed, dot
+    folders and node_modules skipped, and a folder with a SKILL.md is not searched any deeper."""
+    out: list[Path] = []
+
+    def walk(d: Path, above: frozenset[str]) -> None:
+        real = os.path.realpath(d)
+        if real in above:
+            return  # a link back to a parent
+        if (d / SKILL_FILE).is_file():
+            out.append(d / SKILL_FILE)
+            return
+        try:
+            children = sorted(d.iterdir())
+        except OSError:
+            return  # loud-ok: unreadable folder, pi skips it too
+        for c in children:
+            if not c.name.startswith(".") and c.name != "node_modules" and c.is_dir():
+                walk(c, above | {real})
+
+    walk(root, frozenset())
     return out
 
 
-def discover_groups(base_dir: Path) -> dict[str, list[str]]:
-    """group name -> member skill keys (subdirs of skills/ without own SKILL.md)."""
+def loose_files(base_dir: Path) -> list[Path]:
+    """Single-file skills (`<name>.md`). Not listed, but filters may address them."""
+    root = base_dir / "skills"
+    return [p for p in root.rglob("*.md") if p.name != SKILL_FILE] if root.is_dir() else []
+
+
+def discover_skills(base_dir: Path) -> dict[str, Path]:
+    """name -> SKILL.md path. Nested skills get group/name keys."""
     skills_dir = base_dir / "skills"
-    if not skills_dir.is_dir():
-        return {}
+    return {md.parent.relative_to(skills_dir).as_posix(): md
+            for md in walk_skills(skills_dir) if md.parent != skills_dir}
+
+
+def discover_groups(base_dir: Path) -> dict[str, list[str]]:
+    """group name -> full member keys (`group/name`). A group is a subdir without own SKILL.md."""
     out: dict[str, list[str]] = {}
-    for d in sorted(skills_dir.iterdir()):
-        if not d.is_dir() or d.name.startswith("."):
+    for key in discover_skills(base_dir):
+        if "/" in key:
+            out.setdefault(key.split("/")[0], []).append(key)
+    return out
+
+
+# ── packages ────────────────────────────────────────────────────────────────
+
+def package_root(source: str) -> Path | None:
+    """Where pi installed a package: git clone, npm module or local folder. None when absent."""
+    if source.startswith("npm:"):
+        spec = source.removeprefix("npm:")
+        at = spec.find("@", 1)
+        root = USER_PI / "npm" / "node_modules" / (spec[:at] if at > 0 else spec)
+    elif source.startswith((".", "/", "~")):
+        root = USER_PI / os.path.expanduser(source)
+    else:
+        spec = re.sub(r"^(git:)?((https?|ssh|git)://)?([^@/]+@)?", "", source)
+        spec = re.sub(r"[@#][^/]*$", "", spec).replace(":", "/", 1).removesuffix(".git")
+        if "/" not in spec:
+            return None
+        root = USER_PI / "git" / spec
+    return root if root.is_dir() else None
+
+
+def _package_skills(root: Path, filtered: bool) -> dict[str, Path]:
+    """name -> SKILL.md of one package: its `pi.skills` manifest entries, else `skills/`.
+    An unfiltered package whose manifest names other resources only brings no skills."""
+    try:
+        manifest = json.loads((root / "package.json").read_text(encoding="utf-8")).get("pi")
+    except (OSError, ValueError, AttributeError):
+        manifest = None  # loud-ok: no (readable) manifest = the convention dir
+    entries = manifest.get("skills") if isinstance(manifest, dict) else None
+    entries = [e for e in entries if isinstance(e, str)] if isinstance(entries, list) else []
+    if not entries:
+        declares = isinstance(manifest, dict) and any(
+            k in manifest for k in ("extensions", "skills", "prompts", "themes"))
+        return {} if declares and not filtered else discover_skills(root)
+    out: dict[str, Path] = {}
+    for entry in entries:
+        if entry[:1] in ("!", "+", "-"):
             continue
-        if (d / "SKILL.md").exists():
+        dirs = sorted(root.glob(entry)) if any(c in entry for c in "*?") else [root / entry]
+        for d in dirs:
+            d = Path(os.path.normpath(d.parent if d.name == SKILL_FILE else d))
+            for md in walk_skills(d):
+                key = md.parent.name if md.parent == d else md.parent.relative_to(d).as_posix()
+                out.setdefault(key, md)
+
+    def kept(md: Path) -> bool:
+        state = True
+        for prefix, on in (("!", False), ("+", True), ("-", False)):
+            if any(e.startswith(prefix) and covers(e, md, root) for e in entries):
+                state = on
+        return state
+
+    return {k: md for k, md in out.items() if kept(md)}
+
+
+def scan_packages(settings: dict) -> list[dict]:
+    """Installed packages that bring skills, with or without a skills[] filter.
+    [{source, root, patterns (None = no filter), autoload, skills}]"""
+    out: list[dict] = []
+    for x in settings.get("packages", []):
+        entry = {"source": x} if isinstance(x, str) else x
+        if not isinstance(entry, dict):
             continue
-        # members are the skills INSIDE this group subdir; keys relative to it
-        members = [str(md.parent.relative_to(d)) for md in sorted(d.rglob("SKILL.md"))]
-        if members:
-            out[d.name] = members
+        root = package_root(entry.get("source", ""))
+        skills = _package_skills(root, x is entry) if root else {}
+        if skills:
+            patterns = entry.get("skills")
+            out.append({"source": entry["source"], "root": root, "skills": skills,
+                        "patterns": patterns if isinstance(patterns, list) else None,
+                        "autoload": entry.get("autoload") is not False})
     return out
 
 
@@ -117,12 +207,13 @@ def skill_tokens(skill_md: Path) -> int:
 
 
 def skills_from_plain_paths(settings_path: Path, settings: dict) -> dict[str, Path]:
-    """Plain-path entries in skills[] (no /, no prefix): pi loads them like --skill."""
+    """Skills loaded through plain-path entries of a settings file (relative to its folder)."""
     out: dict[str, Path] = {}
     for e in settings.get("skills", []):
-        if "/" in e or e.startswith(("!", "+", "-")):
+        if not isinstance(e, str) or e[:1] in ("!", "+", "-") or "*" in e or "?" in e:
             continue
-        base = (settings_path.parent / e).resolve() if not e.startswith("/") else Path(e)
-        if (base / "SKILL.md").is_file():
-            out[base.name] = base / "SKILL.md"
+        d = Path(os.path.normpath(settings_path.parent / os.path.expanduser(e)))
+        d = d.parent if d.name == SKILL_FILE else d
+        for md in walk_skills(d):
+            out.setdefault(md.parent.name if md.parent == d else md.parent.relative_to(d).as_posix(), md)
     return out

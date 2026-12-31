@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from .commands import cmd_group, cmd_trial
-from .core import die, load_state, save_state
+from .core import die, load_state, positive_int, save_state
 
 # ── recommend (curated list) ─────────────────────────────────────────────────
 
@@ -58,7 +58,7 @@ def cmd_recommend(rest: list[str]) -> None:
         days = 3
         for i, a in enumerate(rest):
             if a == "--days" and i + 1 < len(rest):
-                days = int(rest[i + 1])
+                days = positive_int(rest[i + 1], "--days")
         rec = next((r for r in recs if r["name"] == name), None)
         if rec is None:
             die(f"not recommended: {name} (add it first: recommend add)")

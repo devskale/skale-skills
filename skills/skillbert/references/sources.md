@@ -111,8 +111,5 @@ its README, which is silent on both):
   `Security Risk Assessments`, but `-y` skips the only gate (`confirmProceed` returns at once) —
   a flagged skill installs with a warning. `install` says so after every run.
 
-**Pi packages of other repos are invisible to skillbert.** `scan_packages` only evaluates
-`packages[]` entries that are dicts with a `skills` filter, and only finds skills under
-`<package>/skills/`. `pi install git:owner/repo` writes a plain string entry — pi loads the
-package's skills, `skillbert list` does not show them. Install such skills individually with
-`skillbert install owner/repo` (verified 2026-12-14 with `devskale/apisniffer`).
+**Pi packages of other repos** are listed with or without a `skills` filter (since 0.6.0), from
+their `pi.skills` manifest or `skills/`. `disable <name>` writes the filter of that package.

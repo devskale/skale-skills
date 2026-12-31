@@ -21,11 +21,10 @@ def skill_source_info(name: str) -> dict:
     """Classify how a skill/group can be updated.
     Tier 1 (structure): symlinks and the package dir are deterministic;
     registered upstreams come from state.json or KNOWN_UPSTREAMS."""
-    from .core import scan_packages
-    from .discovery import scan_skill_sources
-    # package skill? (exists in any package clone with a skills[] filter)
+    from .discovery import scan_packages, scan_skill_sources
+    # package skill?
     for pkg in scan_packages(load_settings(USER_SETTINGS)):
-        if (pkg["skills_dir"] / name / "SKILL.md").is_file():
+        if name in pkg["skills"]:
             return {"name": name, "source": "package", "update": "pi update --extensions",
                     "detail": pkg["source"]}
     # registered upstream (state.json 'upstreams' beats KNOWN_UPSTREAMS)
@@ -45,8 +44,7 @@ def skill_source_info(name: str) -> dict:
 
 def cmd_sources() -> None:
     """List every skill/group with its update path."""
-    from .core import scan_packages
-    from .discovery import discover_groups, scan_skill_sources
+    from .discovery import discover_groups, scan_packages, scan_skill_sources
     seen: list[str] = []
     for _l, base, _sp in scan_skill_sources():
         for g in discover_groups(base):
@@ -55,12 +53,10 @@ def cmd_sources() -> None:
         sd = base / "skills"
         if sd.is_dir():
             for child in sorted(sd.iterdir()):
-                if child.is_dir() and child.name not in seen:
+                if child.is_dir() and not child.name.startswith(".") and child.name not in seen:
                     seen.append(child.name)
     for pkg in scan_packages(load_settings(USER_SETTINGS)):
-        for child in sorted(pkg["skills_dir"].iterdir()):
-            if child.is_dir() and child.name not in seen:
-                seen.append(child.name)
+        seen += [name for name in pkg["skills"] if name not in seen]
     print(f"{'NAME':<28} {'SOURCE':<9} UPDATE")
     for name in seen:
         i = skill_source_info(name)
@@ -68,20 +64,28 @@ def cmd_sources() -> None:
 
 
 def cmd_update(name: str) -> None:
-    """Update one skill/group via its update path (see skill_source_info)."""
+    """Update one skill/group via its update path (see skill_source_info). Exits 1 on failure."""
     import subprocess
+
+    def run(cmd: list[str]) -> subprocess.CompletedProcess[str]:
+        try:
+            return subprocess.run(cmd, capture_output=True, text=True, check=False)
+        except FileNotFoundError:
+            die(f"{cmd[0]} not found on PATH")
+            raise  # unreachable: die() exits
     info = skill_source_info(name)
     src = info["source"]
     if src == "package":
         print("updating package (all package skills): pi update --extensions")
-        r = subprocess.run(["pi", "update", "--extensions"], capture_output=True, text=True, check=False)
-        print(r.stdout or r.stderr)
+        r = run(["pi", "update", "--extensions"])
+        print(((r.stdout or "") + (r.stderr or "")).strip() or "(no output)")
+        if r.returncode != 0:
+            die(f"pi update --extensions failed (exit {r.returncode})")
         return
     if src == "upstream":
         url = info["detail"]
         print(f"updating {name} from {url} via npx skills")
-        r = subprocess.run(["npx", "-y", "skills@latest", "update", name],
-                            capture_output=True, text=True, check=False)
+        r = run(["npx", "-y", "skills@latest", "update", name])
         out = (r.stdout or "") + (r.stderr or "")
         print(out.strip() or "(no output)")
         # npx skills exits 0 even when it finds nothing — detect the no-op case
@@ -89,6 +93,7 @@ def cmd_update(name: str) -> None:
             print("hint: npx skills update found nothing — the group was moved from its install layout;")
             print(f"      fresh install instead:  npx skills add {url}")
             print(f"      then re-group:           skillbert group enable {name}")
+            die(f"{name} was not updated")
         return
     die(f"no update path for {name} ({src}: {info['update']})")
 
@@ -232,7 +237,7 @@ def cmd_install(source: str, skill: str | None = None, agents: str | None = None
             return subprocess.run(args, capture_output=True, text=True, check=False)
         except FileNotFoundError:
             die("npx not found — install Node, or `skillbert trial install <path>` with a local clone")
-            raise AssertionError  # unreachable: die() exits
+            raise  # unreachable: die() exits
 
     def output_of(r: subprocess.CompletedProcess[str]) -> str:
         return ((r.stdout or "") + (r.stderr or "")).strip()

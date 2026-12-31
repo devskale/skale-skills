@@ -1,5 +1,20 @@
 ## Unreleased
 
+### skillbert 0.6.0 — `cleanup` löscht nichts Fremdes mehr, Schalter wirken nachweislich
+- `cleanup --apply` entfernt nur noch wirklich leere Ordner; Ordner mit Dateien werden gemeldet.
+  Wildcard-Filter und die Zähler von Gruppen mit `--uses N` bleiben erhalten.
+- Eine beschädigte `state.json` wird beiseitegelegt und gemeldet statt überschrieben; Schreiben ist atomar.
+- Filter werden wie in pi 1.12.0 ausgewertet: Wildcards, bloße Namen, `+`/`-` nur exakt, Symlinks,
+  keine Punkt-Ordner, Pakete auch ohne Filter und mit Manifest.
+- `trial` legt Skills in `~/.agents/skills/trial/` ab. In `.trial/` hat pi sie nie geladen.
+- `enable`/`disable` räumen alte Einträge in jeder Schreibweise weg, prüfen das Ergebnis und scheitern
+  laut, wenn ein anderer Eintrag gewinnt. `--package` und `group … --project` wirken jetzt.
+- `park` lässt verlinkte Ordner außerhalb der Skill-Verzeichnisse stehen, `unpark` nennt den echten
+  Status, `update` endet bei Fehlern mit Exit 1, falsche Argumente geben eine klare Meldung.
+- `install.bat`: Der Bash-Launcher zeigt auf den Skill-Ordner statt eine Kopie zu sein (unter Windows
+  nicht getestet).
+- Tests: Regressionen für alle Punkte und `pi_parity.py`, der `skillbert list` mit einem echten pi vergleicht.
+
 ### skillbert 0.5.6 — Registry: z-code rein, gemini-cli raus
 - `z-code` (ZCode-App) → `~/.zcode/skills`; liest danach selbst `~/.agents/skills`, Namen aus dem
   ersten Ordner gewinnen (`collectUserSkillCandidates` im App-Code, 4.2.3). `disable-model-invocation`

@@ -1,6 +1,7 @@
 """skillbert cleanup: best-of-class cleanup sweep."""
 from __future__ import annotations
 
+import os
 from pathlib import Path
 
 from .core import (
@@ -8,23 +9,38 @@ from .core import (
     USER_AGENTS_SKILLS,
     USER_PI_SKILLS,
     USER_SETTINGS,
-    filter_entries,
     load_settings,
     load_state,
     save_settings,
     save_state,
 )
 from .discovery import parse_frontmatter
-from .status import collect_rows, pattern_matches
+from .status import collect_rows, unused_entries
+
+
+def _files_in(folder: Path) -> list[str]:
+    """Everything in a folder that is not itself a folder (links count), .DS_Store aside."""
+    return [f for _root, dirs, files in os.walk(folder)
+            for f in [*files, *(d for d in dirs if (Path(_root) / d).is_symlink())]
+            if f != ".DS_Store"]
+
+
+def _remove_empty(folder: Path) -> None:
+    """Remove a folder tree that holds no files. rmdir refuses anything that appeared since."""
+    for root, _dirs, files in os.walk(folder, topdown=False):
+        for f in files:
+            if f == ".DS_Store":
+                (Path(root) / f).unlink()
+        Path(root).rmdir()
 
 # ── cleanup ─────────────────────────────────────────────────────────────────
 
 def cmd_cleanup(apply: bool = False) -> None:
     """Best-of-class cleanup sweep. Finds and (with --apply) fixes:
     1. dangling symlinks in skill dirs (broken by moves/migrations) → remove
-    2. stale patterns in settings.json skills[] (cover nothing) → remove
+    2. stale patterns in settings.json skills[] (cover nothing) → remove; wildcards → report
     3. stale counters in state file (group/skill gone) → remove
-    4. empty skill dirs (no SKILL.md, no members, not a group) → remove
+    4. empty skill dirs → remove; dirs with files but without a skill → report
     5. duplicate skills across sources (same name, both reachable) → report
     6. broken frontmatter (missing description) → report
     Safety: never touches ON/MANUAL skills; removals only with --apply."""
@@ -39,25 +55,33 @@ def cmd_cleanup(apply: bool = False) -> None:
                 kind = share_dirs.get(d, "dangling-symlink")
                 findings.append((kind, str(child), True))
     # 2. stale patterns
-    data = load_settings(USER_SETTINGS)
-    entries = filter_entries(data)
     rows = collect_rows()
     known = {r["skill"] for r in rows}
-    stale = [e for e in entries if e.startswith(("+", "-", "!")) and not any(pattern_matches(k, e) for k in known)]
-    for e in stale:
-        findings.append(("stale-pattern", e, True))
+    stale, wildcards = unused_entries(rows)
+    findings += [("stale-pattern", e, True) for e in stale]
+    findings += [("unused-wildcard", e, False) for e in wildcards]
     # 3. stale counters
     state = load_state()
-    for g in list(state.get("counters", {})):
-        if g not in known and not g.startswith(".trial/"):
+    for g, c in state.get("counters", {}).items():
+        if c.get("trial"):
+            alive = any(Path(p).exists() for p in c.get("paths", []))
+        elif c.get("members"):
+            alive = any(m in known for m in c["members"])
+        else:
+            alive = any(k.startswith(g + "/") for k in known)
+        if not alive:
             findings.append(("stale-counter", g, True))
     # 4. empty skill dirs (not groups, no SKILL.md, no members)
     for d in (USER_PI_SKILLS, USER_AGENTS_SKILLS):
         if not d.is_dir():
             continue
         for child in sorted(d.iterdir()):
-            if child.is_dir() and not child.is_symlink() and not child.name.startswith(".") and not (child / "SKILL.md").exists() and not list(child.rglob("SKILL.md")):
-                findings.append(("empty-dir", str(child), True))
+            if not child.is_dir() or child.is_symlink() or child.name.startswith("."):
+                continue
+            if any(Path(r["path"]).is_relative_to(child) for r in rows):
+                continue
+            has_files = bool(_files_in(child))
+            findings.append(("no-skill-inside" if has_files else "empty-dir", str(child), not has_files))
     # 5. duplicates (report only)
     by_base: dict[str, list[str]] = {}
     for r in rows:
@@ -90,17 +114,17 @@ def cmd_cleanup(apply: bool = False) -> None:
             Path(detail).unlink()
             n += 1
         elif kind == "stale-pattern":
+            data = load_settings(USER_SETTINGS)
             data["skills"] = [e for e in data["skills"] if e != detail]
+            save_settings(USER_SETTINGS, data)
             n += 1
         elif kind == "stale-counter":
             state.get("counters", {}).pop(detail, None)
+            save_state(state)
             n += 1
         elif kind == "empty-dir":
-            import shutil
-            shutil.rmtree(detail)
+            _remove_empty(Path(detail))
             n += 1
-    save_settings(USER_SETTINGS, data)
-    save_state(state)
     print(f"\nfixed {n} finding(s)")
 
 

@@ -2,7 +2,10 @@
 from __future__ import annotations
 
 import json
+import os
+import shutil
 import sys
+import time
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -14,39 +17,13 @@ USER_AGENTS = HOME / ".agents"                # baseDir for ~/.agents/skills
 USER_AGENTS_SKILLS = USER_AGENTS / "skills"   # the skills dir itself
 
 
-def scan_packages(settings: dict) -> list[dict]:
-    """All packages with a skills[] filter, from settings.json packages[].
-    Generic: works for any package source, not just skale-skills.
-    Returns [{source, skills_dir, patterns}] — the skills_dir is derived
-    from the source (pi installs git: packages under ~/.pi/agent/git/…)."""
-    out: list[dict] = []
-    for x in settings.get("packages", []):
-        if not isinstance(x, dict) or "skills" not in x:
-            continue
-        src = x.get("source", "")
-        skills_dir = package_skills_dir(src)
-        if skills_dir is not None:
-            out.append({"source": src, "skills_dir": skills_dir, "patterns": x["skills"]})
-    return out
-
-
-def package_skills_dir(source: str) -> Path | None:
-    """Derive the local skills dir for a package source (mirrors pi install layout).
-    git:github.com/user/repo → ~/.pi/agent/git/github.com/user/repo/skills"""
-    if not source:
-        return None
-    spec = source.removeprefix("git:")
-    if spec.startswith(("http", "ssh:")):
-        spec = spec.split("://", 1)[-1].split(":", 1)[-1].lstrip("/")
-    spec = spec.removesuffix(".git")
-    if "/" not in spec:
-        return None  # npm:… and bare names carry no skills dir we know of
-    cand = USER_PI / "git" / Path(spec)
-    return cand / "skills" if (cand / "skills").is_dir() else None
 STATE_DIR = HOME / ".skillbert"                     # skillbert's own home (not pi's)
 STATE_FILE = STATE_DIR / "state.json"             # named groups, timed counters, usage, trials, recommendations
 PARKING_DIR = STATE_DIR / "parking"                # parked skills: physically away from pi's sight
-TRIAL_DIR = HOME / ".agents" / "skills" / ".trial"  # sandbox: expired trials are DELETED
+# Sandbox: expired trials are DELETED. Up to 0.5.7 this was `.trial` — pi skips dot folders, so
+# those trials never loaded. The old dir is still honored for keep and expiry.
+TRIAL_DIR = USER_AGENTS_SKILLS / "trial"
+LEGACY_TRIAL_DIR = USER_AGENTS_SKILLS / ".trial"
 
 @dataclass(frozen=True)
 class AgentSkills:
@@ -91,48 +68,63 @@ def info(msg: str) -> None:
     print(f"skillbert: {msg}", file=sys.stderr)
 
 
+def positive_int(value: str, flag: str) -> int:
+    """`value` as a whole number of at least 1, or a clear error naming the flag."""
+    if not value.isdecimal() or int(value) < 1:
+        die(f"{flag} needs a whole number of at least 1, got: {value}")
+    return int(value)
+
+
+def write_json(path: Path, data: dict) -> None:
+    """Replace a JSON file in one step: a crash leaves the old file, never half of the new one.
+    A symlinked file (dotfiles repo) keeps its link."""
+    target = Path(os.path.realpath(path))
+    target.parent.mkdir(parents=True, exist_ok=True)
+    tmp = target.with_name(f"{target.name}.{os.getpid()}.tmp")
+    tmp.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    if target.exists():
+        shutil.copymode(target, tmp)
+    os.replace(tmp, target)
+
+
 def load_settings(path: Path) -> dict:
     if not path.exists():
         return {}
     try:
-        return json.loads(path.read_text(encoding="utf-8"))
+        data = json.loads(path.read_text(encoding="utf-8"))
     except json.JSONDecodeError as e:
         die(f"invalid JSON in {path}: {e}")
+    if not isinstance(data, dict):
+        die(f"{path} is not a JSON object")
+    return data
 
 
 def save_settings(path: Path, data: dict) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    write_json(path, data)
 
 
 def filter_entries(settings: dict) -> list[str]:
     v = settings.get("skills", [])
-    return v if isinstance(v, list) else []
-
-
-def set_pattern(path: Path, name: str, pattern: str) -> None:
-    """Replace all patterns touching <name> with exactly <pattern>.
-    The ONE place where pattern exchange happens (was 5x duplicated)."""
-    data = load_settings(path)
-    entries = filter_entries(data)
-    def strip(e: str) -> str:
-        return e[1:] if e[:1] in "+-!" else e
-    forms = {f"skills/{name}", f"skills/{name}/**"}
-    entries = [e for e in entries if strip(e) not in forms]
-    entries.append(pattern)
-    data["skills"] = entries
-    save_settings(path, data)
+    return [e for e in v if isinstance(e, str)] if isinstance(v, list) else []
 
 
 def load_state() -> dict:
+    """skillbert's own state. A damaged file is set aside, never overwritten."""
     if not STATE_FILE.exists():
         return {"counters": {}}
     try:
-        return json.loads(STATE_FILE.read_text(encoding="utf-8"))
-    except json.JSONDecodeError:
-        return {"counters": {}}
+        state = json.loads(STATE_FILE.read_text(encoding="utf-8"))
+        if isinstance(state, dict):
+            return state
+        problem = "not a JSON object"
+    except (json.JSONDecodeError, UnicodeDecodeError) as e:
+        problem = str(e)
+    aside = STATE_FILE.with_name(f"state.json.damaged-{time.strftime('%Y%m%d-%H%M%S')}")
+    os.replace(STATE_FILE, aside)
+    info(f"warning: {STATE_FILE} is damaged ({problem}) — kept as {aside.name}, starting empty. "
+         "Named groups, timers and upstreams are in there")
+    return {"counters": {}}
 
 
 def save_state(state: dict) -> None:
-    STATE_DIR.mkdir(parents=True, exist_ok=True)
-    STATE_FILE.write_text(json.dumps(state, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    write_json(STATE_FILE, state)

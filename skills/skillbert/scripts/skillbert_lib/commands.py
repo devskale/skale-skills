@@ -6,44 +6,21 @@ from datetime import date
 from pathlib import Path
 
 from .core import (
+    LEGACY_TRIAL_DIR,
     TRIAL_DIR,
-    USER_SETTINGS,
+    USER_AGENTS_SKILLS,
     die,
-    filter_entries,
-    load_settings,
     load_state,
-    save_settings,
     save_state,
-    set_pattern,
 )
-from .discovery import discover_skills, scan_skill_dirs
-from .groups import (
-    apply_group_pattern,
-    apply_member_patterns,
-    is_group,
-    named_groups,
-    resolve_members,
-)
+from .discovery import scan_skill_dirs
+from .groups import is_group, named_groups, resolve_members
 from .status import collect_rows
-
-
-def target_settings(project: bool) -> tuple[Path, str]:
-    from .discovery import project_pi_dir
-    if project:
-        pp = project_pi_dir()
-        if pp is None:
-            die("no project .pi/ directory found (not inside a repo with .pi/)")
-        return pp / "settings.json", "project"
-    return USER_SETTINGS, "global"
+from .switch import forget, switch, switch_group
 
 
 def skill_exists_somewhere(name: str) -> bool:
-    for _label, base in scan_skill_dirs():
-        if name in discover_skills(base):
-            return True
-    from .core import scan_packages
-    return any((pkg["skills_dir"] / name / "SKILL.md").is_file()
-               for pkg in scan_packages(load_settings(USER_SETTINGS)))
+    return any(r["skill"] == name for r in collect_rows())
 
 
 # ── list ────────────────────────────────────────────────────────────────────
@@ -51,7 +28,7 @@ def skill_exists_somewhere(name: str) -> bool:
 def cmd_list(as_json: bool = False) -> None:
     rows = collect_rows()
     if as_json:
-        print(json.dumps([{**r, "path": str(r["path"])} for r in rows], indent=2))
+        print(json.dumps([{**{k: v for k, v in r.items() if k not in ("base", "settings")}, "path": str(r["path"])} for r in rows], indent=2))
         return
     enabled = [r for r in rows if r["enabled"] and r["scope"] != "package"]
     disabled = [r for r in rows if r["enabled"] is False and r["scope"] != "package"]
@@ -77,21 +54,13 @@ def cmd_list(as_json: bool = False) -> None:
 
 # ── enable / disable / why ──────────────────────────────────────────────────
 
-def cmd_enable(name: str, project: bool = False) -> None:
-    if not skill_exists_somewhere(name):
-        die(f"unknown skill: {name} (skillbert only writes patterns for skills that exist)")
-    path, scope = target_settings(project)
-    set_pattern(path, name, f"+skills/{name}")
-    print(f"enabled {name} ({scope}: {path})")
+def cmd_enable(name: str, scope: str | None = None) -> None:
+    print(f"enabled {name} ({switch([name], True, scope)})")
     print("restart pi (or /reload) to apply")
 
 
-def cmd_disable(name: str, project: bool = False) -> None:
-    if not skill_exists_somewhere(name):
-        die(f"unknown skill: {name}")
-    path, scope = target_settings(project)
-    set_pattern(path, name, f"!skills/{name}/**")
-    print(f"disabled {name} ({scope}: {path})")
+def cmd_disable(name: str, scope: str | None = None) -> None:
+    print(f"disabled {name} ({switch([name], False, scope)})")
     print("restart pi (or /reload) to apply")
 
 
@@ -120,7 +89,8 @@ def cmd_groups() -> None:
             print(f"  {g:<28} {len(members)} skills, {enabled} enabled  [{label}]")
     if ng:
         print("named groups (config = membership):")
-        for g, members in ng.items():
+        for g in ng:
+            members = resolve_members(g)
             enabled = sum(1 for m in members if by_skill.get(m, {}).get("enabled"))
             print(f"  {g:<28} {len(members)} members, {enabled} enabled")
 
@@ -129,32 +99,46 @@ def cmd_group(name: str, enable: bool, project: bool = False, uses: int | None =
     grp = is_group(name)
     if grp is None:
         die(f"unknown group: {name} (a group is a subdir of skills/ without its own SKILL.md)")
+    if uses is not None and not enable:
+        die("--uses only makes sense with enable")
+    if uses is not None and project:
+        die("--uses only supports global scope")
+    patterns = switch_group(grp, enable, project)
+    timed = ""
+    state = load_state()
     if uses is not None:
-        if not enable:
-            die("--uses only makes sense with enable")
-        if project:
-            die("--uses only supports global scope")
-        apply_group_pattern(grp, True)
-        state = load_state()
         state.setdefault("counters", {})[grp] = {"remaining": uses, "last": date.today().isoformat()}
         save_state(state)
-        print(f"enabled group {grp} (global, timed): +skills/{grp}/** — auto-off after {uses} more day(s)")
-        print("restart pi (or /reload) to apply")
-        return
-    apply_group_pattern(grp, enable)
-    verb = "enabled" if enable else "disabled"
-    print(f"{verb} group {grp}: {'+' if enable else '!'}skills/{grp}/**")
+        timed = f" — auto-off after {uses} more day(s)"
+    elif not project and state.get("counters", {}).pop(grp, None):
+        save_state(state)  # an explicit switch replaces a running timer
+    print(f"{'enabled' if enable else 'disabled'} group {grp}: {patterns}{timed}")
     print("restart pi (or /reload) to apply")
+
+
+def _reaches(name: str, members: list[str], groups: dict[str, list[str]]) -> bool:
+    """Whether the @references in `members` lead back to `name`."""
+    todo, seen = [m[1:] for m in members if m.startswith("@")], set()
+    while todo:
+        g = todo.pop()
+        if g == name:
+            return True
+        if g not in seen:
+            seen.add(g)
+            todo += [m[1:] for m in groups.get(g, []) if m.startswith("@")]
+    return False
 
 
 def cmd_named_group(name: str, members: list[str]) -> None:
     for m in members:
         if m.startswith("@"):
-            if not resolve_members(m[1:]):
+            if m[1:] == name or not resolve_members(m[1:]):
                 die(f"unknown group reference: {m}")
         elif not skill_exists_somewhere(m):
             die(f"unknown skill: {m}")
     state = load_state()
+    if _reaches(name, members, state.get("named_groups", {})):
+        die(f"{name} would contain itself")
     state.setdefault("named_groups", {})[name] = members
     save_state(state)
     print(f"named group {name}: {len(members)} member(s) saved")
@@ -166,6 +150,7 @@ def cmd_named_remove(name: str) -> None:
     if name not in ng:
         die(f"unknown named group: {name}")
     del ng[name]
+    state.get("counters", {}).pop(name, None)
     save_state(state)
     print(f"named group {name} removed")
 
@@ -174,7 +159,9 @@ def cmd_named_enable(name: str, enable: bool, uses: int | None = None) -> None:
     members = resolve_members(name)
     if not members:
         die(f"unknown group: {name}")
-    apply_member_patterns(members, enable)
+    if uses is not None and not enable:
+        die("--uses only makes sense with enable")
+    switch(members, enable)
     verb = "enabled" if enable else "disabled"
     suffix = f" — auto-off after {uses} more day(s)" if uses else ""
     print(f"{verb} named group {name} ({len(members)} members){suffix}")
@@ -199,34 +186,33 @@ def cmd_trial(source: str, days: int = 1) -> None:
     if dest.exists():
         die(f"trial skill already exists: {dest}")
     shutil.copytree(src, dest)
-    data = load_settings(USER_SETTINGS)
-    entries = filter_entries(data)
-    entries.append(f"+skills/.trial/{src.name}")
-    data["skills"] = entries
-    save_settings(USER_SETTINGS, data)
+    key = f"{TRIAL_DIR.name}/{src.name}"
     state = load_state()
-    state.setdefault("counters", {})[f".trial/{src.name}"] = {
+    state.setdefault("counters", {})[key] = {
         "remaining": days, "last": date.today().isoformat(), "trial": True,
         "paths": [str(dest)],
     }
     save_state(state)
+    switch([key], True)
     print(f"trial installed: {src.name} → {dest} (auto-removed after {days} day(s))")
     print("restart pi (or /reload) to apply")
 
 
 def cmd_trial_keep(name: str) -> None:
     import shutil
-    src = TRIAL_DIR / name
-    if not (src / "SKILL.md").is_file():
+    src = next((d / name for d in (TRIAL_DIR, LEGACY_TRIAL_DIR) if (d / name / "SKILL.md").is_file()), None)
+    if src is None:
         die(f"no such trial skill: {name}")
-    dest = Path.home() / ".agents" / "skills" / name
+    key = f"{src.parent.name}/{name}"
+    dest = USER_AGENTS_SKILLS / name
     if dest.exists():
         die(f"target already exists: {dest}")
     shutil.move(str(src), str(dest))
-    set_pattern(USER_SETTINGS, f".trial/{name}", f"+skills/{name}")
     state = load_state()
-    state.get("counters", {}).pop(f".trial/{name}", None)
+    state.get("counters", {}).pop(key, None)
     save_state(state)
+    forget(key)
+    switch([name], True)
     print(f"trial kept: {name} → {dest} (permanent, enabled)")
     print("restart pi (or /reload) to apply")
 
