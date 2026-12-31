@@ -59,13 +59,13 @@ def order(env=None, avail=ALL, **options):
 
 
 for name, got, want in (
-    ("web", order(), ["exa", "brave", "tavily", "duck", "searxng"]),
+    ("web", order(), ["duck", "exa", "brave", "tavily", "searxng"]),
     ("images", order(categories="images"), ["brave", "searxng"]),
-    ("filetype", order(filetype="pdf")[:2], ["brave", "duck"]),
+    ("filetype", order(filetype="pdf")[:2], ["duck", "brave"]),
     ("--backend", order(backend="auto")[:1], ["duck"]),
     ("--engines", order(engines="google"), ["searxng"]),
     ("forced", order(tavily=True), ["tavily"]),
-    ("env var beats credgoo", order(env={"duck": True})[:1], ["duck"]),
+    ("env var beats credgoo", order(env={"brave": True})[:1], ["brave"]),
     ("nothing configured", order(avail={"searxng": True}), ["searxng"]),
 ):
     check(f"order: {name}", got == want)
@@ -196,7 +196,7 @@ check("searxng gets the page", "pageno=2" in sx[0][0])
 out = cli("q", "--brave", "--categories", "images", "--max", "5", "--page", "2", "--json")[1]
 check("brave images: page 2 starts after page 1", json.loads(out)[0]["title"] == "T5")
 check("page out of range is an error", cli("q", "--tavily", "--page", "3")[0] == 1)
-check("page out of range: auto-detect moves on", cli("q", "--page", "11", "--json")[0] == 0 and len(http) == 1 and "d/search" in http[0][0])
+check("page out of range: auto-detect moves on", cli("q", "--categories", "images", "--page", "11")[0] == 0 and not http and sx)
 
 # options are applied or named
 cli("q", "--searxng", "--timelimit", "d")
@@ -225,9 +225,23 @@ check("brave: no markup in the text", "a b & c" in cli("q", "--brave")[1])
 sx_payload.insert(0, {"title": "Icon", "url": "https://i/i.svg", "engine": "devicons"})
 out = cli("cat", "--searxng", "--categories", "image")[1]
 check("images: image URL shown, icons left out", "Image: https://img/x.png" in out and "Icon" not in out)
+check("no image line outside the image search", "Image:" not in cli("cat", "--searxng")[1])
 check("icon engines on request", "Icon" in cli("cat", "--searxng", "--categories", "images", "--engines", "devicons")[1])
 
 # outages: the next backend answers, every failure names its origin, no key in the output
+api_down = "://d/"
+rc, out, err = cli("q", "-v")
+check("own API down: exa answers, loudly", rc == 0 and "exa.ai" in http[-1][0]
+      and "Duck API request failed" in err and "falling back to exa" in err)
+api_down, kept = "", api_rows
+api_rows = []
+rc, out, err = cli("q")
+check("nothing found: every backend asked in turn", rc == 0 and len(http) == 4 and "duck found nothing" in err and "[**T**]" in out)
+saved = {k: KEYS.pop(k) for k in ("exa", "brave", "tavily")}
+check("nothing found, only the own API and searxng", "[**T**]" in cli("q")[1] and len(http) == 1)
+KEYS.update(saved)
+api_rows = kept
+del KEYS["DUCK_API_URL"]
 KEYS.update(exa="SECRET-KEY")
 api_down = "exa.ai"
 rc, out, err = cli("q", "-v")
@@ -235,6 +249,7 @@ check("exa down: brave answers, loudly", rc == 0 and "brave.com" in http[-1][0]
       and "Exa API request failed" in err and "falling back to brave" in err)
 check("no key in the error", "SECRET-KEY" not in out + err)
 check("forced backend does not fall back", cli("q", "--exa")[0] == 1 and len(http) == 1)
+KEYS["DUCK_API_URL"] = "https://d"
 api_down = "://d/"
 rc, out, err = cli("q", "--api", "--site", "x.com")
 check("duck down: searxng answers, lost filter named", rc == 0 and sx and "Duck API" in err and "--site" in err)

@@ -4,6 +4,9 @@
 - **Sicherheit:** Das Login des privaten SearXNG ging bei dessen Ausfall auch an öffentliche Instanzen.
   Jetzt bekommt es nur noch der eigene Server, auch nicht über Weiterleitungen. **Passwort wechseln.**
 - Zertifikate werden auch beim privaten Server geprüft; selbst signiert: `SEARXNG_INSECURE_TLS=1`.
+- Die eigene Duck API (`web_apis`) kommt wieder zuerst; Exa, Brave und Tavily sind Ersatz.
+  Seit 2.5.2 standen sie davor, die eigene API kam nie dran. Findet ein Backend nichts, fragt
+  web-search das nächste.
 - `--page` wirkt auf allen Backends. Bisher kam außer bei Brave (Web, News, Videos) und Duck-News immer Seite 1.
 - Exa und Tavily nennen Optionen, die sie nicht können; `--exclude` filtert dort jetzt auch Wörter.
   `--region` wirkt neu bei Exa und SearXNG, `--timelimit` jetzt richtig bei SearXNG.

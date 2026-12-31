@@ -10,6 +10,10 @@ EIGENE Duck API (amd.skale.dev) → EIGENE SearXNG (lubu) → public instances
      selbst gehostet                 selbst gehostet          Ökosystem-Risiko
 ```
 
+Exa, Brave und Tavily (seit 2.5.2) stehen zwischen der eigenen API und SearXNG: fremde,
+kontingentierte Dienste sind Ersatz bei Ausfall, nicht Standard. In 2.5.2 standen sie davor,
+dadurch wurde die eigene API nie benutzt (behoben in 2.6.0). Erzwingen: `--exa` usw.
+
 Das youtube-Skill hatte dieselbe Frage anders beantwortet: **öffentliche
 Invidious-Instanz als Primary** — und wurde 2026-10-24 dafür bestraft
 (2/9 alive, 4/5 Registry-APIs disabled; Commit-Historie: Registry-

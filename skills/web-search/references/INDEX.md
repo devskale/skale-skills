@@ -106,9 +106,9 @@ fewer than `--max` can remain.
 | `--searxng` | Force SearXNG backend |
 
 Default auto-detection matches **query intent + available credentials** (with loud fallback on backend errors):
-- **Web / News:** `Exa → Brave → Tavily → Duck → SearXNG`
+- **Web / News:** `Duck → Exa → Brave → Tavily → SearXNG`
 - **Images / Videos:** `Brave → SearXNG`
-- **`--filetype` / `--inurl`:** `Brave → Duck → Exa → Tavily → SearXNG`
+- **`--filetype` / `--inurl`:** `Duck → Brave → Exa → Tavily → SearXNG`
 - **`--backend <list>`:** `Duck → ...` · **`--engines <list>`:** `SearXNG`
 
 ## Backends

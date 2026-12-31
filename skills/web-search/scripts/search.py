@@ -3,7 +3,7 @@
 Web Search - Unified search with SOTA API and public/private backends.
 
 Auto-detects the ideal available backend for each query:
-  Exa → Brave → Tavily → Duck API → Private/Public SearXNG
+  Duck API (own server) → Exa → Brave → Tavily → Private/Public SearXNG
 with explicit override flags (--exa, --brave, --tavily, --api, --searxng)
 and loud, origin-labeled fallback on backend outages.
 """
@@ -339,12 +339,13 @@ def select_backend_order(
     # Explicit Duck ddgs engine override (--backend yahoo,brave) → Duck first.
     elif has_duck_engine_override:
         order = ["duck", "brave", "exa", "tavily", "searxng"]
-    # Web-operator queries (--filetype / --inurl): Brave and Duck execute them natively.
+    # Web-operator queries (--filetype / --inurl): only Duck and Brave execute them natively.
     elif has_web_ops:
-        order = ["brave", "duck", "exa", "tavily", "searxng"]
-    # General web & news: SOTA AI/independent search APIs first, then Duck, then SearXNG.
+        order = ["duck", "brave", "exa", "tavily", "searxng"]
+    # General web & news: the own server first, metered third-party APIs only when it is out
+    # (dev/backend-rationale.md).
     else:
-        order = ["exa", "brave", "tavily", "duck", "searxng"]
+        order = ["duck", "exa", "brave", "tavily", "searxng"]
 
     # Process env vars beat ambient credgoo keys within the query's eligible backends.
     eligible = [b for b in order if avail.get(b, False)]
@@ -1129,7 +1130,8 @@ def _run_backend(
 # Output Formatting
 # =============================================================================
 
-def format_results(results: Union[List, Dict], backend: str, query: str, limit: int = 10, verbose: bool = False) -> str:
+def format_results(results: Union[List, Dict], backend: str, query: str, limit: int = 10,
+                   verbose: bool = False, images: bool = False) -> str:
     """Format search results as markdown."""
     if isinstance(results, dict) and "error" in results:
         return f"**Error:** {results['error']}"
@@ -1162,7 +1164,7 @@ def format_results(results: Union[List, Dict], backend: str, query: str, limit: 
         lines.append(f"{i}. [**{title}**]({url})")
         if date:
             lines.append(f"   _{date[:10]}_")
-        image = r.get("image") or r.get("img_src") or ""
+        image = (r.get("image") or r.get("img_src") or "") if images else ""
         if image and image != url:
             lines.append(f"   Image: {'https:' + image if image.startswith('//') else image}")
         if snippet:
@@ -1261,9 +1263,6 @@ Backends (auto-detected from env / credgoo):
         sys.exit(1)
 
     explicit = bool(args.exa or args.brave or args.tavily or args.api or args.searxng)
-    env_targeted_duck = _env_backends().get("duck", False) and not any(
-        _env_backends().get(b, False) for b in ("exa", "brave", "tavily")
-    )
     candidates = select_backend_order(args)
     backend = candidates[0]
 
@@ -1281,7 +1280,7 @@ Backends (auto-detected from env / credgoo):
         print(f"# Backend: {backend}", file=sys.stderr)
 
     results: Union[List[Dict[str, Any]], Dict[str, Any], None] = None
-    if backend == "duck" and (explicit or env_targeted_duck or candidates == ["duck", "searxng"]):
+    if backend == "duck" and explicit:
         results = _run_backend("duck", args, explicit=explicit)
         if isinstance(results, list):
             results, fell_back = _searxng_fallback(args, results)
@@ -1304,7 +1303,12 @@ Backends (auto-detected from env / credgoo):
             if err is None:
                 results = res
                 backend = cand
-                break
+                # One engine finding nothing is no verdict while another backend is left.
+                if (res["results"] if isinstance(res, dict) and "results" in res else res) \
+                        or idx + 1 == len(candidates):
+                    break
+                print(f"Warning: {cand} found nothing — trying {candidates[idx + 1]}.", file=sys.stderr)
+                continue
             errors.append(err)
             if idx + 1 < len(candidates):
                 next_b = candidates[idx + 1]
@@ -1329,7 +1333,8 @@ Backends (auto-detected from env / credgoo):
             del results["_instance"]
         print(json.dumps(results, indent=2))
     else:
-        print(format_results(results, backend, args.query, args.max, args.verbose))
+        print(format_results(results, backend, args.query, args.max, args.verbose,
+                             images=args.categories == "images"))
 
 
 if __name__ == "__main__":

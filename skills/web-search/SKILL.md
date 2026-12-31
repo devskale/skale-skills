@@ -24,9 +24,9 @@ Need the full page? Pipe into `fetch-url "<url>"` — search finds, `fetch-url` 
 Selection matches **query intent + available credentials** (env → `credgoo`), with loud
 origin-labeled fallback on outage:
 
-- **Web & news:** `Exa` (`credgoo exa`) → `Brave` (`credgoo brave`) → `Tavily` (`credgoo tavily`) → `Duck API` (`WEB_SEARCH_BEARER` + `DUCK_API_URL`) → `SearXNG` (private `credgoo searx`, then public)
+- **Web & news:** `Duck API` (own server: `WEB_SEARCH_BEARER` + `DUCK_API_URL`) → `Exa` (`credgoo exa`) → `Brave` (`credgoo brave`) → `Tavily` (`credgoo tavily`) → `SearXNG` (private `credgoo searx`, then public)
 - **Images / videos:** `Brave` (if configured) → `SearXNG`
-- **Operator queries (`--filetype`, `--inurl`):** `Brave` → `Duck API` → fallback
+- **Operator queries (`--filetype`, `--inurl`):** `Duck API` → `Brave` → fallback
 
 Force a specific backend when needed: `--exa`, `--brave`, `--tavily`, `--api` (Duck), `--searxng`.
 
@@ -65,6 +65,7 @@ credentials a search usually fails (and says so). Keys via `credgoo` (or env):
 - Ad-click redirects (`bing.com/aclick`, `doubleclick.net`) are stripped client-side.
 - The SearXNG login goes to the private instance only. Self-signed certificate there: `SEARXNG_INSECURE_TLS=1`.
 - An option the chosen backend cannot apply is named on stderr, never dropped silently.
+- Nothing found or an outage: auto-detect asks the next backend and says so on stderr.
 - Exit codes: `0` = success, `1` = search error, `2` = wrong option or value.
 
 ## References
