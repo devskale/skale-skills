@@ -21,6 +21,7 @@ import urllib.parse
 import urllib.error
 import os
 import re
+import shutil
 import time
 import math
 import argparse
@@ -896,6 +897,30 @@ def _finish_search(args, scored: List[Tuple[float, Dict[str, Any]]], now: float,
     return 0
 
 
+def _resolve_backend(
+    requested: str,
+    has_channel: bool = False,
+    has_hosts_env: bool = False,
+    has_ytdlp: Optional[bool] = None,
+) -> str:
+    """Choose the search backend for `do_search`.
+
+    Structure over heuristic:
+      - Explicit `ytdlp` or `invidious` always wins.
+      - `auto` (default): `invidious` when YOUTUBE_HOSTS is explicitly set or
+        when `--channel` is requested (Invidious-only); otherwise `ytdlp` when
+        yt-dlp is on PATH (reliable default), falling back to `invidious`.
+    """
+    req = (requested or "auto").strip().lower()
+    if req in ("ytdlp", "invidious"):
+        return req
+    if has_hosts_env or has_channel:
+        return "invidious"
+    if has_ytdlp is None:
+        has_ytdlp = shutil.which("yt-dlp") is not None
+    return "ytdlp" if has_ytdlp else "invidious"
+
+
 def do_search(args) -> int:
     now = time.time()
     raw_mode = args.rank is not None
@@ -942,35 +967,46 @@ def do_search(args) -> int:
                               0 if args.any_length else args.min_duration,
                               args.max_duration, blocked, exclude_channels)
 
-    backend = getattr(args, "backend", "invidious") or "invidious"
+    requested_backend = getattr(args, "backend", "auto") or "auto"
+    override_hosts_env = bool(os.environ.get("YOUTUBE_HOSTS", "").strip())
+    backend = _resolve_backend(
+        requested_backend,
+        has_channel=bool(channel_ucid),
+        has_hosts_env=override_hosts_env,
+    )
     if backend == "ytdlp":
         if channel_ucid:
             print("error: --channel with --backend ytdlp is not supported (yet) — "
-                  "use the default Invidious backend for channel searches", file=sys.stderr)
+                  "use --backend invidious for channel searches", file=sys.stderr)
             return 1
         if args.verbose:
-            print("Mode: backend=ytdlp (your IP queries YouTube — see references/privacy.md)",
+            print("Trying yt-dlp (youtube.com) — see references/privacy.md",
                   file=sys.stderr)
         pool = ytdlp_search(args.query, fetch_n, _hard_filter)
         if not pool:
-            print("error: yt-dlp backend returned nothing (query too exotic, or yt-dlp "
-                  "outdated — try `yt-dlp -U`)", file=sys.stderr)
-            return 1
-        if raw_mode:
-            print_results(pool, now)
-            return 0
-        filtered = [v for v in pool if passes_filters(
-            v, now, args.min_views, parse_age_spec(args.fresh),
-            0 if args.any_length else args.min_duration, args.max_duration, blocked, exclude_channels)]
-        if not filtered:
-            report_search_failure(dead=[], errors={},
-                                  filtered_hosts=[("yt-dlp (youtube.com)", len(pool))])
-            return 1
-        scored = [(score_video(v, rank, len(filtered), now, weights, favs), v)
-                  for rank, v in enumerate(filtered)]
-        scored.sort(key=lambda sv: sv[0], reverse=True)
-        return _finish_search(args, scored, now, pool_size=len(pool),
-                              channel_ucid=None)
+            if requested_backend == "auto":
+                print("note: yt-dlp returned nothing — falling back to Invidious",
+                      file=sys.stderr)
+            else:
+                print("error: yt-dlp backend returned nothing (query too exotic, or yt-dlp "
+                      "outdated — try `yt-dlp -U`)", file=sys.stderr)
+                return 1
+        else:
+            if raw_mode:
+                print_results(pool, now)
+                return 0
+            filtered = [v for v in pool if passes_filters(
+                v, now, args.min_views, parse_age_spec(args.fresh),
+                0 if args.any_length else args.min_duration, args.max_duration, blocked, exclude_channels)]
+            if not filtered:
+                report_search_failure(dead=[], errors={},
+                                      filtered_hosts=[("yt-dlp (youtube.com)", len(pool))])
+                return 1
+            scored = [(score_video(v, rank, len(filtered), now, weights, favs), v)
+                      for rank, v in enumerate(filtered)]
+            scored.sort(key=lambda sv: sv[0], reverse=True)
+            return _finish_search(args, scored, now, pool_size=len(pool),
+                                  channel_ucid=None)
 
     tried: List[str] = []
     dead: List[str] = []
@@ -1391,7 +1427,7 @@ def cmd_playlist_import(rest: List[str]) -> int:
     if proc.returncode != 0:
         err = (proc.stderr or "").strip().splitlines()
         hint = " — playlist may be private; share/unlist it or use cookies-enabled yt-dlp" \
-            if any("Private" in l or "unavailable" in l.lower() for l in err) else ""
+            if any("Private" in line or "unavailable" in line.lower() for line in err) else ""
         print(f"error: yt-dlp failed (exit {proc.returncode}){hint}\n"
               + "\n".join(err[-3:]), file=sys.stderr)
         return 1
@@ -1478,10 +1514,10 @@ def main() -> int:
                         help="Min duration seconds (default 1200)")
     parser.add_argument("--max-duration", type=int, default=None, help="Max duration seconds")
     parser.add_argument("--region", help="Region code (e.g. US, DE)")
-    parser.add_argument("--backend", choices=["invidious", "ytdlp"], default="invidious",
-                        help="search backend: invidious (default, anonymous — instance IP "
-                             "queries YouTube) or ytdlp (reliable, but YOUR IP queries "
-                             "YouTube; auto-used as fallback when every instance fails)")
+    parser.add_argument("--backend", choices=["auto", "ytdlp", "invidious"], default="auto",
+                        help="search backend: auto (default: yt-dlp when installed, Invidious "
+                             "fallback & for --channel), ytdlp (reliable, YOUR IP queries YouTube), "
+                             "or invidious (anonymous via public instances)")
     parser.add_argument("--no-favs", action="store_true", help="Disable favourite-channel boost")
     # Output
     parser.add_argument("--stdout", action="store_true", help="Print to stdout (don't save a list)")

@@ -633,5 +633,21 @@ class TestPlaylistImport(unittest.TestCase):
                 os.chdir(orig)
 
 
+class TestBackendSelection(unittest.TestCase):
+    def test_auto_prefers_ytdlp_when_installed(self):
+        self.assertEqual(search._resolve_backend("auto", has_ytdlp=True), "ytdlp")
+
+    def test_auto_falls_back_to_invidious_without_ytdlp(self):
+        self.assertEqual(search._resolve_backend("auto", has_ytdlp=False), "invidious")
+
+    def test_auto_uses_invidious_for_channel_and_hosts_override(self):
+        self.assertEqual(search._resolve_backend("auto", has_channel=True, has_ytdlp=True), "invidious")
+        self.assertEqual(search._resolve_backend("auto", has_hosts_env=True, has_ytdlp=True), "invidious")
+
+    def test_explicit_flags_always_win(self):
+        self.assertEqual(search._resolve_backend("invidious", has_ytdlp=True), "invidious")
+        self.assertEqual(search._resolve_backend("ytdlp", has_hosts_env=True, has_ytdlp=False), "ytdlp")
+
+
 if __name__ == "__main__":
     unittest.main()
