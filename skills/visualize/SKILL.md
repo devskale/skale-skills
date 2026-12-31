@@ -5,7 +5,7 @@ description: "Explain or present with the smallest view that makes the point —
 license: MIT
 compatibility: "python3 for the full gate suite; curl for share"
 metadata:
-  version: "1.16.0"
+  version: "1.17.0"
 ---
 
 # visualize — one self-contained HTML for any set of things
@@ -30,13 +30,13 @@ matched-shape diff often answers better and smaller ([code-forms.md](references/
    blank CSS). Animated workflow diagrams are opt-in from
    `templates/workflow-animated.html` ([animation.md](references/animation.md) —
    step-wave model; ends in the full static frame). Then set the output target, compose,
-   and run `visualize gate <file>` — one command, all gates parallel (validate + slop +
+   and run `visualize gate [--json] <file>` — one command, all gates parallel (validate + slop +
    chartcheck + jscheck + boxcheck; exit 1 if any fails).
    ([output.md](references/output.md) · [modules.md](references/modules.md) ·
    [html-patterns.md](references/html-patterns.md))
 3. **Deliver** — default is `visualize share --update --comments <file>`: skale.dev/throway,
    stable URL, commentable — unless the user or the content says otherwise (then `open` locally).
-   Open the **shared page URL** (`<dir url>/<file>`), not the local file.
+   Open the **shared page URL** (`visualize open --shared <file>` or `<dir url>/<file>`), not the local file.
    ([output.md](references/output.md) → Sharing, → Defaults)
 4. **Comment loop (on by default)** — viewers click anywhere (Enter sends) or drag a
    frame; give the main blocks stable `data-cmt` ids, read back with

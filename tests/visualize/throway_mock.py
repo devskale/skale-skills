@@ -232,8 +232,12 @@ class Handler(BaseHTTPRequestHandler):
             key = m.group(1)
             if not self.exists(key):
                 return self.err(404, "not found", "comments live on a dir: create one first")
-            if (STATE / f"{key}.write_token").exists():
-                return self.err(401, "write token required")
+            wt = STATE / f"{key}.write_token"
+            if wt.exists():
+                expected = wt.read_text(encoding="utf-8").strip()
+                given = (self.headers.get("X-Throway-Write") or "").strip()
+                if not expected or given != expected:
+                    return self.err(401, "write token required")
             if (self.headers.get("Content-Type") or "").split(";")[0].strip() != "application/json":
                 return self.err(400, "unsupported content type — send application/json")
             try:
@@ -304,8 +308,12 @@ class Handler(BaseHTTPRequestHandler):
         key, cid = m.group(1), m.group(2)
         if not self.exists(key):
             return self.err(404, "not found")
-        if (STATE / f"{key}.write_token").exists():
-            return self.send_json(401, {"code": "write_denied", "error": "write token required: send the X-Throway-Write header or ?write=<token>", "hint": "the token was shown exactly once in the create response"})
+        wt = STATE / f"{key}.write_token"
+        if wt.exists():
+            expected = wt.read_text(encoding="utf-8").strip()
+            given = (self.headers.get("X-Throway-Write") or "").strip()
+            if not expected or given != expected:
+                return self.send_json(401, {"code": "write_denied", "error": "write token required: send the X-Throway-Write header or ?write=<token>", "hint": "the token was shown exactly once in the create response"})
         cs = self.load(key)
         hit = next((c for c in cs if c.get("id") == cid), None)
         if hit is None:

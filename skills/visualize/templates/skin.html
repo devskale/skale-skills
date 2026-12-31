@@ -42,8 +42,7 @@
   body[data-skin="blueprint"]{
     --paper:#f1f3f2; --card:#fbfcfc; --soft:#e6eae8;
     --ink:#1e2b28;   --muted:#5f7370; --line:#c9d4d0;
-    --cat-1:#0e7490; --cat-2:#7c3aed00; --cat-3:#b45309;
-    --cat-2:#155e75;
+    --cat-1:#0e7490; --cat-2:#155e75; --cat-3:#b45309;
     --radius:2px;  --shadow:none;
   }
 
@@ -52,8 +51,7 @@
   body[data-skin="swiss"] h3, body[data-skin="swiss"] .kicker{
     text-transform:uppercase; letter-spacing:.08em; font-size:12.5px }
   body[data-skin="swiss"] .card{ border-width:1px; border-color:#c8c8c2 }
-  body[data-skin="terminal"] body, body[data-skin="terminal"]{ }
-  body[data-skin="terminal"] body{
+  body[data-skin="terminal"]{
     font-family:ui-monospace, "SF Mono", Menlo, Consolas, monospace;
     font-size:14px; line-height:1.7 }
   body[data-skin="terminal"] .kicker{ color:var(--cat-1) }
@@ -133,6 +131,7 @@
   .sev{ display:inline-block; width:7px; height:7px; margin-right:6px }
 
   @media print{ body{ padding:0; background:#fff } .card{ break-inside:avoid } }
+  @media (prefers-reduced-motion:reduce){ *,*::before,*::after{ animation-duration:.01ms !important; animation-iteration-count:1 !important; transition-duration:.01ms !important; scroll-behavior:auto !important } }
 </style>
 </head>
 <body data-skin="paper">

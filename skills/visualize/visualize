@@ -13,16 +13,10 @@ while [ -L "$SELF" ]; do
     [[ "$SELF" != /* ]] && SELF="$DIR/$SELF"
 done
 SKILL_DIR="$(cd "$(dirname "$SELF")" && pwd)"
-STAMP_FILE="$SKILL_DIR/.last-update"
-AUTO_UPDATE_DAYS=7
 
-# Enclosing git repo root (pi-package layout: <repo>/skills/<skill>/, .git is at ../..).
-GIT_ROOT="$SKILL_DIR"
-while [ -n "$GIT_ROOT" ] && [ ! -d "$GIT_ROOT/.git" ]; do
-    GIT_ROOT="$(dirname "$GIT_ROOT" 2>/dev/null)"
-    [ "$GIT_ROOT" = "/" ] && GIT_ROOT=""
-done
-GIT_ROOT="${GIT_ROOT:-$SKILL_DIR}"
+# shellcheck source=../../scripts/lib/launcher.sh
+source "$SKILL_DIR/../../scripts/lib/launcher.sh"
+skale_launcher_init "visualize" --version-source skillmd
 
 # Der Store. VISUALIZE_THROWAY ueberschreibt ihn (Tests: Mock-Server; Zweit-
 # maschinen) — derselbe Seam wie VISUALIZE_SHARES_FILE / SLOP_API_URL.
@@ -76,14 +70,19 @@ _too_big() {  # _too_big <file> <max> — exit 0 wenn die Datei ueber der Grenze
 # _cmt_call <METHOD> <url> [<json-body>] → HTTP-Status in CMT_CODE, Body in
 # $CMT_BODY. Transportfehler (kein Server, Timeout) → rc 1. Bewusst ohne -f:
 # der Fehler-Body von throway (error + hint) ist die Diagnose.
+# Sends X-Throway-Write header when VISUALIZE_THROWAY_WRITE is set (never in query).
 CMT_BODY=""; CMT_CODE=""
 _cmt_call() {
     local m="$1" u="$2" body="${3:-}"
+    local -a auth=()
+    [ -n "${VISUALIZE_THROWAY_WRITE:-}" ] && auth=(-H "X-Throway-Write: $VISUALIZE_THROWAY_WRITE")
     if [ -n "$body" ]; then
         CMT_CODE="$(curl -s -m 30 -o "$CMT_BODY" -w '%{http_code}' -X "$m" \
+            ${auth[@]+"${auth[@]}"} \
             -H 'Content-Type: application/json' -H 'Accept: application/json' --data "$body" "$u")" || return 1
     else
         CMT_CODE="$(curl -s -m 30 -o "$CMT_BODY" -w '%{http_code}' -X "$m" \
+            ${auth[@]+"${auth[@]}"} \
             -H 'Accept: application/json' "$u")" || return 1
     fi
     return 0
@@ -129,42 +128,15 @@ _slop_check() {
     python3 "$SKILL_DIR/scripts/lib/slop_client.py" lint "$1" --human
 }
 
-# ── Auto-update check (non-blocking) ──
-if [ -d "$GIT_ROOT/.git" ]; then
-    needs_update=false
-    if [ ! -f "$STAMP_FILE" ]; then
-        needs_update=true
-    else
-        last_ts=$(cat "$STAMP_FILE" 2>/dev/null || echo 0)
-        now_ts=$(date +%s)
-        [ $(( (now_ts - last_ts) / 86400 )) -ge "$AUTO_UPDATE_DAYS" ] && needs_update=true
-    fi
-    # 1.16.0: Ein explizites --update/--self-update zieht selbst im Vordergrund. Der
-    # Hintergrund-Lauf daneben schrieb dieselbe FETCH_HEAD (zwei Merge-Zeilen), beide
-    # scheiterten an "Cannot fast-forward to multiple branches", der Stempel blieb alt.
-    for _a in "$@"; do
-        case "$_a" in --update|--self-update) needs_update=false ;; esac
-    done
-    if $needs_update; then
-        # Hard rule (AGENTS.md): failures are loud, never silenced. stdout is
-        # discarded, stderr stays attached; NO stamp on failure → next run retries.
-        (
-            cd "$GIT_ROOT" || exit 1
-            if ! git -c pull.rebase=false pull --ff-only --quiet; then
-                echo "visualize: auto-update git pull failed — staying on current code, will retry next run" >&2
-                exit 1
-            fi
-            date +%s > "$STAMP_FILE"
-        ) >/dev/null &
-    fi
-fi
+# ── Auto-update check (non-blocking, 1h backoff on failure) ──
+skale_launcher_autoupdate "$@"
 
 usage() {
     cat <<'EOF'
 visualize — render a set of things as ONE self-contained HTML document.
 
 Usage:
-  visualize open <file.html>      # open the HTML in your browser (macOS / Linux / Windows)
+  visualize open [--shared] <file.html>  # open local HTML, or (--shared) its pinned throway page URL
   visualize share <file.html>     # upload to the throwaway store, print the URL, slop-lint (findings → exit 1)
   visualize share --update <file> # share under a stable name (create-or-get) — same URL on repeat
   visualize share --update --comments <file>  # same, + the comment layer: viewers pin comments to blocks
@@ -174,7 +146,7 @@ Usage:
   visualize comments --all <file># open + done · --json = the server's JSON, raw
   visualize comments --resolve <file> <id>…   # ack handled comments (→ done), then rebuild + share --update
   visualize share --dir <dir>     # upload a dir (recursively; nested files flattened)
-  visualize gate <file.html>      # ALL gates parallel: validate + slop + chartcheck + jscheck + boxcheck → exit 1 if any fails
+  visualize gate [--json] <file.html> # ALL gates parallel: validate + slop + chartcheck + jscheck + boxcheck → exit 1 if any fails
   visualize validate <file.html>  # verify it's one file: local refs fail, popular CDNs ok
   visualize lint <file.html>      # style taste-gate: flag decorative AI-tells
   visualize chartcheck <file.html> # dataviz integrity gate: bar baseline, log scale, process notes, source
@@ -193,34 +165,16 @@ case "$cmd" in
     --help|-h) usage; exit 0 ;;
 
     --update|--self-update)
-        echo "Updating visualize..."
-        cd "$GIT_ROOT" || exit 1
-        if ! git -c pull.rebase=false pull --ff-only; then
-            echo "✗ git pull failed — staying on current code, stamp NOT updated" >&2
-            exit 1
-        fi
-        date +%s > "$STAMP_FILE"
-        echo "✓ Updated $(date)"
-        exit 0
+        skale_launcher_update
         ;;
     --selfcheck)
-        vversion() { grep -m1 'version:' "$SKILL_DIR/SKILL.md" 2>/dev/null | grep -o '[0-9][0-9.]*' || echo "?"; }
-        last="never"
-        if [ -f "$STAMP_FILE" ]; then
-            ts="$(cat "$STAMP_FILE" 2>/dev/null)"
-            last="$ts"
-            # BSD date: -r <epoch>; GNU date: -d @<epoch>. Probe which one we have.
-            case "$(date -r 0 '+%Y' 2>/dev/null)" in
-                1970) last=$(date -r "$ts" "+%Y-%m-%d %H:%M" 2>/dev/null) ;;
-                *)    last=$(date -d "@$ts" "+%Y-%m-%d %H:%M" 2>/dev/null) ;;
-            esac
-            [ -n "${last:-}" ] || last="$ts"
-        fi
-        echo "visualize v$(vversion)"
-        echo "  dir:   $SKILL_DIR"
-        echo "  last:  $last"
-        echo "  curl:  $(command -v curl >/dev/null 2>&1 && echo yes || echo no)"
-        exit 0
+        skill_selfcheck() {
+            echo "visualize v$(skale_launcher_version)"
+            echo "  dir:   $SKILL_DIR"
+            echo "  last:  $(skale_launcher_last_update)"
+            echo "  curl:  $(command -v curl >/dev/null 2>&1 && echo yes || echo no)"
+        }
+        skale_launcher_selfcheck
         ;;
 
     _pin_set)
@@ -234,23 +188,33 @@ case "$cmd" in
         _pin_flags "$1" ;;
 
     open)
+        open_shared=0
+        if [ "${1:-}" = "--shared" ]; then open_shared=1; shift; fi
         [ $# -eq 1 ] || { echo "visualize open: expected one file" >&2; exit 2; }
         f="$1"; [ -f "$f" ] || { echo "visualize open: not a file: $f" >&2; exit 2; }
+        target="$f"
+        if [ "$open_shared" -eq 1 ]; then
+            orp="$(cd "$(dirname "$f")" && pwd)/$(basename "$f")"
+            target="$(_pin_get "$orp")"
+            [ -n "$target" ] || { echo "visualize open --shared: $f is not pinned — share it first: visualize share --update --comments $f" >&2; exit 2; }
+        fi
         if command -v open >/dev/null 2>&1; then          # macOS
-            open "$f"
+            open "$target"
         elif command -v xdg-open >/dev/null 2>&1; then    # Linux
-            xdg-open "$f"
+            xdg-open "$target"
         elif command -v cmd.exe >/dev/null 2>&1; then     # Git Bash / WSL
             # cmd's `start` is a builtin — command -v never finds it; go via cmd.exe.
-            wpath="$f"
-            command -v cygpath >/dev/null 2>&1 && wpath="$(cygpath -w "$f")"
-            command -v wslpath >/dev/null 2>&1 && wpath="$(wslpath -w "$f")"
+            wpath="$target"
+            if [ "$open_shared" -eq 0 ]; then
+                command -v cygpath >/dev/null 2>&1 && wpath="$(cygpath -w "$target")"
+                command -v wslpath >/dev/null 2>&1 && wpath="$(wslpath -w "$target")"
+            fi
             cmd.exe /c start "" "$wpath"
         else
-            echo "visualize open: no opener found; open manually: $f" >&2
+            echo "visualize open: no opener found; open manually: $target" >&2
             exit 1
         fi
-        echo "visualize: opened $f"
+        echo "visualize: opened $target"
         ;;
 
     share)
@@ -285,6 +249,9 @@ case "$cmd" in
             echo "visualize share: --comments and --no-comments exclude each other" >&2
             exit 2
         fi
+        # Write-token auth header (optional; NEVER sent in query string)
+        s_auth=()
+        [ -n "${VISUALIZE_THROWAY_WRITE:-}" ] && s_auth=(-H "X-Throway-Write: $VISUALIZE_THROWAY_WRITE")
         # Dir mode: upload a whole directory as a browseable throway dir.
         if [ "${1:-}" = "--dir" ]; then
             d="${2:-}"
@@ -331,7 +298,7 @@ case "$cmd" in
                     echo "visualize share --dir: over the store's max_file_bytes (${maxb:-?}): $rel" >&2
                     continue
                 fi
-                if curl -sf -X POST "$dirurl" -F "file=@$f;filename=$name" >/dev/null 2>&1; then
+                if curl -sf -X POST ${s_auth[@]+"${s_auth[@]}"} "$dirurl" -F "file=@$f;filename=$name" >/dev/null 2>&1; then
                     n=$((n+1))
                     # slop-gate the html files, capped at SLOP_DIR_MAX (one
                     # bad page must not turn a 50-file dir share into a
@@ -394,7 +361,7 @@ case "$cmd" in
                 echo "visualize share --update: $f is over the store's max_file_bytes ($maxb) — shrink the page (e.g. drop inline data)" >&2
                 exit 1
             fi
-            resp="$(curl -sf -X POST "$THROWAWAY/?name=$slug.html&share=$slug" --data-binary @"$up")" \
+            resp="$(curl -sf -X POST ${s_auth[@]+"${s_auth[@]}"} "$THROWAWAY/?name=$slug.html&share=$slug" --data-binary @"$up")" \
                 || { echo "visualize share --update: upload failed" >&2; exit 1; }
             dirurl="$(printf '%s' "$resp" | python3 -c 'import sys,json; print(json.load(sys.stdin)["url"])' 2>/dev/null)"
             [ -n "${dirurl:-}" ] || dirurl="$THROWAWAY/d/$slug"
@@ -404,14 +371,14 @@ case "$cmd" in
             elif [ -n "$nocmts" ]; then _pin_set "$rp" "$dirurl/$slug.html" ""
             else _pin_set "$rp" "$dirurl/$slug.html"; fi
             # PUT replaces the file in place (edit, not re-upload) — history grows, URL stable.
-            curl -sf -X PUT "$THROWAWAY/d/$slug/$slug.html" --data-binary @"$up" >/dev/null 2>&1 \
+            curl -sf -X PUT ${s_auth[@]+"${s_auth[@]}"} "$THROWAWAY/d/$slug/$slug.html" --data-binary @"$up" >/dev/null 2>&1 \
                 || { echo "visualize share --update: edit failed" >&2; exit 1; }
             echo "$dirurl"
             if [ -n "$sticky" ]; then cnote="; comments on (sticky — drop with --no-comments)"
             elif [ -n "$cmts" ]; then cnote="; comments on"
             elif [ -n "$nocmts" ]; then cnote="; comments off"
             else cnote=""; fi
-            echo "visualize: shared (update) $f -> $dirurl  (stable URL; edit in place$cnote)" >&2
+            echo "visualize: shared (update) $f -> $dirurl  (page: $dirurl/$slug.html; stable URL$cnote)" >&2
             # Slop-Gate auf dem, was der Viewer bekommt (bei --comments: die Kopie).
             _slop_check "$up"
             rc=$?; [ -n "$updir" ] && rm -rf "$updir"
@@ -435,17 +402,18 @@ case "$cmd" in
         if [ -z "${fresh:-}" ]; then
             pinned="$(_pin_get "$rp")"
             if [ -n "$pinned" ]; then
-                if curl -sf -X PUT "$pinned" --data-binary @"$f" >/dev/null 2>&1; then
+                if curl -sf -X PUT ${s_auth[@]+"${s_auth[@]}"} "$pinned" --data-binary @"$f" >/dev/null 2>&1; then
                     echo "$pinned"
                     echo "visualize: updated in place $f -> $pinned  (same URL, pin: $SHARES_FILE)" >&2
                     _slop_check "$f"
-                    rc=$?; [ $rc -ne 0 ] && exit $rc
+                    rc=$?
+                    if [ "$rc" -ne 0 ]; then exit "$rc"; fi
                     exit 0
                 fi
                 echo "visualize: pin stale ($pinned) — re-uploading fresh" >&2
             fi
         fi
-        resp="$(curl -sf -X POST "$THROWAWAY/?name=$enc" --data-binary @"$f")" \
+        resp="$(curl -sf -X POST ${s_auth[@]+"${s_auth[@]}"} "$THROWAWAY/?name=$enc" --data-binary @"$f")" \
             || { echo "visualize share: upload failed" >&2; exit 1; }
         # Extract the url field. Prefer python3 (json) for correctness.
         if command -v python3 >/dev/null 2>&1; then
@@ -457,7 +425,8 @@ case "$cmd" in
         echo "$url"
         echo "visualize: shared $name -> $url  (expires in ~4h; re-share updates in place, --fresh für neue URL)" >&2
         _slop_check "$f"
-        rc=$?; [ $rc -ne 0 ] && exit $rc
+        rc=$?
+        if [ "$rc" -ne 0 ]; then exit "$rc"; fi
         exit 0
         ;;
 
@@ -692,9 +661,6 @@ for m in re.finditer(r'\bimport\s+[^"\';]*?\bfrom\s*["\']([^"\']+)["\']', SCRIPT
 for m in re.finditer(r'\bimport\s*\(\s*["\']([^"\']+)["\']', SCRIPTS):
     check('js import', m.group(1))
 
-for m in re.finditer(r'\bimport\s*\([\s*"\']([^"\']+)["\']', SCRIPTS):
-    check('js import', m.group(1))
-
 # 4. Unfilled placeholders — a shipped page with {{title}} or {{source}} is the
 #    most embarrassing failure mode of this skill, and nothing else catches it
 #    (chartcheck strips {{...}} so templates lint clean — correct there, but
@@ -749,15 +715,10 @@ PYEOF
     gate)
         # Eine Interface über alle Gates — parallel innen (jeder Check liest
         # nur die Datei; Laufzeit ≈ langsamstes Gate, nicht die Summe).
-        # jscheck ist ein eigener Zweig mit eigenem Label: früher lief es
-        # als stiller Anhang in validate, und ein JS-Fehler hieß dann
-        # "gate validate: FAIL" — falsches Label, der Agent suchte ein
-        # Dependency-Problem. Ein Gate, ein Contract, ein Label.
-        # Der Agent ruft EINEN Command statt sich vier zu merken; share
-        # behält seinen URL-first-Slop-Check als letztes Netz.
-        # stdout-Vertrag: share/gate melden per Gate nach stderr; die URL
-        # (share) bleibt die einzige stdout-Zeile — Agent-Parsing bleibt stabil.
-        [ $# -eq 1 ] || { echo "visualize gate: expected one file" >&2; exit 2; }
+        # --json gibt das strukturierte Ergebnis auf stdout aus (exit 0/1 bleibt identisch).
+        g_json=0
+        if [ "${1:-}" = "--json" ]; then g_json=1; shift; fi
+        [ $# -eq 1 ] || { echo "visualize gate: expected one file (usage: gate [--json] <file.html>)" >&2; exit 2; }
         f="$1"; [ -f "$f" ] || { echo "visualize gate: not a file: $f" >&2; exit 2; }
         tmpd="$(mktemp -d)"; trap 'rm -rf "$tmpd"' EXIT
         "$SELF" validate "$f" >"$tmpd/validate.out" 2>&1 & vpid=$!
@@ -775,18 +736,35 @@ PYEOF
         for g in validate:$vrc slop:$src chartcheck:$crc jscheck:$jrc boxcheck:$brc; do
             gname="${g%%:*}"; grc="${g##*:}"
             if [ "$grc" -eq 0 ]; then
-                echo "gate $gname: OK" >&2
+                [ "$g_json" -eq 0 ] && echo "gate $gname: OK" >&2
             else
                 fails=$((fails+1))
-                echo "gate $gname: FAIL (exit $grc)" >&2
-                cat "$tmpd/$gname.out" >&2
+                if [ "$g_json" -eq 0 ]; then
+                    echo "gate $gname: FAIL (exit $grc)" >&2
+                    cat "$tmpd/$gname.out" >&2
+                fi
             fi
         done
+        if [ "$g_json" -eq 1 ]; then
+            python3 - "$f" "$tmpd" "$vrc" "$src" "$crc" "$jrc" "$brc" <<'PYEOF'
+import json, sys
+from pathlib import Path
+fpath, tmpd = sys.argv[1], Path(sys.argv[2])
+rcs = dict(zip(["validate", "slop", "chartcheck", "jscheck", "boxcheck"], [int(x) for x in sys.argv[3:8]]))
+gates = {}
+for name, rc in rcs.items():
+    out_file = tmpd / f"{name}.out"
+    detail = out_file.read_text(encoding="utf-8", errors="replace").strip() if out_file.exists() else ""
+    gates[name] = {"ok": rc == 0, "exit": rc, "output": detail}
+print(json.dumps({"ok": all(v == 0 for v in rcs.values()), "file": fpath, "gates": gates}, indent=2))
+PYEOF
+        fi
         if [ $fails -gt 0 ]; then
-            echo "visualize gate: $fails gate(s) failed" >&2
+            if [ "$g_json" -eq 0 ]; then echo "visualize gate: $fails gate(s) failed" >&2; fi
             exit 1
         fi
-        echo "visualize gate: all gates pass" >&2
+        if [ "$g_json" -eq 0 ]; then echo "visualize gate: all gates pass" >&2; fi
+        exit 0
         ;;
 
     *)

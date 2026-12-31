@@ -36,8 +36,9 @@ echo "---------------"
 [ -f "$SKILL/install.sh" ] && ok || bad "install.sh missing"
 [ -f "$SKILL/install.bat" ] && ok || bad "install.bat missing"
 [ -x "$SCRIPT" ] && ok || bad "visualize not executable"
-grep -q 'GIT_ROOT=' "$SCRIPT" && ok || bad "launcher must resolve enclosing git root (GIT_ROOT)"
-grep -q 'GIT_ROOT/.git' "$SCRIPT" && ok || bad "auto-update guard must use GIT_ROOT/.git"
+grep -q 'scripts/lib/launcher\.sh' "$SCRIPT" && ok || bad "launcher must source scripts/lib/launcher.sh"
+grep -q 'GIT_ROOT=' scripts/lib/launcher.sh && ok || bad "launcher.sh must resolve enclosing git root (GIT_ROOT)"
+grep -q 'GIT_ROOT/.git' scripts/lib/launcher.sh && ok || bad "auto-update guard must use GIT_ROOT/.git"
 [ -f "$SKILL/references/structures.md" ] && ok || bad "structures.md missing"
 [ -f "$SKILL/references/modules.md" ] && ok || bad "modules.md missing"
 [ -f "$SKILL/references/report.md" ] && ok || bad "report.md missing"
@@ -924,11 +925,14 @@ for c in json.load(open(sys.argv[1], encoding="utf-8")):
         if [ $rc -eq 3 ] && [ ! -s "$CMDIR/out.txt" ] && grep -q 'not found' "$CMDIR/err.txt"; then ok; else bad "--resolve unknown id: rc=$rc (want 3 + 'not found', no stdout)"; fi
         "${CMT_ENV[@]}" "$SCRIPT" comments --resolve "$CMT_PAGE" 1a2b3c4d deadbeef >"$CMDIR/out.txt" 2>"$CMDIR/err.txt"; rc=$?
         if [ $rc -eq 3 ] && [ "$(cat "$CMDIR/out.txt")" = "$(printf 'done\t1a2b3c4d')" ]; then ok; else bad "--resolve mixed batch: rc=$rc out=[$(cat "$CMDIR/out.txt")] (want 3 + the good one done)"; fi
-        # write-protected dir → 401 → exit 3, loud
+        # write-protected dir → 401 → exit 3, loud; matching VISUALIZE_THROWAY_WRITE header → exit 0
         cmt_seed two-open-one-done.json cmt-resolve
-        touch "$CMDIR/state/cmt-resolve.write_token"
+        printf 'secret-viz-tok\n' > "$CMDIR/state/cmt-resolve.write_token"
         "${CMT_ENV[@]}" "$SCRIPT" comments --resolve "$CMT_PAGE" 9c0d1e2f >"$CMDIR/out.txt" 2>"$CMDIR/err.txt"; rc=$?
         if [ $rc -eq 3 ] && [ ! -s "$CMDIR/out.txt" ] && grep -q 'write-protected' "$CMDIR/err.txt"; then ok; else bad "--resolve on a write-protected dir: rc=$rc (want 3 + 'write-protected')"; fi
+        env VISUALIZE_THROWAY_WRITE=secret-viz-tok "${CMT_ENV[@]}" "$SCRIPT" comments --resolve "$CMT_PAGE" 1a2b3c4d >"$CMDIR/out.txt" 2>"$CMDIR/err.txt"; rc=$?
+        if [ $rc -eq 0 ] && [ "$(cat "$CMDIR/out.txt")" = "$(printf 'done\t1a2b3c4d')" ]; then ok; else bad "--resolve with matching VISUALIZE_THROWAY_WRITE must succeed (rc=$rc: $(cat "$CMDIR/err.txt"))"; fi
+        rm -f "$CMDIR/state/cmt-resolve.write_token"
 
         # usage / contract errors → exit 2 before any network; upstream → exit 3
         : > "$CMDIR/shares.tsv"
@@ -950,6 +954,7 @@ for c in json.load(open(sys.argv[1], encoding="utf-8")):
         : > "$CMDIR/shares.tsv"
         check "share --update --comments → exit 0" 0 "${CMT_ENV[@]}" "$SCRIPT" share --update --comments "$CMT_PAGE"
         grep -qx "$CMT_BASE/d/cmt-demo" "$OUT" && ok || bad "share --update --comments did not print the mock URL"
+        grep -q "page: $CMT_BASE/d/cmt-demo/cmt-demo.html" "$OUT" && ok || bad "share --update must report direct page URL on stderr"
         n="$(grep -c '<!-- visualize:comments v1 -->' "$CMDIR/state/files/cmt-demo/cmt-demo.html" 2>/dev/null)"; n="${n:-0}"
         if [ "$n" -eq 1 ]; then ok; else bad "uploaded copy carries the layer not exactly once (found $n)"; fi
         grep -q 'comments on' "$OUT" && ok || bad "share --update --comments: no 'comments on' note on stderr"
@@ -975,6 +980,24 @@ for c in json.load(open(sys.argv[1], encoding="utf-8")):
         if [ "$(env "VISUALIZE_SHARES_FILE=$CMDIR/shares.tsv" "$SCRIPT" _pin_get "$CMDIR/other.html" 2>/dev/null)" = "https://example.com/o" ] \
             && [ -z "$(env "VISUALIZE_SHARES_FILE=$CMDIR/shares.tsv" "$SCRIPT" _pin_flags "$CMDIR/other.html" 2>/dev/null)" ]; then ok
         else bad "pin ledger: 2-column rows must keep working (_pin_get) with empty flags"; fi
+
+        # open --shared on an unpinned file → exit 2 cleanly (no browser spawned)
+        : > "$CMDIR/shares.tsv"
+        check "open --shared unpinned → exit 2" 2 "${CMT_ENV[@]}" "$SCRIPT" open --shared "$CMT_PAGE"
+        # gate --json emits structured per-gate JSON (pass + fail)
+        GJSON=$(env SLOP_API_URL=http://127.0.0.1:1 "$SCRIPT" gate --json "$CMT_PAGE" 2>/dev/null); grc=$?
+        if [ "$grc" -eq 0 ] && printf '%s' "$GJSON" | python3 -c "import json,sys; d=json.load(sys.stdin); assert d['ok'] is True and set(d['gates'])=={'validate','slop','chartcheck','jscheck','boxcheck'}" 2>/dev/null; then ok
+        else bad "gate --json pass invalid (rc=$grc: $GJSON)"; fi
+        BAD_G="$CMDIR/bad-gate.html"
+        printf '<!doctype html><html><body><div style="border-left:4px solid #3b82f6">slop</div></body></html>\n' > "$BAD_G"
+        GJSON=$(env SLOP_API_URL=http://127.0.0.1:1 "$SCRIPT" gate --json "$BAD_G" 2>/dev/null); grc=$?
+        if [ "$grc" -eq 1 ] && printf '%s' "$GJSON" | python3 -c "import json,sys; d=json.load(sys.stdin); assert d['ok'] is False and d['gates']['slop']['ok'] is False" 2>/dev/null; then ok
+        else bad "gate --json fail invalid (rc=$grc: $GJSON)"; fi
+        # skin.html regressions: terminal monospace selector matches body, no dead violet, reduced-motion present
+        ! grep -q 'body\[data-skin="terminal"\] body' "$SKILL/templates/skin.html" && grep -q 'body\[data-skin="terminal"\]{' "$SKILL/templates/skin.html" && ok \
+            || bad "skin.html: terminal monospace selector must target body[data-skin=\"terminal\"], not nested body"
+        ! grep -q '#7c3aed00' "$SKILL/templates/skin.html" && grep -q 'prefers-reduced-motion' "$SKILL/templates/skin.html" && ok \
+            || bad "skin.html: dead violet token or missing prefers-reduced-motion"
     fi
 else
     warn "python3/curl not installed — comments CLI checks (mock throway) skipped"

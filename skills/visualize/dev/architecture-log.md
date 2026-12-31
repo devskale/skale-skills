@@ -4,6 +4,13 @@ Dauerhafte Spur der Architektur-Reviews (Kandidaten, Entscheidungen, Verworfenen
 Der HTML-Report (before/after-Diagramme) lebt auf throway (~4h); diese Datei ist
 die Wahrheit, die überlebt. Neue Reviews oben anfügen.
 
+## Review 2026-12-30 (SOTA pass 1.17.0: skin.html CSS fixes, open --shared, X-Throway-Write, gate --json)
+
+- **Fixed `templates/skin.html`:** `body[data-skin="terminal"] body` never matched (a `<body>` cannot be inside `<body>`, so terminal flavor never received monospace typography); removed dead `--cat-2:#7c3aed00` in blueprint; added `@media (prefers-reduced-motion:reduce)`.
+- **Closed Review 2026-12-11 #3 cleanly:** `share --update` prints `page: <dirurl>/<slug>.html` on stderr (keeping stdout `$dirurl` frozen), and `visualize open --shared <file>` opens the pinned shared throway URL directly.
+- **Write-protected throway dirs:** `VISUALIZE_THROWAY_WRITE` now sends `X-Throway-Write` header on `share` and `comments --resolve` (never `?write=` in query strings).
+- **Agent ergonomics & hygiene:** `visualize gate --json <file>` emits structured per-gate JSON; removed duplicate broken JS `import(` regex in `validate`.
+
 ## Review 2026-12-21 (Launcher: `--update` gegen den Hintergrund-Auto-Update, Ziel skale.dev)
 
 **Ausgangslage:** `visualize --update` scheiterte neun Tage lang an „Cannot fast-forward to
