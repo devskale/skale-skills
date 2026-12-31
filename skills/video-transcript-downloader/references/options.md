@@ -4,19 +4,23 @@
 
 | Flag | Default | Description |
 |------|---------|-------------|
-| `--url` | required | Video URL |
+| `--url` | required | Video URL (may stand without the flag: `vtd transcript 'https://…'`) |
 | `--list` | — | Transcribe all `## Picks` from a `youtube` list (`./lists/<name>.md` or path) |
-| `--lang` | `en` | Subtitle language |
+| `--lang` | the video's own | Subtitle language |
 | `--timestamps` | off | Include `[MM:SS]` per line (overrides `--sections`) |
 | `--sections` | off | Split body by chapters (`### MM:SS Title` + TOC) |
 | `--keep-brackets` | off | Keep `[Music]`, `[Applause]`, etc. |
 | `--no-file` | off | Print transcript to stdout instead of saving |
-| `--transcript-dir` | `.` | Output directory for transcripts |
+| `--transcript-dir` | `./transcripts` | Output directory for transcripts (`--list` adds a folder per list) |
 | `--output-dir` | `~/Downloads` | Output directory for video/audio/subtitles |
-| `--limit` | `1` | Max results for `search` or `--list` |
-| `--force` | off | Re-fetch even when transcript already exists |
+| `--limit` | `search`: 1, `--list`: all | Max videos |
+| `--force` | off | Replace a transcript that already exists |
 | `--cookies` | off | Browser cookies for age-restricted videos (`'chrome:Profile 2'` or `false`) |
+| `--query` | — | Search words (may stand without the flag) |
 | `--` | — | Pass remaining arguments verbatim to `yt-dlp` |
+
+`--flag=value` works too. A flag the command does not know, a missing value or a bad `--limit` is an error (exit 2).
+Exit 1: nothing found, or at least one transcript of a batch or search failed.
 
 ## Age-Restricted Profile Selection
 
@@ -32,7 +36,7 @@ done
 
 ## HTTP 429 on Translated Captions
 
-For non-English videos, original-language captions download reliably while translated captions (`--lang en`/`de` on a Spanish-original video) frequently hit HTTP 429 (YouTube rate limiting; PO-token providers do not help). Check available original tracks with `yt-dlp --list-subs` and request the original language.
+For non-English videos, original-language captions download reliably while translated captions (`--lang en`/`de` on a Spanish-original video) frequently hit HTTP 429 (YouTube rate limiting; PO-token providers do not help). `vtd` takes the original language when `--lang` is left out; `yt-dlp --list-subs` shows all tracks.
 
 ## Troubleshooting
 

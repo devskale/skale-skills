@@ -5,7 +5,7 @@ description: Bash skill — download videos, audio, subtitles, or clean transcri
 license: MIT
 compatibility: "Node 18+ (youtube-transcript-plus) or yt-dlp on PATH; network for downloads"
 metadata:
-  version: "1.3.3"
+  version: "1.4.0"
 ---
 
 # Video Transcript Downloader
@@ -23,14 +23,17 @@ Install: `bash install.sh` (Linux/macOS) or `install.bat` (Windows). Needs `node
 
 ## Transcripts
 
-Default saves `./YYYY-MM-DD_title.md` with YAML frontmatter (`title`, `date`, `url`, `uploader`, `views`, `duration`) and **clean prose** (no timestamps). Report the saved file path when done.
+Saves `./transcripts/YYYY-MM-DD_channel_title.md` with YAML frontmatter (`title`, `date`, `id`, `url`, `language`, `uploader`, `views`, `duration`, `tags`) and **clean prose** (no timestamps). Report the saved file path when done.
+
+- **Language:** without `--lang` the one the video is spoken in.
+- **Nothing is replaced:** an existing transcript is kept (`--force` writes it anew); another language or a video of the same name gets its own file.
 
 ```bash
 vtd transcript --url 'https://...' --timestamps           # [MM:SS] per line
 vtd transcript --url 'https://...' --sections             # split by chapter + TOC
-vtd transcript --url 'https://...' --lang de              # subtitle language
+vtd transcript --url 'https://...' --lang en              # another language than the video's own
 vtd transcript --url 'https://...' --no-file              # print to stdout
-vtd transcript --url 'https://...' --transcript-dir ./t/  # custom output dir
+vtd transcript --url 'https://...' --transcript-dir ./t/  # custom output dir (from your directory)
 ```
 
 YouTube tries `youtube-transcript-plus` first, then `yt-dlp` subtitles; non-YouTube uses `yt-dlp`.
@@ -38,12 +41,12 @@ YouTube tries `youtube-transcript-plus` first, then `yt-dlp` subtitles; non-YouT
 ## Batch from a `youtube` list
 
 ```bash
-vtd transcript --list rust-async [--limit 5] [--force]    # reads ./lists/<name>.md
+vtd transcript --list rust-async [--limit 5] [--force]    # ./lists/<name>.md, or a path
 ```
 
 - Transcribes **`## Picks` only** (`## Excluded` never; `## Candidates`/`## Maybe` ignored).
 - Writes `./transcripts/<list-name>/<videoID>__<title>.md` + `INDEX.md`.
-- Resumable: skips already-downloaded transcripts; one failure doesn't abort the batch (non-zero exit if any failed).
+- Resumable: skips already-downloaded transcripts (with `--lang` only those in that language); one failure doesn't abort the batch (non-zero exit if any failed).
 
 ## Age-restricted videos (`--cookies`)
 
@@ -67,8 +70,9 @@ vtd download --url 'https://...' -- --format 137+140      # pass raw args to yt-
 
 ## Gotchas
 
-- **Translated captions frequently 429** on YouTube — request the video's original language (`yt-dlp --list-subs`).
+- **Translated captions frequently 429** on YouTube — leave out `--lang` to get the original language.
 - **Age-gate verification is per Google account**, not per Chrome install; if one profile fails, probe another ([references/options.md](references/options.md)).
+- **Links with `&list=`** mean that one video; `-- --yes-playlist` downloads all of them.
 - `--cookies` uses `yt-dlp` subtitles directly (`youtube-transcript-plus` cannot send cookies); combine with `-- --remote-components ejs:github` when JS challenge solving is needed.
 
 ## References

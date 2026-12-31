@@ -91,48 +91,60 @@ function cookieArgs(opts) {
     debug(`cookies (config): ${spec}`);
     return announce(spec);
   }
-  return [];
+  die("--cookies: no browser configured. Run `vtd cookies set chrome \"Profile 2\"` or pass it: --cookies 'chrome:Profile 2'", 2);
 }
 
+// Flags per command. A flag that a command does not know is an error, never silently ignored.
+const VALUE_FLAGS = ["url", "list", "query", "lang", "limit", "transcript-dir", "output-dir"];
+const BROWSER_SPEC = /^(true|false|(brave|chrome|chromium|edge|firefox|opera|safari|vivaldi|whale)([+:].*)?)$/i;
+const TEXT_FLAGS = ["lang", "timestamps", "sections", "keep-brackets", "no-file", "no-to-file", "to-file", "transcript-dir", "limit", "force", "cookies"];
+const COMMAND_FLAGS = {
+  transcript: ["url", "list", ...TEXT_FLAGS],
+  search: ["query", ...TEXT_FLAGS],
+  download: ["url", "output-dir", "cookies"],
+  audio: ["url", "output-dir", "cookies"],
+  subs: ["url", "output-dir", "lang", "cookies"],
+  formats: ["url", "cookies"],
+  chapters: ["url", "cookies"],
+  cookies: [],
+};
+
 function parseArgs(argv) {
-  // Tiny no-deps parser.
-  // - `--flag` => boolean
-  // - `--key value`
-  // - `--` => forward remaining args to yt-dlp
+  // `--flag`, `--key value`, `--key=value`; everything after `--` goes to yt-dlp.
   const positional = [];
   const opts = {};
-  let i = 0;
-  while (i < argv.length) {
+  for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === "--") {
       opts.extra = argv.slice(i + 1);
       break;
     }
+    if (a === "-h" || a === "--help") {
+      opts.help = true;
+      continue;
+    }
     if (!a.startsWith("--")) {
       positional.push(a);
-      i += 1;
       continue;
     }
-    const key = a.slice(2);
+    const eq = a.indexOf("=");
+    const key = eq < 0 ? a.slice(2) : a.slice(2, eq);
     const next = argv[i + 1];
-    const isValue = next !== undefined && !next.startsWith("--");
-    if (!isValue) {
+    if (VALUE_FLAGS.includes(key)) {
+      const value = eq < 0 ? next : a.slice(eq + 1);
+      if (!value || (eq < 0 && value.startsWith("--"))) die(`--${key} needs a value`, 2);
+      opts[key] = value;
+      if (eq < 0) i++;
+    } else if (eq >= 0) {
+      opts[key] = a.slice(eq + 1);
+    } else if ((key === "cookies" && BROWSER_SPEC.test(next || "")) || (key === "to-file" && /^(true|false)$/.test(next || ""))) {
+      opts[key] = next;
+      i++;
+    } else {
       opts[key] = true;
-      i += 1;
-      continue;
     }
-    if (opts[key] === undefined) opts[key] = next;
-    else if (Array.isArray(opts[key])) opts[key].push(next);
-    else opts[key] = [opts[key], next];
-    i += 2;
   }
   return { positional, opts };
-}
-
-function toArray(v) {
-  if (v === undefined) return [];
-  if (Array.isArray(v)) return v;
-  return [v];
 }
 
 function which(cmd) {
@@ -163,26 +175,38 @@ function resolveBin(name, fallback) {
 
 function run(cmd, args, { cwd } = {}) {
   return new Promise((resolve) => {
-    // Capture stdout + stderr to keep yt-dlp’s error context intact.
     const child = spawn(cmd, args, { cwd, stdio: ["ignore", "pipe", "pipe"] });
     let out = "";
+    let err = "";
     child.stdout.on("data", (d) => (out += d.toString()));
-    child.stderr.on("data", (d) => (out += d.toString()));
-    child.on("close", (code) => resolve({ code, out }));
+    child.stderr.on("data", (d) => (err += d.toString()));
+    child.on("error", (e) => resolve({ code: 1, out, err: e.message }));
+    child.on("close", (code) => resolve({ code, out, err }));
   });
 }
 
+// Every yt-dlp call goes through here. A watch link copied out of a playlist (…&list=…) means
+// that one video; `-- --yes-playlist` still gets the whole list.
+async function ytDlp(args, { url, extra = [], cookieArgs = [] }) {
+  const bin = resolveBin("yt-dlp", "/opt/homebrew/bin/yt-dlp");
+  if (!bin) throw new Error("missing yt-dlp; install `yt-dlp` and ensure it is on PATH");
+  const r = await run(bin, ["--no-playlist", ...args, ...cookieArgs, ...extra, "--", url]);
+  if (r.code !== 0) throw new Error(r.err.trim() || r.out.trim() || "yt-dlp failed");
+  return r.out;
+}
+
 function isYouTubeUrl(url) {
-  return /(^https?:\/\/)?(www\.)?(youtube\.com|youtu\.be)\//i.test(url);
+  return /^(https?:\/\/)?((www|m|music)\.)?(youtube\.com|youtu\.be|youtube-nocookie\.com)\//i.test(url);
 }
 
 function extractYouTubeId(input) {
-  if (!input) return null;
-  const raw = String(input).trim();
+  const raw = String(input || "").trim();
   if (/^[a-zA-Z0-9_-]{11}$/.test(raw)) return raw;
-  const m = raw.match(/(?:v=|youtu\.be\/)([a-zA-Z0-9_-]{11})/);
+  const m = raw.match(/(?:[?&]v=|youtu\.be\/|\/(?:shorts|live|embed)\/)([a-zA-Z0-9_-]{11})/);
   return m ? m[1] : null;
 }
+
+const fromCode = (code, raw) => (code <= 0x10ffff ? String.fromCodePoint(code) : raw);
 
 function decodeHtmlEntities(input) {
   if (!input) return input;
@@ -196,10 +220,9 @@ function decodeHtmlEntities(input) {
       .replace(/&gt;/g, ">")
       .replace(/&quot;/g, '"')
       .replace(/&apos;/g, "'")
-      .replace(/&#(\d+);/g, (_, dec) => String.fromCodePoint(Number(dec)))
-      .replace(/&#x([0-9a-fA-F]+);/g, (_, hex) =>
-        String.fromCodePoint(parseInt(hex, 16)),
-      );
+      .replace(/&nbsp;/g, " ")
+      .replace(/&#(\d{1,7});/g, (raw, dec) => fromCode(Number(dec), raw))
+      .replace(/&#x([0-9a-fA-F]{1,6});/g, (raw, hex) => fromCode(parseInt(hex, 16), raw));
     if (decoded === text) break;
     text = decoded;
   }
@@ -239,44 +262,24 @@ function formatChapters(chapters) {
 
 // ── Segment cleaning (offset-preserving) ─────────────────────────────────────
 // Offsets are normalized to MILLISECONDS everywhere internally.
-// youtube-transcript-plus returns offset in SECONDS; parseSrt/Vtt return ms.
+// youtube-transcript-plus returns offset in SECONDS; parseCues returns ms.
 
-function cleanSegmentsWithOffset(segments, { keepBrackets } = {}) {
+// Captions that yt-dlp delivers can overlap: a line is shown again while the next one appears,
+// or grows word by word. `overlapping` removes that. Only whole lines of three or more words
+// count as a repetition, so short captions ("So" / "Some people") stay intact. YouTube's own
+// auto captions (`rolling`) repeat every line, whatever its length.
+function cleanSegmentsWithOffset(segments, { keepBrackets, overlapping, rolling } = {}) {
   const cleaned = [];
   let prev = "";
-  for (const seg of segments) {
-    const rawText = typeof seg === "object" ? seg.text : seg;
-    const offset =
-      typeof seg === "object" && Number.isFinite(seg.offset)
-        ? seg.offset
-        : cleaned.length
-          ? cleaned[cleaned.length - 1].offset
-          : 0;
-    const s = String(rawText || "")
-      .replace(/\s+/g, " ")
-      .trim();
-    if (!s) continue;
-    const withoutTags = s.replace(/<[^>]+>/g, "").trim();
-    const withoutBrackets = keepBrackets
-      ? withoutTags
-      : withoutTags.replace(/\[[^\]]*\]/g, "").trim();
-    const withoutCurlies = withoutBrackets
-      .replace(/\{[^}]+\}/g, "")
-      .replace(/♪/g, "")
-      .trim();
-    const t = withoutCurlies.replace(/\s+/g, " ").trim();
+  for (const { text, offset } of segments) {
+    let t = String(text || "").replace(/\s+/g, " ").replace(/<[^>]+>/g, "");
+    if (!keepBrackets) t = t.replace(/\[[^\]]*\]/g, "");
+    t = t.replace(/\{[^}]+\}/g, "").replace(/♪/g, "").replace(/\s+/g, " ").trim();
     if (!t) continue;
-    if (t === prev) continue;
-    if (prev && t.startsWith(prev)) {
-      const newPart = t.slice(prev.length).trim();
-      if (newPart) cleaned.push({ offset, text: newPart });
-    } else if (prev && t.includes(prev)) {
-      const idx = t.indexOf(prev);
-      const newPart = (t.slice(0, idx) + t.slice(idx + prev.length)).trim();
-      if (newPart) cleaned.push({ offset, text: newPart });
-    } else {
-      cleaned.push({ offset, text: t });
-    }
+    const long = prev.split(" ").length >= 3;
+    if (overlapping && t === prev && (rolling || long)) continue;
+    const grown = overlapping && long && t.startsWith(prev + " ");
+    cleaned.push({ offset, text: grown ? t.slice(prev.length + 1) : t });
     prev = t;
   }
   return cleaned;
@@ -340,7 +343,7 @@ async function loadYoutubeTranscript() {
 
 async function fetchYoutubeSegments(id, lang) {
   const YoutubeTranscript = await loadYoutubeTranscript();
-  const transcript = await YoutubeTranscript.fetchTranscript(id, { lang });
+  const transcript = await YoutubeTranscript.fetchTranscript(id, lang ? { lang } : {});
   return transcript.map((e) => ({
     offset: Math.round((Number(e.offset) || 0) * 1000),
     text: decodeHtmlEntities(e.text),
@@ -351,85 +354,113 @@ async function fetchYtDlpSegments(url, lang, extra, cookieArgs = []) {
   const { tmpDir, subtitlePath } = await ytDlpSubtitlesToTemp({ url, lang, extra, cookieArgs });
   try {
     const raw = fs.readFileSync(subtitlePath, "utf8");
-    const segs = subtitlePath.endsWith(".srt") ? parseSrt(raw) : parseVtt(raw);
-    return segs.map((s) => ({ offset: s.offset, text: decodeHtmlEntities(s.text) }));
+    return {
+      segments: parseCues(raw).map((s) => ({ offset: s.offset, text: decodeHtmlEntities(s.text) })),
+      rolling: INLINE_TIME.test(raw),
+    };
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 }
 
-function slugifyForFile(input) {
-  const base = String(input || "video")
+// The track to fetch: the wanted language, or without --lang the one the video is spoken in.
+// Translated captions are the last choice, YouTube often refuses them (429).
+// Returns { code: name of the track, ytdlp: its name in yt-dlp }.
+function pickLanguage(meta, wanted) {
+  const manual = meta.subtitles || [];
+  const auto = meta.autoCaptions || [];
+  const base = (l) => l.toLowerCase().split("-")[0];
+  const spoken = meta.language || auto.find((l) => l.endsWith("-orig"))?.slice(0, -5);
+  const lang = wanted || spoken || manual.find((l) => base(l) === "en") || manual[0];
+  if (!lang) return { code: wanted, ytdlp: wanted || "en" };
+  const hit = manual.find((l) => l === lang)
+    || manual.find((l) => base(l) === lang || l === base(lang))
+    || (auto.includes(lang) ? null : manual.find((l) => base(l) === base(lang)));
+  if (hit) return { code: hit, ytdlp: hit };
+  const track = [`${lang}-orig`, lang, `${base(lang)}-orig`, base(lang)].find((l) => auto.includes(l)) || lang;
+  return { code: track.replace(/-orig$/, ""), ytdlp: track };
+}
+
+// Letters of every script stay, so titles and lists in Japanese or Russian keep distinct names.
+// Limited in bytes too: file systems allow 255 per name.
+function slugifyForFile(input, chars = 80, bytes = 120) {
+  const slug = String(input || "")
     .normalize("NFKD")
     .replace(/[\u0300-\u036f]/g, "")
-    .replace(/[^a-zA-Z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .toLowerCase()
-    .slice(0, 80);
-  return base || "video";
+    .normalize("NFC")
+    .replace(/[^\p{L}\p{M}\p{N}]+/gu, "-")
+    .toLowerCase();
+  let out = "";
+  for (const c of [...slug.replace(/^-+/, "")].slice(0, chars)) {
+    if (Buffer.byteLength(out + c) > bytes) break;
+    out += c;
+  }
+  return out.replace(/-+$/, "");
 }
 
-function buildTranscriptFilename({ uploadDate, title, id, uploader }) {
-  let datePart;
-  if (uploadDate && /^\d{8}$/.test(uploadDate)) {
-    datePart = `${uploadDate.slice(0, 4)}-${uploadDate.slice(4, 6)}-${uploadDate.slice(6, 8)}`;
-  } else {
-    const now = new Date();
-    const yyyy = now.getFullYear();
-    const mm = String(now.getMonth() + 1).padStart(2, "0");
-    const dd = String(now.getDate()).padStart(2, "0");
-    datePart = `${yyyy}-${mm}-${dd}`;
-  }
-  // Channel slug (truncated to 25 chars; falls back to video id when unknown).
-  // The full video id stays in frontmatter for collision-proofing.
-  const channelSource = uploader && uploader !== "Unknown" ? uploader : id || "unknown";
-  const channelSlug = slugifyForFile(channelSource).slice(0, 25) || "unknown";
-  const titleSlug = slugifyForFile(title || "video");
-  return `${datePart}_${channelSlug}_${titleSlug}.md`;
+const isoDate = (d) => (/^\d{8}$/.test(d || "") ? `${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6, 8)}` : null);
+
+function today() {
+  const n = new Date();
+  return `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, "0")}-${String(n.getDate()).padStart(2, "0")}`;
 }
 
-async function getVideoMeta(url, cookieArgs = [], extra = []) {
-  const ytdlp = resolveBin("yt-dlp", "/opt/homebrew/bin/yt-dlp");
-  if (!ytdlp)
-    throw new Error(
-      "missing yt-dlp; install `yt-dlp` and ensure it is on PATH",
-    );
-  const args = [
-    "--dump-json",
-    "--no-download",
-    ...cookieArgs,
-    ...extra,
-    url,
-  ];
-  const r = await run(ytdlp, args);
-  if (r.code !== 0) throw new Error(r.out.trim() || "yt-dlp metadata failed");
-  // yt-dlp may mix stderr progress info with stdout JSON;
-  // extract the JSON object (starts with "{" ) from the combined output.
-  let jsonStr = r.out.trim();
-  const jsonStart = jsonStr.indexOf("{");
-  if (jsonStart >= 0) {
-    const jsonEnd = jsonStr.lastIndexOf("}") + 1;
-    jsonStr = jsonStr.slice(jsonStart, jsonEnd);
-  }
-  let info;
-  try {
-    info = JSON.parse(jsonStr);
-  } catch {
-    return {};
-  }
+function transcriptBaseName({ uploadDate, title, id, uploader }) {
+  const channel = slugifyForFile(uploader, 25, 50) || slugifyForFile(id, 25) || "unknown";
+  return `${isoDate(uploadDate) || today()}_${channel}_${slugifyForFile(title) || id || "video"}`;
+}
+
+// What a transcript on disk is about. Files from before 1.4.0 name no language: they were
+// fetched with the old default, English.
+function readTranscriptHead(file) {
+  const head = fs.readFileSync(file, "utf8").split(/^---$/m)[1] || "";
+  const field = (k) => head.match(new RegExp(`^${k}: "?(.*?)"?$`, "m"))?.[1];
+  return { id: field("id"), language: field("language") || "en" };
+}
+
+// Where a transcript goes. A name taken by another video gets the id as suffix, one taken by
+// another language the language, so nothing is replaced. `existing` = this very transcript is there.
+function transcriptTarget(dir, base, { id, language }) {
+  const lang = language || "en";
+  const fileOf = (name) => path.join(dir, `${name}.md`);
+  const headOf = (name) => (fs.existsSync(fileOf(name)) ? readTranscriptHead(fileOf(name)) : null);
+  const mine = (head) => (head.id || "") === (id || "");
+
+  let name = base;
+  let head = headOf(name);
+  if (head && !mine(head)) head = headOf((name = `${base}_${id || "other"}`));
+  if (head && mine(head) && head.language !== lang) head = headOf((name = `${name}_${lang}`));
+  if (head && !(mine(head) && head.language === lang)) throw new Error(`${fileOf(name)} holds another transcript; move it away first`);
+  return { file: fileOf(name), existing: Boolean(head) };
+}
+
+function metaFromInfo(info, url) {
   return {
     uploadDate: info.upload_date || null,
     title: (info.title || null)?.slice(0, 200),
     id: info.id || null,
-    viewCount: String(info.view_count || "0"),
-    likeCount: String(info.like_count || "0"),
-    uploader: info.uploader || "Unknown",
-    duration: String(info.duration || "0"),
+    viewCount: info.view_count,
+    likeCount: info.like_count,
+    uploader: info.uploader || info.channel || null,
+    duration: info.duration || null,
     webpageUrl: info.webpage_url || url,
     tags: info.tags || [],
     chapters: normalizeChapters(info.chapters),
+    language: info.language || null,
+    subtitles: Object.keys(info.subtitles || {}).filter((l) => l !== "live_chat"),
+    autoCaptions: Object.keys(info.automatic_captions || {}),
   };
 }
+
+async function getVideoMeta(url, cookieArgs = [], extra = []) {
+  const out = await ytDlp(["--dump-json", "--no-download", "--playlist-items", "1:2"], { url, extra, cookieArgs });
+  const lines = out.split("\n").filter((l) => l.startsWith("{"));
+  if (lines.length > 1)
+    throw new PlaylistError(`${url} holds several videos. Pick one with \`-- --playlist-items 1\`; for a YouTube playlist: \`youtube playlist-import\`, then \`vtd transcript --list <name>\`.`);
+  return metaFromInfo(JSON.parse(lines[0] || "{}"), url);
+}
+
+class PlaylistError extends Error {}
 
 function formatDurationHMS(totalSeconds) {
   const s = Math.max(0, Math.round(Number(totalSeconds) || 0));
@@ -440,57 +471,27 @@ function formatDurationHMS(totalSeconds) {
   return `${m}:${String(sec).padStart(2, "0")}`;
 }
 
-async function saveTranscriptToFile({ text, url, transcriptDir, meta, filename, sections }) {
-  if (!meta) {
-    try {
-      meta = await getVideoMeta(url);
-    } catch(e) {
-      debug(`getVideoMeta failed: ${e.message}`);
-      meta = { id: extractYouTubeId(url), title: null };
-    }
-  }
-  const fname = filename || buildTranscriptFilename(meta);
-  const dir = path.resolve(transcriptDir);
-  debug(`Creating directory: ${dir}`);
-  fs.mkdirSync(dir, { recursive: true });
-  const fullPath = path.join(dir, fname);
-
+function writeTranscript({ file, text, meta, language, sections }) {
+  const q = (v) => JSON.stringify(String(v)); // a JSON string is valid YAML, whatever is in it
+  const known = (key, v) => (v === undefined || v === null || v === "" ? [] : [`${key}: ${v}`]);
   const frontmatter = [
     "---",
-    `title: "${(meta.title || "video").replace(/"/g, '\\"')}"`,
-    `date: ${meta.uploadDate ? `${meta.uploadDate.slice(0, 4)}-${meta.uploadDate.slice(4, 6)}-${meta.uploadDate.slice(6, 8)}` : new Date().toISOString().split("T")[0]}`,
-    `id: ${meta.id}`,
-    `url: ${meta.webpageUrl}`,
-    `uploader: "${(meta.uploader || "").replace(/"/g, '\\"')}"`,
-    `likes: ${meta.likeCount}`,
-    `views: ${meta.viewCount}`,
-    `duration: "${formatDurationHMS(meta.duration)}"`,
-    `duration_seconds: ${Number(meta.duration) || 0}`,
-    ...(meta.tags?.length ? [`tags:`, ...meta.tags.map((t) => `  - ${t}`)] : []),
+    `title: ${q(meta.title || "video")}`,
+    `date: ${isoDate(meta.uploadDate) || today()}`,
+    ...known("id", meta.id),
+    ...known("url", meta.webpageUrl),
+    ...known("language", language),
+    ...(meta.uploader ? [`uploader: ${q(meta.uploader)}`] : []),
+    ...known("likes", meta.likeCount),
+    ...known("views", meta.viewCount),
+    ...(meta.duration ? [`duration: "${formatDurationHMS(meta.duration)}"`, `duration_seconds: ${Number(meta.duration)}`] : []),
+    ...(meta.tags?.length ? ["tags:", ...meta.tags.map((t) => `  - ${q(t)}`)] : []),
     "---",
     "",
   ].join("\n");
-
-  const chaptersSection = sections ? formatChapters(meta.chapters) : "";
-  let body = "";
-  if (chaptersSection) body += "\n" + chaptersSection + "\n";
-  body += String(text || "").trimEnd() + "\n";
-  fs.writeFileSync(fullPath, frontmatter + body, "utf8");
-  debug(`Saved transcript to: ${fullPath}`);
-  return fullPath;
-}
-
-function cleanSegments(segments, { keepBrackets } = {}) {
-  // Retained for backward compatibility; cleanSegmentsWithOffset is preferred.
-  return cleanSegmentsWithOffset(segments, { keepBrackets }).map((s) => s.text);
-}
-
-function toParagraph(segments, { keepBrackets } = {}) {
-  return cleanSegmentsWithOffset(segments, { keepBrackets })
-    .map((s) => s.text)
-    .join(" ")
-    .replace(/\s+/g, " ")
-    .trim();
+  const chapters = sections ? formatChapters(meta.chapters) : "";
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, `${frontmatter}${chapters ? `\n${chapters}\n` : ""}${text.trimEnd()}\n`, "utf8");
 }
 
 function parseTime(str) {
@@ -503,202 +504,108 @@ function parseTime(str) {
   return s * 1000 + (msStr ? Number(msStr) : 0);
 }
 
-function parseSrt(text) {
-  const lines = String(text).split(/\r?\n/);
-  const segments = [];
-  let currStart = 0;
-  let currText = [];
+const INLINE_TIME = /<\d{2}:\d{2}:\d{2}\.\d{3}>/;
 
-  for (const line of lines) {
-    const l = line.trim();
-    if (!l) {
-      if (currText.length > 0) {
-        segments.push({ offset: currStart, text: currText.join(" ") });
-        currText = [];
-      }
-      continue;
-    }
-    if (/^\d+$/.test(l)) continue;
-    if (l.includes("-->")) {
-      const [start] = l.split("-->");
-      currStart = parseTime(start.trim());
-      continue;
-    }
-    currText.push(l);
-  }
-  if (currText.length > 0) {
-    segments.push({ offset: currStart, text: currText.join(" ") });
+// WebVTT and SRT: text is only what stands between a time line and the next empty line. Cue
+// numbers, NOTE and STYLE blocks are outside of that. (YouTube's cues contain lines with a
+// single space, those do not end a cue.)
+function parseCues(text) {
+  const segments = [];
+  let start = null;
+  for (const line of String(text).split(/\r?\n/)) {
+    if (line.includes("-->")) start = parseTime(line.split("-->")[0].trim());
+    else if (line === "") start = null;
+    else if (start !== null && line.trim()) segments.push({ offset: start, text: line.trim() });
   }
   return segments;
 }
 
-function parseVtt(text) {
-  const lines = String(text).split(/\r?\n/);
-  const segments = [];
-  let currStart = 0;
-  for (const line of lines) {
-    const l = line.trim();
-    if (!l) continue;
-    if (l === "WEBVTT" || l.startsWith("Kind:") || l.startsWith("Language:"))
-      continue;
-    if (/^(align|position|size|line):/i.test(l)) continue;
-    if (l.includes("-->")) {
-      currStart = parseTime(l.split("-->")[0].trim());
-      continue;
-    }
-    // Remove inline timestamps like "<00:00:00.000>"
-    const cleaned = l.replace(/<\d{2}:\d{2}:\d{2}\.\d{3}>/g, "").trim();
-    if (cleaned) segments.push({ offset: currStart, text: cleaned });
-  }
-  return segments;
-}
-
-async function ytDlpSubtitlesToTemp({ url, lang, ytdlpPath, extra, cookieArgs = [] }) {
-  const ytdlp = ytdlpPath || resolveBin("yt-dlp", "/opt/homebrew/bin/yt-dlp");
-  if (!ytdlp)
-    throw new Error(
-      "missing yt-dlp; install `yt-dlp` and ensure it is on PATH",
-    );
-
+async function ytDlpSubtitlesToTemp({ url, lang, extra = [], cookieArgs = [] }) {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "vtd-subs-"));
-  const outTemplate = path.join(tmpDir, "%(id)s.%(ext)s");
-
-  const args = [];
-  args.push(
-    "--write-sub",
-    "--write-auto-sub",
-    "--skip-download",
-    "--sub-lang",
-    lang,
-    "-o",
-    outTemplate,
-    ...cookieArgs,
-  );
-  if (extra?.length) args.push(...extra);
-  args.push(url);
-
-  const r = await run(ytdlp, args);
-  if (r.code !== 0) {
+  try {
+    await ytDlp(
+      ["--write-sub", "--write-auto-sub", "--skip-download", "--sub-format", "vtt/srt/best", "--sub-lang", lang,
+        "-o", path.join(tmpDir, "%(id)s.%(ext)s")],
+      { url, extra, cookieArgs },
+    );
+    const files = fs.readdirSync(tmpDir).filter((f) => /\.(vtt|srt|ass|ttml)$/i.test(f));
+    if (files.length === 0) throw new Error(`no subtitles found (lang=${lang})`);
+    return { tmpDir, subtitlePath: path.join(tmpDir, files[0]) };
+  } catch (e) {
     fs.rmSync(tmpDir, { recursive: true, force: true });
-    throw new Error(r.out.trim() || "yt-dlp subtitle download failed");
+    throw e;
   }
-
-  const files = fs
-    .readdirSync(tmpDir)
-    .map((f) => path.join(tmpDir, f))
-    .filter((f) => /\.(vtt|srt|ass|ttml)$/i.test(f))
-    .sort((a, b) => fs.statSync(b).mtimeMs - fs.statSync(a).mtimeMs);
-
-  if (files.length === 0) {
-    fs.rmSync(tmpDir, { recursive: true, force: true });
-    throw new Error(`no subtitles found (lang=${lang})`);
-  }
-
-  return { tmpDir, subtitlePath: files[0] };
 }
 
+// Returns { file, kept } or, without toFile, { text }. `baseName(meta)` names the file.
 async function downloadTranscript({
-  url,
-  lang,
-  timestamps,
-  sections,
-  keepBrackets,
-  extra,
-  toFile,
-  transcriptDir,
-  meta,
-  filename,
-  silent,
-  cookieArgs = [],
+  url, lang, timestamps, sections, keepBrackets, extra, toFile, transcriptDir, meta, force,
+  baseName = transcriptBaseName, cookieArgs = [],
 }) {
-  if (!url) throw new Error("missing url");
-
-  // Fetch metadata once: chapters drive sectioning, and meta drives filename + frontmatter.
+  // Metadata first: it holds the languages, the chapters and what the file is called.
   if (!meta) {
     try {
       meta = await getVideoMeta(url, cookieArgs, extra);
     } catch (e) {
-      debug(`getVideoMeta failed: ${e.message}`);
-      meta = { id: extractYouTubeId(url), title: null };
+      if (e instanceof PlaylistError) throw e;
+      note(`no metadata for ${url} (${lastLine(e.message)}) — title, date and language are unknown`);
+      meta = { id: extractYouTubeId(url), webpageUrl: url };
     }
   }
+  const { code: language, ytdlp: track } = pickLanguage(meta, lang);
+  if (!lang && language && !/^en\b/i.test(language)) note(`language: ${language} (the video's own; --lang picks another)`);
 
-  // Fetch transcript segments with offsets normalized to milliseconds.
-  // Preferred: youtube-transcript-plus (fast, no files). Fallback: yt-dlp subtitles.
+  let target = null;
+  if (toFile) {
+    target = transcriptTarget(path.resolve(transcriptDir), baseName(meta), { id: meta.id, language });
+    if (target.existing && !force) return { file: target.file, kept: true };
+  }
+
+  // Preferred: youtube-transcript-plus (fast, no files, but cannot send cookies).
   let segments = [];
-  if (isYouTubeUrl(url)) {
-    const id = extractYouTubeId(url);
-    if (id) {
-      try {
-        segments = await fetchYoutubeSegments(id, lang);
-      } catch (e) {
-        debug(`youtube transcript fetch failed: ${e.message}; falling back to yt-dlp`);
-      }
+  let overlap = {};
+  const id = isYouTubeUrl(url) || extractYouTubeId(url) === url ? extractYouTubeId(url) : null;
+  if (id && !cookieArgs.length) {
+    try {
+      segments = await fetchYoutubeSegments(id, language);
+    } catch (e) {
+      debug(`youtube transcript fetch failed: ${e.message}; falling back to yt-dlp`);
     }
   }
   if (segments.length === 0) {
-    segments = await fetchYtDlpSegments(url, lang, extra, cookieArgs);
+    const fetched = await fetchYtDlpSegments(url, track, extra, cookieArgs);
+    segments = fetched.segments;
+    overlap = { overlapping: true, rolling: fetched.rolling };
   }
-  if (segments.length === 0) throw new Error("empty transcript");
-
-  const cleaned = cleanSegmentsWithOffset(segments, { keepBrackets });
-  if (cleaned.length === 0) throw new Error("empty transcript after cleaning");
+  const cleaned = cleanSegmentsWithOffset(segments, { keepBrackets, ...overlap });
+  if (cleaned.length === 0) throw new Error("empty transcript");
 
   // Body format priority: --timestamps > --sections (chaptered) > single clean paragraph.
-  const body = bodyFromCleaned(cleaned, {
-    timestamps,
-    sections,
-    chapters: meta.chapters,
-  });
-
-  if (toFile) {
-    const filePath = await saveTranscriptToFile({
-      text: body,
-      url,
-      transcriptDir,
-      meta,
-      filename,
-      sections,
-    });
-    if (!silent)
-      process.stdout.write(
-        `The transcript is extensive. It's saved to: ${filePath}\n`,
-      );
-    return filePath;
-  } else {
-    process.stdout.write(body + "\n");
-    return null;
-  }
+  if (sections && !timestamps && !meta.chapters?.length) note("--sections: this video has no chapters");
+  const text = bodyFromCleaned(cleaned, { timestamps, sections, chapters: meta.chapters });
+  if (!toFile) return { text };
+  writeTranscript({ file: target.file, text, meta, language, sections });
+  return { file: target.file, kept: false };
 }
 
-async function cmdTranscript(opts) {
-  try {
-    await downloadTranscript(opts);
-  } catch (e) {
-    die(e.message);
-  }
+const note = (message) => process.stderr.write(`NOTE  ${message}\n`);
+const lastLine = (text) => String(text || "").split("\n").map((l) => l.trim()).filter(Boolean).pop() || "failed";
+
+function printResult({ file, kept, text }) {
+  if (text !== undefined) process.stdout.write(text + "\n");
+  else if (kept) process.stdout.write(`This transcript exists already and was kept (--force writes it anew): ${file}\n`);
+  else process.stdout.write(`The transcript is extensive. It's saved to: ${file}\n`);
 }
 
 // ── List (batch) support: transcribe a youtube-curated ./lists/<name>.md ─────
 
 function listSlugFrom(nameOrPath) {
-  return (
-    (path.basename(nameOrPath, ".md") || "list")
-      .replace(/[^a-z0-9-]+/gi, "-")
-      .toLowerCase()
-      .slice(0, 60) || "list"
-  );
+  return slugifyForFile(path.basename(nameOrPath, ".md"), 60, 180) || "list";
 }
 
 function resolveListPath(name, invokedPwd) {
-  if (!name) return null;
-  if (path.isAbsolute(name) || name.includes(path.sep) || name.includes("/")) {
-    return fs.existsSync(name) ? name : fs.existsSync(name + ".md") ? name + ".md" : null;
-  }
-  const base = path.join(invokedPwd, "lists", name);
-  if (fs.existsSync(base)) return base;
-  if (fs.existsSync(base + ".md")) return base + ".md";
-  return null;
+  const base = /[\\/]/.test(name) ? path.resolve(invokedPwd, name) : path.join(invokedPwd, "lists", name);
+  return [base, `${base}.md`].find((f) => fs.existsSync(f) && fs.statSync(f).isFile()) || null;
 }
 
 function parseListSection(text, section) {
@@ -712,36 +619,37 @@ function parseListSection(text, section) {
       continue;
     }
     if (!inSection) continue;
-    const m = line.match(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/);
-    if (!m) continue;
-    entries.push({
-      title: m[1].replace(/^\*\*|\*\*$/g, "").trim(),
-      url: m[2],
-      id: extractYouTubeId(m[2]) || "",
-    });
+    // Titles may contain brackets ("Rust [4K]"); a bare link is an entry too.
+    const m = line.replace(/^\s*[-*]\s+\[[ xX]\]\s+/, "").match(/\[(.+?)\]\((https?:\/\/[^\s)]+)\)/);
+    const url = m ? m[2] : line.match(/https?:\/\/[^\s)>]+/)?.[0];
+    if (!url) continue;
+    entries.push({ title: m ? m[1].replace(/^\*\*|\*\*$/g, "").trim() : url, url, id: extractYouTubeId(url) });
   }
   return entries;
 }
 
-function findExistingTranscript(dir, videoId) {
+// Already there? Without --lang any language counts, with --lang only that one.
+function findExistingTranscript(dir, videoId, lang) {
   if (!videoId || !fs.existsSync(dir)) return null;
-  const esc = videoId.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const re = new RegExp(`^${esc}__.*\\.md$`);
-  const hit = fs.readdirSync(dir).filter((f) => re.test(f));
-  return hit.length ? path.join(dir, hit[0]) : null;
+  const base = (l) => l.split("-")[0];
+  const same = (have) => have === lang || base(have) === lang || have === base(lang);
+  const hit = fs.readdirSync(dir)
+    .filter((f) => f.startsWith(`${videoId}__`) && f.endsWith(".md"))
+    .find((f) => !lang || same(readTranscriptHead(path.join(dir, f)).language));
+  return hit ? path.join(dir, hit) : null;
 }
 
-async function cmdTranscriptList({ list, lang, timestamps, sections, keepBrackets, extra, force, limit, invokedPwd, cookieArgs = [] }) {
+async function cmdTranscriptList({ list, lang, timestamps, sections, keepBrackets, extra, force, limit, invokedPwd, transcriptDir, cookieArgs = [] }) {
   const listPath = resolveListPath(list, invokedPwd);
-  if (!listPath) die(`list not found: ${list} (looked in ./lists/${list}.md)`);
+  if (!listPath) die(`list not found: ${list} (looked for ${/[\\/]/.test(list) ? list : `./lists/${list}.md`})`);
   const picks = parseListSection(fs.readFileSync(listPath, "utf8"), "Picks");
   if (!picks.length) die(`no '## Picks' entries found in ${listPath}`);
 
   const slug = listSlugFrom(listPath);
-  const dir = path.join(invokedPwd, "transcripts", slug);
+  const dir = path.join(transcriptDir, slug);
   fs.mkdirSync(dir, { recursive: true });
 
-  const targets = limit ? picks.slice(0, Number(limit)) : picks;
+  const targets = limit ? picks.slice(0, limit) : picks;
   const total = targets.length;
   let done = 0,
     skipped = 0;
@@ -751,7 +659,7 @@ async function cmdTranscriptList({ list, lang, timestamps, sections, keepBracket
   for (let i = 0; i < total; i++) {
     const p = targets[i];
     const label = `[${i + 1}/${total}] ${p.title || p.url}`;
-    const existing = force ? null : findExistingTranscript(dir, p.id);
+    const existing = force ? null : findExistingTranscript(dir, p.id, lang);
     if (existing) {
       skipped++;
       process.stderr.write(`${label} — skipped (exists)\n`);
@@ -760,9 +668,7 @@ async function cmdTranscriptList({ list, lang, timestamps, sections, keepBracket
     }
     process.stderr.write(`${label} …\n`);
     try {
-      const titleSlug = slugifyForFile(p.title || "video").slice(0, 60);
-      const fname = `${p.id || "noid"}__${titleSlug}.md`;
-      const saved = await downloadTranscript({
+      const { file: saved, kept } = await downloadTranscript({
         url: p.url,
         lang,
         timestamps,
@@ -771,19 +677,16 @@ async function cmdTranscriptList({ list, lang, timestamps, sections, keepBracket
         extra,
         toFile: true,
         transcriptDir: dir,
-        filename: fname,
-        silent: true,
+        baseName: (meta) => `${p.id || slugifyForFile(meta.id) || "noid"}__${slugifyForFile(p.title, 60) || "video"}`,
+        force,
         cookieArgs,
       });
-      done++;
-      process.stderr.write(`  ✓ ${path.basename(saved)}\n`);
-      rows.push({ ...p, status: "done", file: path.basename(saved) });
+      if (kept) skipped++;
+      else done++;
+      process.stderr.write(`  ✓ ${path.basename(saved)}${kept ? " (exists, kept)" : ""}\n`);
+      rows.push({ ...p, status: kept ? "skipped" : "done", file: path.basename(saved) });
     } catch (e) {
-      const shortErr = (e.message || "")
-        .split("\n")
-        .map((s) => s.trim())
-        .filter(Boolean)
-        .pop() || "failed";
+      const shortErr = lastLine(e.message);
       failed.push({ ...p, error: shortErr });
       process.stderr.write(`  ✗ ${shortErr}\n`);
       rows.push({ ...p, status: `failed: ${shortErr}`, file: "" });
@@ -792,11 +695,11 @@ async function cmdTranscriptList({ list, lang, timestamps, sections, keepBracket
 
   const idx = [
     `# ${slug} — transcripts`,
-    `_Generated ${new Date().toISOString().split("T")[0]} · ${done} done · ${skipped} skipped · ${failed.length} failed_`,
+    `_Generated ${today()} · ${done} done · ${skipped} skipped · ${failed.length} failed_`,
     "",
     "| # | Title | Status | File |",
     "|---|---|---|---|",
-    ...rows.map((r, i) => `| ${i + 1} | ${r.title} | ${r.status} | ${r.file || "-"} |`),
+    ...rows.map((r, i) => `| ${i + 1} | ${r.title.replace(/\|/g, "\\|")} | ${r.status.replace(/\|/g, "\\|")} | ${r.file || "-"} |`),
   ];
   fs.writeFileSync(path.join(dir, "INDEX.md"), idx.join("\n") + "\n", "utf8");
 
@@ -809,113 +712,48 @@ async function cmdTranscriptList({ list, lang, timestamps, sections, keepBracket
   if (failed.length) process.exit(1);
 }
 
-async function cmdSearch({
-  query,
-  limit,
-  lang,
-  timestamps,
-  sections,
-  keepBrackets,
-  extra,
-  toFile,
-  transcriptDir,
-  cookieArgs = [],
-}) {
-  if (!query) die("missing query");
-  let searchLimit = limit ? Number(limit) : 1;
-
-  // Auto-detect "top N" in query
-  const topMatch = query.match(/top\s*(\d+)/i);
-  if (topMatch && !limit) {
-    searchLimit = Number(topMatch[1]);
+async function cmdSearch({ query, limit, ...options }) {
+  // "top N" in the query sets the count
+  const count = limit || Number(query.match(/top\s*(\d+)/i)?.[1]) || 1;
+  console.error(`Searching for: "${query}" (limit: ${count})...`);
+  let found;
+  try {
+    const out = await ytDlp(["--dump-json", "--no-download"], { url: `ytsearch${count}:${query}` });
+    found = out.split("\n").filter((l) => l.startsWith("{")).map((l) => JSON.parse(l));
+  } catch (e) {
+    die("search failed: " + e.message);
   }
+  if (found.length === 0) die("No videos found.");
+  console.error(`Found ${found.length} videos. Processing...`);
 
-  const ytdlp = resolveBin("yt-dlp", "/opt/homebrew/bin/yt-dlp");
-  if (!ytdlp) die("missing yt-dlp");
-
-  // ytsearchN:query
-  const searchArg = `ytsearch${searchLimit}:${query}`;
-  const args = [
-    "--dump-json",
-    "--no-download",
-    searchArg,
-  ];
-
-  console.error(`Searching for: "${query}" (limit: ${searchLimit})...`);
-
-  const r = await run(ytdlp, args);
-  if (r.code !== 0) die("search failed: " + r.out);
-
-  // --dump-json prints one JSON object per video, each on its own line
-  const lines = r.out
-    .split("\n")
-    .map((s) => s.trim())
-    .filter(Boolean);
-
-  if (lines.length === 0) {
-    console.error("No videos found.");
-    return;
-  }
-
-  console.error(`Found ${lines.length} videos. Processing...`);
-
-  for (const raw of lines) {
-    let info;
-    try { info = JSON.parse(raw); } catch { continue; }
-    const uploadDate = info.upload_date || null;
-    const title = (info.title || null)?.slice(0, 200);
-    const id = info.id;
-    const meta = { uploadDate, title, id, uploader: info.uploader || "Unknown", chapters: normalizeChapters(info.chapters) };
-    const url = `https://www.youtube.com/watch?v=${id}`;
-
-    console.error(`Processing [${id}] ${title}...`);
+  let failed = 0;
+  for (const info of found) {
+    const url = `https://www.youtube.com/watch?v=${info.id}`;
+    console.error(`Processing [${info.id}] ${info.title}...`);
     try {
-      await downloadTranscript({
-        url,
-        lang,
-        timestamps,
-        sections,
-        keepBrackets,
-        extra,
-        toFile: true, // Default to file for search results as per user intent
-        transcriptDir,
-        meta,
-        cookieArgs,
-      });
+      const result = await downloadTranscript({ ...options, url, meta: metaFromInfo(info, url) });
+      if (result.text !== undefined) process.stdout.write(`# ${info.title}\n${url}\n\n`);
+      printResult(result);
     } catch (e) {
-      console.error(`Failed to process ${url}: ${e.message}`);
+      failed++;
+      console.error(`Failed to process ${url}: ${lastLine(e.message)}`);
     }
   }
+  if (failed) die(`${failed} of ${found.length} transcripts failed.`);
 }
 
-async function cmdChapters({ url, cookieArgs = [], extra = [] }) {
-  if (!url) die("missing --url");
-  let meta;
-  try {
-    meta = await getVideoMeta(url, cookieArgs, extra);
-  } catch (e) {
-    die(e.message);
-  }
-  if (!meta.chapters || meta.chapters.length === 0) {
-    die("No chapters found for this video.");
-  }
+async function cmdChapters({ url, cookieArgs, extra }) {
+  const meta = await getVideoMeta(url, cookieArgs, extra);
+  if (!meta.chapters.length) die("No chapters found for this video.");
   process.stdout.write(formatChapters(meta.chapters));
 }
 
-async function cmdSubs({ url, lang, outputDir, extra, cookieArgs = [] }) {
-  if (!url) die("missing --url");
-
-  const { tmpDir, subtitlePath } = await ytDlpSubtitlesToTemp({
-    url,
-    lang,
-    extra,
-    cookieArgs,
-  });
-
+async function cmdSubs({ url, lang, outputDir, extra, cookieArgs }) {
+  const track = pickLanguage(await getVideoMeta(url, cookieArgs, extra), lang).ytdlp;
+  const { tmpDir, subtitlePath } = await ytDlpSubtitlesToTemp({ url, lang: track, extra, cookieArgs });
   try {
-    const out = path.resolve(outputDir);
-    fs.mkdirSync(out, { recursive: true });
-    const dest = path.join(out, path.basename(subtitlePath));
+    fs.mkdirSync(outputDir, { recursive: true });
+    const dest = path.join(outputDir, path.basename(subtitlePath));
     fs.copyFileSync(subtitlePath, dest);
     process.stdout.write(dest + "\n");
   } finally {
@@ -923,260 +761,116 @@ async function cmdSubs({ url, lang, outputDir, extra, cookieArgs = [] }) {
   }
 }
 
-async function cmdDownload({ url, outputDir, extra, cookieArgs = [] }) {
-  if (!url) die("missing --url");
-  const ytdlp = resolveBin("yt-dlp", "/opt/homebrew/bin/yt-dlp");
-  if (!ytdlp) die("missing yt-dlp; install `yt-dlp` and ensure it is on PATH");
-
-  const out = path.resolve(outputDir);
-  fs.mkdirSync(out, { recursive: true });
-
-  const args = [];
-
+async function downloadFiles(args, { url, outputDir, extra, cookieArgs }) {
+  fs.mkdirSync(outputDir, { recursive: true });
   // `--print after_move:filepath` gives the final path after merges/remux.
-  args.push(
-    "-P",
-    out,
-    "-o",
-    "%(title).200B (%(id)s).%(ext)s",
-    "-S",
-    "res,ext:mp4:m4a,tbr",
-    "--print",
-    "after_move:filepath",
-    ...cookieArgs,
+  const out = await ytDlp(
+    ["-P", outputDir, "-o", "%(title).200B (%(id)s).%(ext)s", ...args, "--print", "after_move:filepath"],
+    { url, extra, cookieArgs },
   );
-  if (extra?.length) args.push(...extra);
-  args.push(url);
-
-  const r = await run(ytdlp, args);
-  if (r.code !== 0) die(r.out.trim() || "yt-dlp download failed");
-
-  const lines = r.out.split("\n").map((l) => l.trim());
-  const filePath = lines.find((l) => l.startsWith("/") && fs.existsSync(l));
-  if (!filePath)
-    die(r.out.trim() || "could not determine downloaded file path");
-  process.stdout.write(path.resolve(filePath) + "\n");
+  const files = out.split("\n").map((l) => l.trim()).filter((l) => path.isAbsolute(l) && fs.existsSync(l));
+  if (!files.length) die(out.trim() || "could not determine downloaded file path");
+  process.stdout.write(files.join("\n") + "\n");
 }
 
-async function cmdAudio({ url, outputDir, extra, cookieArgs = [] }) {
-  if (!url) die("missing --url");
-  const ytdlp = resolveBin("yt-dlp", "/opt/homebrew/bin/yt-dlp");
-  if (!ytdlp) die("missing yt-dlp; install `yt-dlp` and ensure it is on PATH");
+const cmdDownload = (o) => downloadFiles(["-S", "res,ext:mp4:m4a,tbr"], o);
+
+async function cmdAudio(o) {
   const ffmpeg = resolveBin("ffmpeg", "/opt/homebrew/bin/ffmpeg");
-  if (!ffmpeg)
-    die("missing ffmpeg; install `ffmpeg` (needed for audio extraction)");
-
-  const out = path.resolve(outputDir);
-  fs.mkdirSync(out, { recursive: true });
-
-  const args = [];
-
-  args.push(
-    "--ffmpeg-location",
-    ffmpeg,
-    "-P",
-    out,
-    "-o",
-    "%(title).200B (%(id)s).%(ext)s",
-    "-x",
-    "--audio-format",
-    "mp3",
-    "--print",
-    "after_move:filepath",
-    ...cookieArgs,
-  );
-  if (extra?.length) args.push(...extra);
-  args.push(url);
-
-  const r = await run(ytdlp, args);
-  if (r.code !== 0) die(r.out.trim() || "yt-dlp audio failed");
-
-  const lines = r.out.split("\n").map((l) => l.trim());
-  const filePath = lines.find((l) => l.startsWith("/") && fs.existsSync(l));
-  if (!filePath)
-    die(r.out.trim() || "could not determine downloaded file path");
-  process.stdout.write(path.resolve(filePath) + "\n");
+  if (!ffmpeg) die("missing ffmpeg; install `ffmpeg` (needed for audio extraction)");
+  await downloadFiles(["--ffmpeg-location", ffmpeg, "-x", "--audio-format", "mp3"], o);
 }
 
-async function cmdFormats({ url, extra, cookieArgs = [] }) {
-  if (!url) die("missing --url");
-  const ytdlp = resolveBin("yt-dlp", "/opt/homebrew/bin/yt-dlp");
-  if (!ytdlp) die("missing yt-dlp; install `yt-dlp` and ensure it is on PATH");
-
-  // Print raw yt-dlp format table; user picks `--format <id>` for downloads.
-  const args = ["-F", ...cookieArgs];
-  if (extra?.length) args.push(...extra);
-  args.push(url);
-
-  const r = await run(ytdlp, args);
-  if (r.code !== 0) die(r.out.trim() || "yt-dlp formats failed");
-  process.stdout.write(r.out);
+// Raw yt-dlp format table; the user picks `--format <id>` for downloads.
+async function cmdFormats({ url, extra, cookieArgs }) {
+  process.stdout.write(await ytDlp(["-F"], { url, extra, cookieArgs }));
 }
 
 function usage() {
-  const rel = path.relative(process.cwd(), path.join(__dirname, "vtd.js"));
-  return [
-    "usage:",
-    `  ${rel} transcript --url 'https://…' [--lang en] [--timestamps] [--sections] [--keep-brackets] [--no-file] [--transcript-dir .] [--cookies] [-- <yt-dlp extra…>]`,
-    `  ${rel} transcript --list <name|file> [--lang en] [--limit N] [--force] [--sections] [--cookies]   # transcribe a youtube list's ## Picks`,
-    `  ${rel} search     'query' [--limit 3] [--lang en] [--timestamps] [--transcript-dir .] [--cookies]`,
-    `  ${rel} download   --url 'https://…' [--output-dir ~/Downloads] [--cookies] [-- <yt-dlp extra…>]`,
-    `  ${rel} audio      --url 'https://…' [--output-dir ~/Downloads] [--cookies] [-- <yt-dlp extra…>]`,
-    `  ${rel} subs       --url 'https://…' [--output-dir ~/Downloads] [--lang en] [--cookies] [-- <yt-dlp extra…>]`,
-    `  ${rel} formats    --url 'https://…' [--cookies] [-- <yt-dlp extra…>]`,
-    `  ${rel} chapters   --url 'https://…' [--cookies]`,
-    `  ${rel} cookies    set <browser> [profile]     # persist ~/.config/vtd-skill/config.json`,
-    `  ${rel} cookies    show                        # show current cookie config`,
-    "",
-    "  --cookies: read browser profile from config (~/.config/vtd-skill/config.json)",
-    "              or pass a browser spec directly: --cookies chrome:Profile 1",
-    "              use --cookies false to disable (overrides config)",
-  ].join("\n");
+  return `usage:
+  vtd transcript --url 'https://…' [--lang de] [--timestamps] [--sections] [--keep-brackets] [--no-file] [--transcript-dir ./transcripts] [--force] [--cookies] [-- <yt-dlp extra…>]
+  vtd transcript --list <name|file> [--limit N] [--lang de] [--force] [--sections] [--cookies]   # transcribe a youtube list's ## Picks
+  vtd search     'query' [--limit 3] [same flags as transcript --url]
+  vtd download   --url 'https://…' [--output-dir ~/Downloads] [--cookies] [-- <yt-dlp extra…>]
+  vtd audio      --url 'https://…' [--output-dir ~/Downloads] [--cookies] [-- <yt-dlp extra…>]
+  vtd subs       --url 'https://…' [--output-dir ~/Downloads] [--lang de] [--cookies] [-- <yt-dlp extra…>]
+  vtd formats    --url 'https://…' [--cookies] [-- <yt-dlp extra…>]
+  vtd chapters   --url 'https://…' [--cookies]
+  vtd cookies    set <browser> [profile]     # persist ~/.config/vtd-skill/config.json
+  vtd cookies    show                        # show current cookie config
+
+  --lang:    default is the language the video is spoken in
+  --force:   replace a transcript that exists already
+  --cookies: read browser profile from config (~/.config/vtd-skill/config.json)
+             or pass a browser spec directly: --cookies 'chrome:Profile 1'
+             use --cookies false to disable (overrides config)`;
+}
+
+function cmdCookies([sub, browser, profile]) {
+  if (sub === "show" || !sub) {
+    const cfg = loadConfig();
+    if (cfg.browser)
+      console.log(`browser: ${cfg.browser}${cfg.profile ? ` profile: ${cfg.profile}` : ""}`);
+    else
+      console.log("no cookie config set. Use: vtd cookies set <browser> [profile]");
+    return;
+  }
+  if (sub !== "set") die(`unknown cookies subcommand: ${sub}\nusage: vtd cookies [set <browser> [profile] | show]`, 2);
+  if (!browser) die("usage: vtd cookies set <browser> [profile]", 2);
+  saveConfig({ browser, profile: profile || undefined });
+  console.log(`Saved cookie config: browser=${browser}${profile ? ` profile=${profile}` : ""}`);
+  console.log(`Config: ${CONFIG_FILE}`);
 }
 
 async function main() {
   const { positional, opts } = parseArgs(process.argv.slice(2));
-  const cmd = positional[0];
-
-  if (!cmd || cmd === "help" || cmd === "-h" || cmd === "--help") {
+  const [cmd, ...rest] = positional;
+  if (!cmd || cmd === "help" || opts.help) {
     process.stdout.write(usage() + "\n");
     return;
   }
+  if (!Object.hasOwn(COMMAND_FLAGS, cmd)) die(`unknown command: ${cmd}\n\n${usage()}`, 2);
+  for (const key of Object.keys(opts))
+    if (key !== "extra" && !COMMAND_FLAGS[cmd].includes(key)) die(`vtd ${cmd} does not know --${key} (see vtd --help)`, 2);
+  if (cmd === "cookies") return cmdCookies(rest);
 
-  const url = opts.url ? opts.url.replace(/['"`]+/g, "").trim() : undefined;
-  const lang = opts.lang || "en";
-  const outputDir = opts["output-dir"] || path.join(os.homedir(), "Downloads");
-
-  const timestamps = Boolean(opts.timestamps);
-  const sections = Boolean(opts.sections);
-  const keepBrackets = Boolean(opts["keep-brackets"]);
-  const extra = opts.extra || [];
-  const invokedPwd = process.env.VTD_INVOKED_PWD || process.cwd();
-  const transcriptDir =
-    typeof opts["transcript-dir"] === "string"
-      ? path.resolve(invokedPwd, opts["transcript-dir"])
-      : path.join(invokedPwd, "transcripts");
-
-  const toFileArg = opts["to-file"];
-  let toFile = true; // Default
-
-  if (opts["no-file"] || opts["no-to-file"]) {
-    toFile = false;
-  } else if (toFileArg !== undefined) {
-    // Handle --to-file false / --to-file=false
-    if (toFileArg === "false" || toFileArg === false) {
-      toFile = false;
-    } else {
-      toFile = Boolean(toFileArg);
-    }
-  }
-
-  // Always log where we intend to save if toFile is true, for debugging
-  if (toFile) {
-    // We can't log to stdout as it might break piping, so use stderr
-    // But only if we want verbose feedback. For now, rely on final message.
-    // However, we'll use our debug function.
-    debug(`toFile=true. Target directory: ${transcriptDir}`);
-  } else {
-    debug(`toFile=false. Outputting to stdout.`);
-  }
-
-  const limit = opts.limit;
-
-  // Resolve cookie args once: --cookies flag > config file > env > none.
-  // Injects --cookies-from-browser into yt-dlp calls for age-restricted videos.
-  const cookies = cookieArgs(opts);
-
-  if (cmd === "transcript") {
-    if (opts.list) {
-      if (opts.list === true)
-        die("transcript --list needs a name or path (e.g. --list rust-async)");
-      await cmdTranscriptList({
-        list: opts.list,
-        lang,
-        timestamps,
-        sections,
-        keepBrackets,
-        extra,
-        force: Boolean(opts.force),
-        limit: opts.limit,
-        invokedPwd,
-        cookieArgs: cookies,
-      });
-      return;
-    }
-    await cmdTranscript({
-      url,
-      lang,
-      timestamps,
-      sections,
-      keepBrackets,
-      extra,
-      toFile,
-      transcriptDir,
-      cookieArgs: cookies,
-    });
-    return;
-  }
   if (cmd === "search") {
-    const query = positional[1] || opts.query;
-    await cmdSearch({
-      query,
-      limit,
-      lang,
-      timestamps,
-      sections,
-      keepBrackets,
-      extra,
-      toFile,
-      transcriptDir,
-      cookieArgs: cookies,
-    });
-    return;
+    opts.query ??= rest.join(" ");
+    if (!opts.query) die("missing query", 2);
+  } else {
+    if (!opts.url && !opts.list) opts.url = rest.shift(); // `vtd transcript https://…`
+    if (rest.length) die(`unexpected argument: ${rest[0]} (quote the URL?)`, 2);
+    if (!opts.url && !opts.list) die("missing --url", 2);
+    if (opts.url && opts.list) die("use either --url or --list", 2);
   }
-  if (cmd === "download") {
-    await cmdDownload({ url, outputDir, extra, cookieArgs: cookies });
-    return;
-  }
-  if (cmd === "audio") {
-    await cmdAudio({ url, outputDir, extra, cookieArgs: cookies });
-    return;
-  }
-  if (cmd === "subs") {
-    await cmdSubs({ url, lang, outputDir, extra, cookieArgs: cookies });
-    return;
-  }
-  if (cmd === "formats") {
-    await cmdFormats({ url, extra, cookieArgs: cookies });
-    return;
-  }
-  if (cmd === "chapters") {
-    await cmdChapters({ url, cookieArgs: cookies, extra });
-    return;
-  }
-  if (cmd === "cookies") {
-    const sub = positional[1];
-    if (sub === "show" || !sub) {
-      const cfg = loadConfig();
-      if (cfg.browser)
-        console.log(`browser: ${cfg.browser}${cfg.profile ? ` profile: ${cfg.profile}` : ""}`);
-      else
-        console.log("no cookie config set. Use: vtd cookies set <browser> [profile]");
-      return;
-    }
-    if (sub === "set") {
-      const browser = positional[2];
-      const profile = positional[3];
-      if (!browser) die("usage: vtd cookies set <browser> [profile]");
-      saveConfig({ browser, profile: profile || undefined });
-      console.log(`Saved cookie config: browser=${browser}${profile ? ` profile=${profile}` : ""}`);
-      console.log(`Config: ${CONFIG_FILE}`);
-      return;
-    }
-    die(`unknown cookies subcommand: ${sub}\nusage: vtd cookies [set <browser> [profile] | show]`);
+  if (opts.limit !== undefined) {
+    if (!/^[1-9]\d*$/.test(opts.limit)) die(`--limit ${opts.limit}: need a whole number from 1`, 2);
+    if (opts.url) die("--limit goes with --list or search", 2);
   }
 
-  die(`unknown command: ${cmd}\n\n${usage()}`);
+  const invokedPwd = process.env.VTD_INVOKED_PWD || process.cwd();
+  const toFile = !(opts["no-file"] || opts["no-to-file"] || opts["to-file"] === "false");
+  if (opts.list && !toFile) die("--no-file does not work with --list: a batch always writes files", 2);
+
+  const options = {
+    url: opts.url?.replace(/['"`]+/g, "").trim(),
+    lang: opts.lang,
+    timestamps: Boolean(opts.timestamps),
+    sections: Boolean(opts.sections),
+    keepBrackets: Boolean(opts["keep-brackets"]),
+    force: Boolean(opts.force),
+    limit: opts.limit && Number(opts.limit),
+    extra: opts.extra || [],
+    toFile,
+    transcriptDir: path.resolve(invokedPwd, opts["transcript-dir"] || "transcripts"),
+    outputDir: path.resolve(invokedPwd, opts["output-dir"] || path.join(os.homedir(), "Downloads")),
+    // --cookies flag > config file > env > none
+    cookieArgs: cookieArgs(opts),
+  };
+  if (opts.list) return cmdTranscriptList({ ...options, list: opts.list, invokedPwd });
+  if (cmd === "transcript") return printResult(await downloadTranscript(options));
+  if (cmd === "search") return cmdSearch({ ...options, query: opts.query });
+  await { download: cmdDownload, audio: cmdAudio, subs: cmdSubs, formats: cmdFormats, chapters: cmdChapters }[cmd](options);
 }
 
-main().catch((e) => die(e?.stack || e?.message || String(e)));
+main().catch((e) => die(process.env.VTD_DEBUG ? e?.stack : e?.message || String(e)));

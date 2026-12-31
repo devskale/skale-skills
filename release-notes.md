@@ -1,5 +1,19 @@
 ## Unreleased
 
+### vtd 1.4.0 — Originalsprache als Standard, kein Transkript geht mehr still verloren
+- **Standard geändert:** Ohne `--lang` kommt die Sprache, die im Video gesprochen wird. Bisher immer
+  Englisch, bei deutschen Videos oft Fehler 429.
+- **Nichts wird überschrieben:** Ein vorhandenes Transkript bleibt, `--force` ersetzt es. Weitere Sprachen
+  und gleichnamige Videos bekommen eigene Dateien; Titel und Listen in anderen Schriften behalten ihre Namen.
+- `--list` findet Titel mit eckigen Klammern (`[4K]`) und `/shorts/`-Links, überspringt mit `--lang` nur diese Sprache.
+- Links mit `&list=` meinen das eine Video, auch bei `download` und `audio` (alle: `-- --yes-playlist`).
+- Relative Pfade gelten ab dem eigenen Ordner; bisher landete `--output-dir ./x` im Skill-Ordner.
+- Text: Kurze Untertitel werden nicht mehr zerschnitten; Steuerzeilen, Nummern und `&nbsp;` aus yt-dlp-Untertiteln fallen weg.
+- `search` meldet Fehlschläge (Exit 1), beachtet `--no-file` und schreibt vollständige Dateiköpfe (gültiges YAML, neu: `language`).
+- `--cookies` ohne eingestellten Browser ist ein Fehler, statt ohne Cookies weiterzulaufen.
+- `--flag=wert` geht; unbekannte Optionen, fehlende Werte und falsches `--limit` sind Fehler (Exit 2).
+- Suite neu: Verhalten offline geprüft, Code im Repo statt des installierten Befehls.
+
 ### youtube 2.4.0 — anonym zuerst, Listen bleiben erhalten, Optionen wirken oder werden genannt
 - **Standard geändert:** Die Suche läuft zuerst anonym über Invidious. Nur wenn keine Instanz antwortet,
   übernimmt yt-dlp, mit Meldung. Mit `--anonymous` bleibt es strikt anonym, sonst Abbruch. Bisher war
