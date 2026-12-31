@@ -15,7 +15,7 @@ cat <<EOF
 surf v${VERSION} — drive your real, logged-in Chrome (macOS, AppleScript).
 No daemon · no debug port · no extension · no per-connection dialog.
 Targets the active tab of the front window unless you 'surf select' a tab.
-Selectors are CSS.
+Selectors are CSS or @eN refs from `surf snapshot`.
 
 USAGE
   surf <command> [args] [--json] [--timeout N]
@@ -30,7 +30,7 @@ GETTING STARTED
 
 COMMANDS
   Navigation & tabs   tabs  here  select  find-tab  open  new  reload  back  fwd  close
-  Read                title  url  text  html  attr  count  list  table  eval  cookie  localstorage
+  Read                snapshot  title  url  text  html  attr  count  list  table  eval  cookie  localstorage
   Interact            click  fill  form  hover  select-option  submit  scroll  scroll-to  press  download
   Wait                wait  wait-url  wait-stable       (all take --timeout N)
   Assert              exists  visible  assert           (exit 1 on fail)

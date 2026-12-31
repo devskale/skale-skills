@@ -64,12 +64,27 @@ as_str() {
   printf '"%s"' "$s"
 }
 
+# Resolve @eN refs (from `surf snapshot`) → CSS attribute selector [data-surf-ref="eN"].
+_surf_sel() {
+  local s="${1-}"
+  case "$s" in
+    @e[0-9]*)
+      local num="${s#@e}"
+      case "$num" in
+        ""|*[!0-9]*) printf '%s' "$s" ;;
+        *)           printf '[data-surf-ref="e%s"]' "$num" ;;
+      esac
+      ;;
+    *) printf '%s' "$s" ;;
+  esac
+}
+
 _want_json() { for a in "$@"; do [ "$a" = "--json" ] && return 0; done; return 1; }
 
 # execute JS in the target tab; JS written to a temp file to avoid quoting hell. Raw (no error classification).
 _run_js_raw() {
   local js="$1" tmp tgt W T
-  tmp="$(mktemp -t surf).js"
+  tmp="$(mktemp "${TMPDIR:-/tmp}/surf-js.XXXXXX")"
   printf '%s' "$js" > "$tmp"
   tgt="$(get_target)"
   if [ "$tgt" = "front" ]; then
@@ -132,12 +147,19 @@ OSA
   esac
 }
 
-# Public JS runner: classifies "turned off" failures into an actionable message.
+# Public JS runner: one brief transient retry before classifying "turned off" failures
+# into an actionable message (cuts false negatives right after focus/tab switches).
 run_js() {
   local out
   out="$(_run_js_raw "$1" 2>/dev/null || true)"
   case "$out" in
-    *"Allow JavaScript from Apple Events"*|*"turned off"*) _explain_js_failure; return 1 ;;
+    *"Allow JavaScript from Apple Events"*|*"turned off"*)
+      sleep 0.15
+      out="$(_run_js_raw "$1" 2>/dev/null || true)"
+      case "$out" in
+        *"Allow JavaScript from Apple Events"*|*"turned off"*) _explain_js_failure; return 1 ;;
+      esac
+      ;;
   esac
   printf '%s\n' "$out"
 }

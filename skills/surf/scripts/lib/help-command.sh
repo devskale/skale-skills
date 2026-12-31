@@ -7,6 +7,33 @@
 # $1 = command name. Unknown name → caller (cmd_help) rejects before reaching here.
 _surf_help_command() {
   case "$1" in
+    snapshot|snap) cat <<'EOF'
+surf snapshot — compact DOM/a11y snapshot with @eN element refs
+
+USAGE
+  surf snapshot [-i] [--json] [--max N]
+
+FLAGS
+  -i, --interactive   interactive elements only (links, buttons, inputs, roles)
+  --json              JSON array [{ref, role, name, tag, ...}]
+  --max N             cap element count (default 150)
+
+RETURNS
+  Compact lines like:
+    @e1 [heading] "Dashboard"
+    @e2 [textbox] "Search..."
+    @e3 [button] "Sign in"
+  Stamps data-surf-ref on the live tab so follow-up commands accept @eN directly:
+  `surf fill @e2 "query"`, `surf click @e3`, `surf text @e1`, `surf batch`.
+
+EXAMPLE
+  surf snapshot -i
+  surf click @e3
+
+SEE ALSO
+  click · fill · text · batch
+EOF
+;;
     tabs) cat <<'EOF'
 surf tabs — list every window and tab
 
@@ -866,7 +893,7 @@ cmd_help() {
   if [ -z "$cmd" ]; then _surf_help_overview; return 0; fi
   case "$cmd" in
     tabs|here|select|find-tab|open|new|reload|back|fwd|close|\
-    title|url|text|html|attr|count|list|table|eval|cookie|localstorage|\
+    snapshot|snap|title|url|text|html|attr|count|list|table|eval|cookie|localstorage|\
     click|fill|form|hover|select-option|submit|scroll|scroll-to|press|download|\
     wait|wait-url|wait-stable|\
     exists|visible|assert|\

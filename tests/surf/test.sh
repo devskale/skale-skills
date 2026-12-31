@@ -162,6 +162,40 @@ if [ "$AS_OUT" = "$AS_EXPECTED" ]; then PASS=$((PASS+1)); else
 fi
 echo ""
 
+# ── 11b. snapshot / @eN ref resolution + transient retry ──────────────
+echo "[11b] snapshot & @eN ref resolution..."
+assert "engine.sh defines _surf_sel" "grep -q '^_surf_sel()' scripts/lib/engine.sh"
+assert "run_js has transient retry"  "grep -q 'sleep 0.15' scripts/lib/engine.sh"
+assert "read.sh defines cmd_snapshot" "grep -q '^cmd_snapshot()' scripts/lib/read.sh"
+assert "help snapshot works"         "bash scripts/surf.sh help snapshot 2>&1 | grep -q '@eN'"
+SEL_REF=$(bash -c 'source scripts/lib/engine.sh; _surf_sel "@e12"')
+SEL_CSS=$(bash -c 'source scripts/lib/engine.sh; _surf_sel "button.primary"')
+assert "_surf_sel maps @e12 → [data-surf-ref=\"e12\"]" "[ \"\$SEL_REF\" = '[data-surf-ref=\"e12\"]' ]"
+assert "_surf_sel preserves CSS selectors"             "[ \"$SEL_CSS\" = 'button.primary' ]"
+# Behavior: run the generated JS in an isolated headless Chrome (throwaway profile,
+# never the user's browser). Secrets must not reach the output.
+CHROME_BIN="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+if [ -x "$CHROME_BIN" ]; then
+    SNAP_D="$(mktemp -d)"
+    for mode in "" "--json"; do
+        SNAP_JS=$(bash -c 'die(){ echo "$*" >&2; exit 1; }; source scripts/lib/read.sh; run_js(){ printf "%s" "$1"; }; cmd_snapshot -i $1' _ "$mode")
+        # Secrets are set via JS properties so only the snapshot output could expose them.
+        cat > "$SNAP_D/t.html" <<HTML
+<!doctype html><body><button>Sign in</button><input name="user" value="bob">
+<input type="password" name="pw"><input name="otp" autocomplete="one-time-code"><pre id="o"></pre>
+<script>document.querySelector('[name=pw]').value='SEKRET'+'PW';document.querySelector('[name=otp]').value='SEKRET'+'OTP';
+document.getElementById('o').textContent=$SNAP_JS</script></body>
+HTML
+        SNAP_OUT=$("$CHROME_BIN" --headless=new --disable-gpu --no-first-run --user-data-dir="$SNAP_D/profile" --virtual-time-budget=2000 --dump-dom "file://$SNAP_D/t.html" 2>"$SNAP_D/err" | sed -n '/<pre/,/<\/pre>/p')
+        assert "snapshot $mode lists elements with refs" "grep -q '@e1' <<<\"\$SNAP_OUT\" && grep -q 'Sign in' <<<\"\$SNAP_OUT\" && grep -q 'bob' <<<\"\$SNAP_OUT\""
+        assert "snapshot $mode masks password + OTP values" "grep -q 'hidden' <<<\"\$SNAP_OUT\" && ! grep -qE 'SEKRET(PW|OTP)' <<<\"\$SNAP_OUT\""
+    done
+    rm -rf "$SNAP_D"
+else
+    echo "  SKIP: no Google Chrome for snapshot behavior test"
+fi
+echo ""
+
 # ── 12. --session <name>: parallel session state ──────────────────────
 echo "[12] --session parallel state..."
 if [ "$(uname)" != "Darwin" ]; then

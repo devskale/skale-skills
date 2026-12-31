@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# surf launcher — symlink resolution + --update/--selfcheck + auto-update, then exec the logic.
+# surf launcher — symlink resolution + shared launcher plumbing, then exec scripts/surf.sh
 SELF="${BASH_SOURCE[0]}"
 while [ -L "$SELF" ]; do
     DIR="$(cd "$(dirname "$SELF")" && pwd)"
@@ -7,56 +7,17 @@ while [ -L "$SELF" ]; do
     [[ "$SELF" != /* ]] && SELF="$DIR/$SELF"
 done
 SKILL_DIR="$(cd "$(dirname "$SELF")" && pwd)"
-STAMP_FILE="$SKILL_DIR/.last-update"
-AUTO_UPDATE_DAYS=7
 
-case "${1:-}" in
-    --version)
-        grep -oE 'VERSION="[^"]+"' "$SKILL_DIR/scripts/surf.sh" 2>/dev/null | head -1 | sed 's/VERSION=//; s/"//g' | xargs echo "surf"
-        exit 0
-        ;;
-    --update)
-        echo "Updating surf..."
-        cd "$SKILL_DIR"
-        if [ -d "../../.git" ] && ! (cd "$SKILL_DIR/../.." && git -c pull.rebase=false pull --ff-only); then
-            echo "✗ git pull failed — staying on current code, stamp NOT updated" >&2
-            exit 1
-        fi
-        date +%s > "$STAMP_FILE"
-        echo "✓ Updated $(date)"
-        exit 0
-        ;;
-    --selfcheck)
-        version=$(grep -oE 'VERSION="[^"]+"' "$SKILL_DIR/scripts/surf.sh" 2>/dev/null | head -1 | sed 's/VERSION="//; s/"//')
-        last="never"
-        [ -f "$STAMP_FILE" ] && last=$(date -r "$STAMP_FILE" "+%Y-%m-%d %H:%M" 2>/dev/null || cat "$STAMP_FILE")
-        echo "surf v${version:-?}"
-        echo "  dir:  $SKILL_DIR"
-        echo "  last: $last"
-        exit 0
-        ;;
-esac
+# shellcheck source=../../scripts/lib/launcher.sh
+source "$SKILL_DIR/../../scripts/lib/launcher.sh"
+skale_launcher_init "surf" --version-source surf
 
-# Auto-update (non-blocking) — only if inside the skale-skills git repo
-if [ -d "$SKILL_DIR/../../.git" ]; then
-    needs_update=false
-    if [ ! -f "$STAMP_FILE" ]; then needs_update=true
-    else
-        last_ts=$(cat "$STAMP_FILE" 2>/dev/null || echo 0)
-        [ $(( ( $(date +%s) - last_ts ) / 86400 )) -ge "$AUTO_UPDATE_DAYS" ] && needs_update=true
-    fi
-    if $needs_update; then
-        # Hard rule (AGENTS.md): failures are loud, never silenced. stdout is
-        # discarded, stderr stays attached; NO stamp on failure → next run retries.
-        (
-            cd "$SKILL_DIR/../.." || exit 1
-            if ! git -c pull.rebase=false pull --ff-only --quiet; then
-                echo "surf: auto-update git pull failed — staying on current code, will retry next run" >&2
-                exit 1
-            fi
-            date +%s > "$STAMP_FILE"
-        ) >/dev/null &
-    fi
+if [ "${1:-}" = "--version" ]; then
+    echo "surf $(skale_launcher_version)"
+    exit 0
 fi
+
+skale_launcher_handle_meta "$@"
+skale_launcher_autoupdate "$@"
 
 exec bash "$SKILL_DIR/scripts/surf.sh" "$@"

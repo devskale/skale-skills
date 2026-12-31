@@ -3,6 +3,7 @@
 cmd_exists() {
   [ "${1-}" ] || die "exists needs a selector"
   local sel; for a in "$@"; do [ "$a" != "--json" ] && sel="$a"; done
+  sel="$(_surf_sel "$sel")"
   local r; r="$(run_js "$(printf 'String(document.querySelector(%s)!==null)' "$(js_str "$sel")")")"
   if _want_json "$@"; then
     printf '{"selector":%s,"exists":%s}\n' "$(js_str "$sel")" "$r"
@@ -17,6 +18,7 @@ cmd_exists() {
 cmd_visible() {
   [ "${1-}" ] || die "visible needs a selector"
   local sel; for a in "$@"; do [ "$a" != "--json" ] && sel="$a"; done
+  sel="$(_surf_sel "$sel")"
   local r; r="$(run_js "$(printf '(function(){var e=document.querySelector(%s);if(!e)return"absent";var s=getComputedStyle(e);if(s.display==="none"||s.visibility==="hidden"||s.opacity==="0")return"hidden";if(e.offsetParent===null&&s.position!=="fixed")return"hidden";return"visible"})()' "$(js_str "$sel")")")"
   if _want_json "$@"; then
     local b; [ "$r" = "visible" ] && b=true || b=false

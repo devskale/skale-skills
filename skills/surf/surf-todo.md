@@ -38,7 +38,8 @@ Status: `surf v1.4.7` — modular `lib/` structure, stale-target resilient `sele
 - [x] robust JS-failure classification — replace the O(N) up-to-10-tab probe in `_explain_js_failure` with a cheaper deterministic signal (single `about:blank` sentinel probe on the target window + incognito short-circuit). Resolves the x.com/incognito/PWA ambiguity without a scan. *(v1.4.1)*
 - [x] stale-target resilience — `select` stores raw window/tab indices that silently break on reorder/close; capture the tab URL at select-time and re-resolve (or warn) when it changed. *(v1.3.1)*
 - [x] `wait-stable` via MutationObserver — current `body.innerHTML.length` diff loops forever on ads/spinners/clocks; switch to a no-mutation quiet window. *(v1.2.0)*
-- [ ] transient-retry — one silent retry on `execute javascript` before classifying failure (cuts false negatives after focus changes).
+- [x] transient-retry — one silent retry on `execute javascript` before classifying failure (cuts false negatives after focus changes). *(v1.7.0)*
+- [x] `snapshot [-i] [--json]` + `@eN` refs — compact DOM/a11y map stamping `data-surf-ref` on live tab elements for selector-free `click`/`fill`/`text`/`batch` (parity with `rodney`). *(v1.7.0)*
 
 ## Tier 5 — capability & reach
 

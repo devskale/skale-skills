@@ -1,25 +1,30 @@
 # surf/lib/interact.sh — click/fill/hover/select-option/submit/scroll/press. Sourced by surf.sh.
 
 cmd_click() { [ "${1-}" ] || die "click needs a selector"
-  run_js "$(printf '(function(){var e=document.querySelector(%s);if(!e)return JSON.stringify({ok:false,err:"not_found"});try{e.scrollIntoView({block:"center"})}catch(x){}e.click();return JSON.stringify({ok:true,tag:e.tagName})})()' "$(js_str "$1")")"; }
+  local sel; sel="$(_surf_sel "$1")"
+  run_js "$(printf '(function(){var e=document.querySelector(%s);if(!e)return JSON.stringify({ok:false,err:"not_found"});try{e.scrollIntoView({block:"center"})}catch(x){}e.click();return JSON.stringify({ok:true,tag:e.tagName})})()' "$(js_str "$sel")")"; }
 cmd_fill()  { [ "${1-}" ] && [ "${2-}" ] || die "fill needs <selector> <value>"
+  local sel; sel="$(_surf_sel "$1")"
   # Auto-detect contenteditable (Notion/Gmail/Slack compose) vs plain <input>/<textarea>.
   # Rich text: caret-to-end + execCommand('insertText') (Chrome), InputEvent fallback.
-  run_js "$(printf '(function(){var e=document.querySelector(%s);if(!e)return JSON.stringify({ok:false,err:"not_found"});e.focus();if(e.isContentEditable){var sel=window.getSelection(),range=document.createRange();range.selectNodeContents(e);range.collapse(false);sel.removeAllRanges();sel.addRange(range);var ok=false;try{ok=document.execCommand&&document.execCommand("insertText",false,%s)}catch(x){ok=false}if(!ok){e.textContent=%s;e.dispatchEvent(new InputEvent("input",{bubbles:true,inputType:"insertText",data:%s}))}return JSON.stringify({ok:true,mode:"richtext",tag:e.tagName})}e.value=%s;e.dispatchEvent(new Event("input",{bubbles:true}));e.dispatchEvent(new Event("change",{bubbles:true}));return JSON.stringify({ok:true,mode:"value",tag:e.tagName})})()' "$(js_str "$1")" "$(js_str "$2")" "$(js_str "$2")" "$(js_str "$2")" "$(js_str "$2")")"; }
+  run_js "$(printf '(function(){var e=document.querySelector(%s);if(!e)return JSON.stringify({ok:false,err:"not_found"});e.focus();if(e.isContentEditable){var sel=window.getSelection(),range=document.createRange();range.selectNodeContents(e);range.collapse(false);sel.removeAllRanges();sel.addRange(range);var ok=false;try{ok=document.execCommand&&document.execCommand("insertText",false,%s)}catch(x){ok=false}if(!ok){e.textContent=%s;e.dispatchEvent(new InputEvent("input",{bubbles:true,inputType:"insertText",data:%s}))}return JSON.stringify({ok:true,mode:"richtext",tag:e.tagName})}e.value=%s;e.dispatchEvent(new Event("input",{bubbles:true}));e.dispatchEvent(new Event("change",{bubbles:true}));return JSON.stringify({ok:true,mode:"value",tag:e.tagName})})()' "$(js_str "$sel")" "$(js_str "$2")" "$(js_str "$2")" "$(js_str "$2")" "$(js_str "$2")")"; }
 
 cmd_hover() {
   [ "${1-}" ] || die "hover needs a selector"
-  run_js "$(printf '(function(){var e=document.querySelector(%s);if(!e)return JSON.stringify({ok:false,err:"not_found"});try{e.scrollIntoView({block:"center"})}catch(x){}e.dispatchEvent(new MouseEvent("mouseover",{bubbles:true}));e.dispatchEvent(new MouseEvent("mousemove",{bubbles:true}));e.dispatchEvent(new MouseEvent("mouseenter",{bubbles:true}));return JSON.stringify({ok:true,tag:e.tagName})})()' "$(js_str "$1")")"
+  local sel; sel="$(_surf_sel "$1")"
+  run_js "$(printf '(function(){var e=document.querySelector(%s);if(!e)return JSON.stringify({ok:false,err:"not_found"});try{e.scrollIntoView({block:"center"})}catch(x){}e.dispatchEvent(new MouseEvent("mouseover",{bubbles:true}));e.dispatchEvent(new MouseEvent("mousemove",{bubbles:true}));e.dispatchEvent(new MouseEvent("mouseenter",{bubbles:true}));return JSON.stringify({ok:true,tag:e.tagName})})()' "$(js_str "$sel")")"
 }
 
 cmd_select_option() {
   [ "${1-}" ] && [ "${2-}" ] || die "select-option needs <selector> <value>"
-  run_js "$(printf '(function(){var e=document.querySelector(%s);if(!e)return JSON.stringify({ok:false,err:"not_found"});if(e.tagName!=="SELECT")return JSON.stringify({ok:false,err:"not_select",tag:e.tagName});e.value=%s;e.dispatchEvent(new Event("input",{bubbles:true}));e.dispatchEvent(new Event("change",{bubbles:true}));return JSON.stringify({ok:true,value:e.value})})()' "$(js_str "$1")" "$(js_str "$2")")"
+  local sel; sel="$(_surf_sel "$1")"
+  run_js "$(printf '(function(){var e=document.querySelector(%s);if(!e)return JSON.stringify({ok:false,err:"not_found"});if(e.tagName!=="SELECT")return JSON.stringify({ok:false,err:"not_select",tag:e.tagName});e.value=%s;e.dispatchEvent(new Event("input",{bubbles:true}));e.dispatchEvent(new Event("change",{bubbles:true}));return JSON.stringify({ok:true,value:e.value})})()' "$(js_str "$sel")" "$(js_str "$2")")"
 }
 
 cmd_submit() {
   [ "${1-}" ] || die "submit needs a selector (a form, or an element inside a form)"
-  run_js "$(printf '(function(){var e=document.querySelector(%s);if(!e)return JSON.stringify({ok:false,err:"not_found"});var f=(e.tagName==="FORM")?e:(e.form||e.closest("form"));if(!f)return JSON.stringify({ok:false,err:"no_form"});if(typeof f.requestSubmit==="function"){f.requestSubmit()}else{f.submit()}return JSON.stringify({ok:true})})()' "$(js_str "$1")")"
+  local sel; sel="$(_surf_sel "$1")"
+  run_js "$(printf '(function(){var e=document.querySelector(%s);if(!e)return JSON.stringify({ok:false,err:"not_found"});var f=(e.tagName==="FORM")?e:(e.form||e.closest("form"));if(!f)return JSON.stringify({ok:false,err:"no_form"});if(typeof f.requestSubmit==="function"){f.requestSubmit()}else{f.submit()}return JSON.stringify({ok:true})})()' "$(js_str "$sel")")"
 }
 
 cmd_scroll() {
@@ -30,7 +35,7 @@ cmd_scroll() {
     up)     [[ "$n" =~ ^[0-9]+$ ]] || n=1; js="window.scrollBy(0, -window.innerHeight*$n); 'ok'" ;;
     top)    js="window.scrollTo(0, 0); 'ok'" ;;
     bottom) js="window.scrollTo(0, document.documentElement.scrollHeight); 'ok'" ;;
-    to)     sel="${2-}"; [ -n "$sel" ] || die "scroll to needs a selector"
+    to)     sel="$(_surf_sel "${2-}")"; [ -n "$sel" ] || die "scroll to needs a selector"
             js="$(printf '(function(){var e=document.querySelector(%s);if(!e)return JSON.stringify({ok:false,err:"not_found"});e.scrollIntoView({block:"center",behavior:"instant"});return JSON.stringify({ok:true})})()' "$(js_str "$sel")")" ;;
     *) die "scroll: unknown '$dir'. Use down|up|top|bottom [N] or to \"<sel>\"" ;;
   esac
@@ -101,7 +106,7 @@ cmd_form() {
       *=*) ;;
       *) echo "surf: form: '$a' is not <selector>=<value> (skipping)" >&2; continue ;;
     esac
-    sel="${a%=*}"; val="${a##*=}"
+    sel="$(_surf_sel "${a%=*}")"; val="${a##*=}"
     pairs="${pairs}{\"sel\":$(js_str "$sel"),\"val\":$(js_str "$val")},"
     n=$((n+1))
   done

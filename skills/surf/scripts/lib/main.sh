@@ -31,6 +31,7 @@ main() {
     close)  cmd_close "$@" ;;
     title)  cmd_title "$@" ;;
     url)    cmd_url "$@" ;;
+    snapshot|snap) cmd_snapshot "$@" ;;
     text)   cmd_text "$@" ;;
     html)   cmd_html "$@" ;;
     attr)   cmd_attr "$@" ;;

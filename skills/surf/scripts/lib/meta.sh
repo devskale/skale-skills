@@ -90,7 +90,7 @@ EOF
     return 1
   fi
   if ! js="$(python3 - "$input" <<'PY'
-import sys, json
+import sys, json, re
 try:
     steps = json.loads(sys.argv[1])
 except Exception as e:
@@ -98,7 +98,11 @@ except Exception as e:
 if not isinstance(steps, list):
     sys.stderr.write("batch: input must be a JSON array\n"); sys.exit(2)
 
-def sel(s): return json.dumps(s.get("sel",""))
+def sel(s):
+    raw = str(s.get("sel", ""))
+    if re.fullmatch(r"@e\d+", raw):
+        raw = '[data-surf-ref="%s"]' % raw[1:]
+    return json.dumps(raw)
 def expr_for(s):
     op = s.get("op")
     if op == "title":  e = "document.title"
