@@ -137,13 +137,12 @@ npx @anthropic-ai/skills add <name>
 
 ## Recommended Extensions (install with `pi install`)
 
-> 💡 **Install `pi-mcp-adapter` first.** It's the most important pi extension — without it you can't use MCP servers (databases, browsers, external APIs) efficiently. One ~200-token proxy tool replaces hundreds of per-tool definitions that would otherwise burn your context window. This is the one install we suggest for every Pi setup: `pi install npm:pi-mcp-adapter`.
+> ⛔ **No MCP extension — MCP is built into pi** (0.99.0+): stdio + streamable HTTP, OAuth, `/mcp`, `pi mcp add|list`, config in `~/.pi/agent/mcp.json` / `.pi/mcp.json`. Server tools are `codemode`-exposed by default, so they cost no per-tool context. Do **not** install `pi-mcp-adapter` or any other extension that registers `/mcp`: it *replaces* the built-in support and pi stops reading `mcp.json` (pi `docs/mcp.md`; verified on 1.12.0, verdict in `watchlist.jsonl`). Setup guide: [chrome-dev.md](docs/browser-use/chrome-dev.md).
 
 | Extension | What | Install |
 |-----------|------|---------|
 | **pi-herdr** | Herdr pane/tab/workspace orchestration from pi | `pi install npm:@ogulcancelik/pi-herdr` |
 | **pi-web-browse** | Web search + page fetch via headless browser (CDP). Bypasses bot protection, persistent daemon for speed. Use when `fetch-url` and `web-search` get blocked. | `pi install npm:@ogulcancelik/pi-web-browse` |
-| **pi-mcp-adapter** | Use MCP servers in Pi without burning context — one proxy tool (~200 tokens) instead of hundreds; servers start on demand, optional direct-tool registration. | `pi install npm:pi-mcp-adapter` |
 
 ## Recommended Tools
 

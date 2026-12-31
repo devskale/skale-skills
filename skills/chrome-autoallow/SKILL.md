@@ -1,11 +1,11 @@
 ---
 disable-model-invocation: true
 name: chrome-autoallow
-description: "Bash skill — chrome-devtools-mcp entrypoint that auto-clicks Chrome's „Allow remote debugging?“ consent dialog (`chrome-autoallow run --autoConnect --channel=beta …` in mcp.json). Use when the chrome-devtools MCP cannot connect (Could not connect to Chrome, 404 on localhost:9222/json/version), after a Chrome restart, when that consent dialog blocks a session, or when writing the chrome-devtools mcp.json block for any tier."
+description: "Bash skill — chrome-devtools-mcp entrypoint that auto-clicks Chrome's „Allow remote debugging?“ consent dialog (`chrome-autoallow run --autoConnect --channel=beta …` in mcp.json). Use when the chrome-devtools MCP cannot connect (Could not connect to Chrome, 404 on localhost:9222/json/version), after a Chrome restart, when that consent dialog blocks a session, or when writing the chrome-devtools mcp.json block for any MCP client (pi built-in, Cursor, Claude Code)."
 license: MIT
 compatibility: "macOS only (AppleScript + System Events Accessibility); Chrome 144+; node/npx or a cached chrome-devtools-mcp"
 metadata:
-  version: "1.1.0"
+  version: "1.1.1"
 ---
 
 # chrome-autoallow — unblock the Chrome DevTools MCP
@@ -16,6 +16,15 @@ MCP entrypoint: it arms an Accessibility watcher when the server spawns and pres
 in exactly that dialog — nothing else. No daemon: the watcher dies with the server, on idle
 (10 min), when Chrome is gone for 30 s, or after 6 h.
 
+## What auto-clicking costs
+
+While the watcher is armed it presses **Allow** whenever that dialog appears on this
+machine — it cannot tell your MCP server from any other local process that raises it. CDP
+on your real profile reaches cookies and sessions; that is why Chrome asks a human, and
+this wrapper answers for you. Hence: armed only while the server runs (≤ 6 h, dies on
+idle), never a permanent daemon, and `chrome-autoallow disarm` once a session is done on a
+machine others can reach.
+
 ## Quick Start
 
 ```bash
@@ -24,7 +33,9 @@ chrome-autoallow --selfcheck              # version, server binary, watcher stat
 chrome-autoallow status                   # armed? + last log lines
 ```
 
-mcp.json — **identical in every tier** (global `~/.config/mcp/mcp.json` AND project `.mcp.json`):
+mcp.json — **byte-identical in every file that needs it**: pi's built-in MCP reads `~/.pi/agent/mcp.json`
+(global) and `.pi/mcp.json` (project); Cursor / Claude Code read `~/.config/mcp/mcp.json` and
+`.mcp.json`. pi reads neither of the latter — and no `pi-mcp-adapter` (it *replaces* the built-in):
 
 ```json
 {"mcpServers":{"chrome-devtools":{"command":"chrome-autoallow","args":["run","--autoConnect","--channel=beta"]}}}
@@ -67,7 +78,11 @@ Run it as a CLI via bash — it is not an MCP tool.
 - **Watcher env:** `CHROME_AUTOALLOW_PROCESS|TITLE|BUTTON|MAXSECS|IDLE_SECS` (title and
   button default to Chrome's English UI).
 - It presses **Allow** only inside a sheet titled „Allow remote debugging?“ — never another dialog.
+- **Arming can fail, loudly.** No `osascript` (not macOS), or the watcher dies at start
+  because the app that launched it has no Accessibility / may not control System Events:
+  `arm` alone exits 1 and prints the watcher's reason. `run` still starts the server and
+  says so on stderr — click the dialog by hand. `chrome-autoallow --selfcheck` shows both.
 
 ## References
 
-- [chrome-dev.md](../../docs/browser-use/chrome-dev.md) — config tiers, flags, and the full troubleshooting ladder (source of truth for the MCP setup).
+- [chrome-dev.md](../../docs/browser-use/chrome-dev.md) — config locations, flags, and the full troubleshooting ladder (source of truth for the MCP setup).

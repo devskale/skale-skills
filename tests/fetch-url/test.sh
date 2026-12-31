@@ -406,7 +406,7 @@ else
     echo "  FAIL: blocked page error is not the honest per-tool breakdown"
 fi
 # Budget: blockierte Seiten müssen in < 30 s durchfallen (Regel: < 10 s,
-# CI-Netz-Puffer). Ein wayback-artiger Marathon (> 60 s) wäre ein Regress.
+# Netz-Puffer). Ein wayback-artiger Marathon (> 60 s) wäre ein Regress.
 if [ "$BLOCKED_SECS" -lt 30 ]; then
     PASS=$((PASS + 1))
 else

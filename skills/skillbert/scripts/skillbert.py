@@ -33,6 +33,7 @@ from skillbert_lib.parking import cmd_park
 from skillbert_lib.recommend import cmd_recommend
 from skillbert_lib.share import cmd_share, cmd_shares, cmd_unshare
 from skillbert_lib.sources import cmd_install, cmd_source_register, cmd_sources, cmd_update
+from skillbert_lib.sync import agents as cmd_agents, sync as cmd_sync
 
 USAGE = """usage: skillbert <command> [args]
 
@@ -50,9 +51,13 @@ USAGE = """usage: skillbert <command> [args]
   install <owner/repo> [--skill s]   adopt a third-party skill: npx skills add -g → ~/.agents/skills
     [--agent a] [--list]            list only shows what the repository offers
   rank                              usage ranking
-  share <name>                     expose a skill/group to Claude Code (symlink)
-  unshare <name>                   remove the share (symlink only)
-  shares                           list Claude Code shares
+  share <name> [--agent a]         expose a skill/group to another agent (symlink; default
+                                   claude-code; also codex, cursor, copilot, pi-roam, agy, z-code)
+  unshare <name> [--agent a]       remove the share (symlink only)
+  shares [--agent a]               list shares (every agent without a)
+  sync [[--agent a] [--dry-run]]  every agent (or one) gets every skill pi loads that it can't
+                                   already see; shares of skills pi no longer loads go
+  agents                           who reaches what of pi's skills, and what sync would do
   doctor                            sanity: stale, duplicates, budget
   audit                             one-page management summary
   sources                           per-skill update path (package / upstream / local)
@@ -73,6 +78,9 @@ def main(argv: list[str]) -> None:
     args = [a for a in argv if a not in ("--json",)]
     json_out = "--json" in argv
     if not args:
+        print(USAGE, end="")
+        return
+    if args[0] in ("--help", "-h", "help"):
         print(USAGE, end="")
         return
     cmd, rest = args[0], args[1:]
@@ -148,6 +156,10 @@ def main(argv: list[str]) -> None:
         cmd_unshare(rest[0], agent)
     elif cmd == "shares":
         cmd_shares(agent if any(a == "--agent" for a in rest) else None)
+    elif cmd == "sync":
+        cmd_sync(agent if any(a == "--agent" for a in rest) else None, "--dry-run" in rest)
+    elif cmd == "agents":
+        cmd_agents()
     elif cmd == "doctor":
         cmd_doctor()
     elif cmd == "audit":

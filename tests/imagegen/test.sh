@@ -81,10 +81,20 @@ echo "[2] Extension loads in pi..."
 # --no-extensions: the installed package copy also registers generate_image;
 # loading the repo copy on top CONFLICTS (duplicate tool name) — same
 # isolation the xmodel suite needed (its 2026-10 retro).
-pi --no-extensions -e ./imagegen.ts -p "say hi" >"$TMP/load.out" 2>&1 || true
-assert_soft "pi loads imagegen.ts (no parse error)" \
-    "grep -qi 'hi' $TMP/load.out && ! grep -qiE 'Failed to load extension|ParseError|cannot find module' $TMP/load.out"
+# pi has no timeout of its own: an aborted model request leaves it running
+# forever ("Request aborted", then no exit) and the suite hung with it (found
+# 2026-12-15). A visible load error is a FAIL, an unfinished run a WARN.
+lrc=0; timeout 60 pi --no-extensions -e ./imagegen.ts -p "say hi" >"$TMP/load.out" 2>&1 </dev/null || lrc=$?
+if grep -qiE 'Failed to load extension|ParseError|cannot find module' "$TMP/load.out"; then
+    assert "pi loads imagegen.ts (no parse error)" "false"
+elif [ "$lrc" -ne 0 ]; then
+    WARN=$((WARN + 1))
+    echo "  WARN: pi did not finish (rc=$lrc — provider unreachable or 60s timeout); round trip not verified"
+else
+    assert_soft "pi loads imagegen.ts (no parse error)" \
+        "grep -qi 'hi' $TMP/load.out && ! grep -qiE 'Failed to load extension|ParseError|cannot find module' $TMP/load.out"
 fi
+fi   # [ "$OFFLINE" = 1 ]
 echo ""
 
 # === 3. Proxy reachability ===========================================

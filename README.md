@@ -6,7 +6,7 @@
 
 [![built for pi](https://img.shields.io/badge/built_for-pi-7c3aed?style=flat-square)](https://pi.dev)
 [![agents](https://img.shields.io/badge/works_with-pi_·_Claude_Code_·_Codex_·_OpenCode-1f6feb?style=flat-square)](#selective--other-agents)
-[![skills](https://img.shields.io/badge/skills-13_·_extensions-6-success?style=flat-square)](#whats-included)
+[![skills](https://img.shields.io/badge/skills-15_·_extensions-6-success?style=flat-square)](#whats-included)
 [![platform](https://img.shields.io/badge/platform-macOS_·_Linux_·_Windows-lightgrey?style=flat-square)](#install)
 [![creds](https://img.shields.io/badge/credentials-credgoo-critical?style=flat-square)](#credentials--credgoo)
 
@@ -158,7 +158,7 @@ The `mcp.json` entrypoint for `chrome-devtools-mcp --autoConnect`: arms an Acces
 {"mcpServers":{"chrome-devtools":{"command":"chrome-autoallow","args":["run","--autoConnect","--channel=beta"]}}}
 ```
 
-📖 [skill](skills/chrome-autoallow/SKILL.md) · [setup guide + config tiers](docs/browser-use/chrome-dev.md) · [tests](tests/chrome-autoallow/test.sh)
+📖 [skill](skills/chrome-autoallow/SKILL.md) · [setup guide + config locations](docs/browser-use/chrome-dev.md) · [tests](tests/chrome-autoallow/test.sh)
 
 ## Quick start
 
@@ -199,7 +199,11 @@ visualize gate page.html && visualize share page.html
 | **[visualize](skills/visualize)** ⭐ | One self-contained HTML per topic — house skin (4 flavors), parallel gates, share with a stable URL (re-share = PUT in place) |
 | **[peep](skills/peep)** | Read X/Twitter via the `peep` CLI (timelines, threads, search, bookmarks) |
 | **[improve-ux](skills/improve-ux)** | UI/UX improvements grounded in curated reference sites, with a rating loop |
-| **[tts-prep](skills/tts-prep)** | Read Hacker News or research a heavy topic, structure it for TTS, speak it via the STT/TTS stack |
+| **[tts-prep](skills/tts-prep)** | Turn Hacker News, an article or a topic into a script for the ear and speak it with the local TTS rig (guide, no command) |
+| **[issues](skills/issues)** | Cross-machine issue kanban (`.work/<project>/issues/`) — board, triage, doctor |
+| **[pdf2mark](skills/pdf2mark)** | PDF → Markdown — local extraction, cloud-OCR fallback for scans |
+| **[chrome-autoallow](skills/chrome-autoallow)** | Unblocks the Chrome DevTools MCP — auto-clicks Chrome's “Allow remote debugging?” dialog (macOS) |
+| **[skillbert](skills/skillbert)** | pi skill enablement — list/enable/disable across scopes, groups, `why`, `doctor` |
 
 _Retired: 6 skills (todo, agent-skill-creator, agents-md-init, command-creator, improve-skill, readme-write) moved to [`deprecated/`](deprecated/)._
 
@@ -243,7 +247,7 @@ Resolution order: **env var → credgoo → `.env`** (gitignored, last resort). 
 
 ### pi (native) — selective install
 
-Install the package once, then activate only the skills you use. **All 12 skills ship in the package** — every one is toggleable in `pi config` (or `pi config -l` for project scope), regardless of which are active. This example turns on only `web-search` and `fetch-url`; the rest are listed as comments — uncomment any to activate:
+Install the package once, then activate only the skills you use. **All 15 skills ship in the package** — every one is toggleable in `pi config` (or `pi config -l` for project scope), regardless of which are active. This example turns on only `web-search` and `fetch-url`; the rest are listed as comments — uncomment any to activate:
 
 ```jsonc
 // ~/.pi/agent/settings.json
@@ -259,6 +263,13 @@ Install the package once, then activate only the skills you use. **All 12 skills
       // "video-transcript-downloader",
       // "d2",
       // "figure",
+      // "visualize",
+      // "peep",
+      // "issues",
+      // "pdf2mark",                   // disable-model-invocation: callable, not auto-routed
+      // "improve-ux",
+      // "skillbert",
+      // "chrome-autoallow",           // macOS only
     ],
     "extensions": ["extensions/heartbeat.ts", "extensions/statusline.ts", "extensions/xmodel.ts"]
   }]
@@ -335,31 +346,30 @@ See [`RECOMMENDED-SKILLS.md`](RECOMMENDED-SKILLS.md) for the full list of source
 ### Repo layout
 
 ```
-skills/      → 8 active skills (surf, rodney, fetch-url, web-search, figure, …)
-deprecated/  → 6 retired skills (depth-2; not auto-loaded)
-extensions/  → pi extensions (heartbeat, statusline, xmodel, imagegen, model-updater)
+skills/      → 15 live skills (surf, rodney, fetch-url, web-search, figure, …)
+deprecated/  → retired skills + tools (top level, outside the package glob — never loaded)
+extensions/  → pi extensions (heartbeat, statusline, xmodel, imagegen, image-slim, model-updater)
 prompts/     → prompt templates (learn)
 docs/        → guides + best-practices (browser-use, install, credgoo, …)
-guides/      → setup guides (browser tools, Chrome DevTools, rodney)
-api/         → reverse-engineered public APIs
-deprecated/  → retired tools (skiller CLI)
-tests/       → per-skill test suites (e.g. tests/surf/furious.sh — 81 checks)
+guides/      → setup guides (rodney, impeccable)
+scripts/     → the gate (check.sh), lint.sh, playground.sh, skill-filter.sh, link-agents.sh
+tests/       → one suite per skill/extension — `bash scripts/check.sh --full` runs them all
 ```
 
 ---
 
 ## Running tests
 
-No global runner — each skill ships its own suite:
+One gate, two depths — plus every suite on its own:
 
 ```bash
-bash tests/fetch-url/test.sh
-bash tests/web-search/test.sh
-bash tests/rodney/test.sh
-bash tests/surf/test.sh && bash tests/surf/furious.sh   # surf: structure + furious live validation
-bash tests/imagegen/test.sh                             # imagegen extension (proxy + live gen)
-bash tests/docs/test.sh                                 # docs integrity: dead links in hubs + orphaned docs
+bash scripts/check.sh            # the gate: lint, typecheck, shell/ruff, JSON, skill metadata, docs integrity
+bash scripts/check.sh --full     # gate + every suite under tests/*/ (pre-release; live-browser suites need LIVE_OK=1)
+bash tests/fetch-url/test.sh     # one suite — the focused run while developing
+bash tests/docs/test.sh          # docs integrity: dead links in hubs + orphaned docs
 ```
+
+Suites report `PASS / FAIL / WARN` — a `WARN` is an honest network-skip, never a hidden pass. Wire the hooks once per checkout (`git config core.hooksPath .githooks`): pre-commit runs the gate, pre-push follows the depth ladder in [AGENTS.md](AGENTS.md).
 
 ---
 

@@ -1,8 +1,9 @@
 """skillbert share: expose skills to other agents via symlink shares.
 
 pi is the DEFAULT agent and owner of all skills (settings, groups, trial).
-Other agents (claude-code, codex, gemini-cli, cursor, copilot — vercel-labs
-naming) only ever receive symlink shares into their personal skills dir.
+Other agents (claude-code, codex, cursor, copilot — vercel-labs
+naming — plus pi-roam, agy and z-code) only ever receive symlink shares into their personal
+skills dir. `sync` keeps a whole agent dir in line with what pi loads (sync.py).
 The symlink IS the share state — filesystem as source of truth, no config
 drift. unshare only ever removes symlinks that still point at our target,
 never real skill dirs, never foreign links.
@@ -21,11 +22,11 @@ from .status import collect_rows
 
 def agent_dir(agent: str) -> Path:
     """Skills dir for an agent name; dies for unknown agents."""
-    d = AGENT_SKILLS.get(agent)
-    if d is None:
+    a = AGENT_SKILLS.get(agent)
+    if a is None:
         known = ", ".join(sorted(AGENT_SKILLS))
         die(f"unknown agent: {agent} (known: {known})")
-    return d
+    return a.dir
 
 
 def _share_targets(name: str) -> list[tuple[str, Path]]:
@@ -90,7 +91,7 @@ def cmd_shares(agent: str | None) -> None:
     agents = [agent] if agent else sorted(AGENT_SKILLS)
     found = False
     for a in agents:
-        d = AGENT_SKILLS[a]
+        d = AGENT_SKILLS[a].dir
         if not d.is_dir():
             continue
         links = [c for c in sorted(d.iterdir()) if c.is_symlink()]

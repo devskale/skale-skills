@@ -37,8 +37,9 @@ assert() {
 # Two tiers, one suite. RODNEY_SUITE=pure runs the asserts that need no
 # browser (structure, docs, drift, registry) in ~1s — the gate's tier, and the
 # only tier that is safe on a machine someone is working on (a Chrome window,
-# even minimized, steals a frame of focus). Default = full (CI, or when you
-# explicitly want the live tests). Section numbers are stable.
+# even minimized, steals a frame of focus). Default = full — when you explicitly
+# want the live tests; the hooks run that tier only with LIVE_OK=1 (no CI here).
+# Section numbers are stable.
 skip_if_pure() {  # skip_if_pure <n> <what>
     if [ "${RODNEY_SUITE:-full}" = "pure" ]; then
         echo "[$1] $2 — skipped (pure tier)"

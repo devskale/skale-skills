@@ -1,0 +1,81 @@
+#!/usr/bin/env bash
+# skillbert launcher with symlink resolution + auto-update
+SELF="${BASH_SOURCE[0]}"
+while [ -L "$SELF" ]; do
+    DIR="$(cd "$(dirname "$SELF")" && pwd)"
+    SELF="$(readlink "$SELF")"
+    [[ "$SELF" != /* ]] && SELF="$DIR/$SELF"
+done
+SKILL_DIR="$(cd "$(dirname "$SELF")" && pwd)"
+STAMP_FILE="$SKILL_DIR/.last-update"
+AUTO_UPDATE_DAYS=7
+
+# Enclosing git repo root (pi-package layout: <repo>/skills/<skill>/, .git is at ../..).
+# Walked up from SKILL_DIR, never from the caller's cwd (CODING_RULES).
+GIT_ROOT="$SKILL_DIR"
+while [ -n "$GIT_ROOT" ] && [ ! -d "$GIT_ROOT/.git" ]; do
+    GIT_ROOT="$(dirname "$GIT_ROOT" 2>/dev/null)"
+    [ "$GIT_ROOT" = "/" ] && GIT_ROOT=""
+done
+
+# ── Handle launcher-only flags ──
+case "${1:-}" in
+    --update|--self-update)
+        echo "Updating skillbert..."
+        if [ -z "$GIT_ROOT" ]; then
+            echo "✗ not a git checkout — nothing to update (a copied skill tracks no repo)" >&2
+            exit 1
+        fi
+        cd "$GIT_ROOT" || exit 1
+        # -c pull.rebase=false: pure fast-forward, unabhängig vom globalen
+        # pull.rebase=true (Rebase verlangt einen sauberen Tree und meldet sich
+        # dann mit irreführenden cannot-pull-with-rebase-Fehlern, Vorfall 2026-10-23)
+        if ! git -c pull.rebase=false pull --ff-only; then
+            echo "✗ git pull failed — staying on current code, stamp NOT updated" >&2
+            exit 1
+        fi
+        # skillbert.py trägt seine Abhängigkeiten als Inline-Script-Metadaten: uv
+        # baut die Script-Umgebung beim nächsten Lauf selbst nach — kein sync nötig.
+        date +%s > "$STAMP_FILE"
+        echo "✓ Updated $(date)"
+        exit 0
+        ;;
+    --selfcheck)
+        version=$(grep -m1 'version:' "$SKILL_DIR/SKILL.md" 2>/dev/null | grep -oE '[0-9][0-9.]*')
+        last="never"
+        [ -f "$STAMP_FILE" ] && last=$(date -r "$STAMP_FILE" "+%Y-%m-%d %H:%M" 2>/dev/null || cat "$STAMP_FILE")
+        echo "skillbert v${version:-?}"
+        echo "  dir:  $SKILL_DIR"
+        echo "  last: $last"
+        exit 0
+        ;;
+esac
+
+# ── Auto-update check (non-blocking) ──
+if [ -n "$GIT_ROOT" ]; then
+    needs_update=false
+    if [ ! -f "$STAMP_FILE" ]; then
+        needs_update=true
+    else
+        last_ts=$(cat "$STAMP_FILE" 2>/dev/null || echo 0)   # loud-ok: missing/garbage stamp = update due
+        now_ts=$(date +%s)
+        [ $(( (now_ts - last_ts) / 86400 )) -ge "$AUTO_UPDATE_DAYS" ] && needs_update=true
+    fi
+    if $needs_update; then
+        # Hard rule (AGENTS.md): failures are loud, never silenced. stdout is
+        # discarded, stderr stays attached; NO stamp on failure → next run retries.
+        (
+            cd "$GIT_ROOT" || exit 1
+            if ! git -c pull.rebase=false pull --ff-only --quiet; then
+                echo "skillbert: auto-update git pull failed — staying on current code, will retry next run" >&2
+                exit 1
+            fi
+            date +%s > "$STAMP_FILE"
+        ) >/dev/null &
+    fi
+fi
+
+# ── Run ──
+# no `cd`: --project and friends resolve against the caller's cwd.
+# --no-project: a pyproject.toml in that cwd is not ours and must not be synced.
+exec uv run --no-project "$SKILL_DIR/scripts/skillbert.py" "$@"

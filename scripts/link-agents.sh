@@ -11,8 +11,9 @@
 # What it does:
 #   - symlinks every skill with a SKILL.md directly under skills/<name>/
 #     into ~/.agents/skills/<name>  → $REPO/skills/<name>
-#   - skills/deprecated/** is NEVER linked (zcode & co. have no manifest
-#     exclusion — the only way to keep the archive out is not to link it)
+#   - only live skills are linked: the archive lives in top-level deprecated/
+#     (outside skills/), which this loop never reaches — zcode & co. have no
+#     manifest exclusion, so not linking it is what keeps it out
 #   - idempotent: correct links kept, stale links relinked, real copies
 #     (user content) left untouched
 #
@@ -45,7 +46,7 @@ mkdir -p "$AGENTS_DIR"
 
 linked=0; kept=0; relinked=0; skipped=0; failed=0
 for d in "$REPO_DIR"/skills/*/; do
-    [ -f "${d}SKILL.md" ] || continue   # skills/deprecated/ has no top-level SKILL.md → skipped whole tree
+    [ -f "${d}SKILL.md" ] || continue   # no SKILL.md → not a skill (stray dir); skipped
     name="$(basename "$d")"
     target="$AGENTS_DIR/$name"
     source="$REPO_DIR/skills/$name"

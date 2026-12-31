@@ -3,7 +3,7 @@
 #   bash tests/skill-filter/test.sh
 # Tests the scripts/skill-filter.sh helper (package skill/extension filters +
 # global MCP server management) against a TEMP COPY of settings — never the
-# live ~/.pi/agent/settings.json or ~/.config/mcp/mcp.json.
+# live ~/.pi/agent/settings.json or ~/.pi/agent/mcp.json.
 set -uo pipefail
 cd "$(dirname "$0")/../.."
 
@@ -43,7 +43,7 @@ fi
 # ── build a temp copy of the script pointing at temp settings ──
 TMP_DIR=$(mktemp -d)
 trap 'rm -rf "$TMP_DIR"' EXIT
-sed "s|SETTINGS=\"\$HOME/.pi/agent/settings.json\"|SETTINGS=\"$TMP_DIR/settings.json\"|" "$SCRIPT" > "$TMP_DIR/sf.sh"
+sed "s|SETTINGS=\"\$HOME/.pi/agent/settings.json\"|SETTINGS=\"$TMP_DIR/settings.json\"|; s|MCP_CONFIG=\"\$HOME/.pi/agent/mcp.json\"|MCP_CONFIG=\"$TMP_DIR/none-mcp.json\"|" "$SCRIPT" > "$TMP_DIR/sf.sh"
 chmod +x "$TMP_DIR/sf.sh"
 
 # seed a minimal settings.json with the skale-skills package
@@ -107,20 +107,36 @@ if "$TMP_DIR/sf.sh" disable skill nonexistent >/dev/null 2>&1; then bad "unknown
 if "$TMP_DIR/sf.sh" disable bogus foo >/dev/null 2>&1; then bad "unknown type should exit non-zero"; else ok; fi
 if "$TMP_DIR/sf.sh" frobnicate >/dev/null 2>&1; then bad "unknown command should exit non-zero"; else ok; fi
 
-# ── MCP: disable/enable on a temp config ──
+# ── MCP: disable/enable on a temp copy of pi's built-in mcp.json ──
+# The file is pi's user-level MCP config (~/.pi/agent/mcp.json) and may hold OAuth
+# clients and header tokens — so disable MUST keep the entry ("enabled": false, the
+# built-in's own switch) and never delete it; enable takes the flag back out.
 MCP_TMP="$TMP_DIR/mcp.json"
 cat > "$MCP_TMP" <<'JSON'
-{"mcpServers":{"chrome-devtools":{"command":"chrome-autoallow","args":["run"]}}}
+{"mcpServers":{"chrome-devtools":{"command":"chrome-autoallow","args":["run","--autoConnect"]},"docs":{"url":"https://example.com/mcp","headers":{"Authorization":"Bearer ${DOCS_TOKEN}"}}}}
 JSON
-sed "s|SETTINGS=\"\$HOME/.pi/agent/settings.json\"|SETTINGS=\"$TMP_DIR/settings.json\"|; s|MCP_CONFIG=\"\$HOME/.config/mcp/mcp.json\"|MCP_CONFIG=\"$MCP_TMP\"|" "$SCRIPT" > "$TMP_DIR/sf-mcp.sh"
+sed "s|SETTINGS=\"\$HOME/.pi/agent/settings.json\"|SETTINGS=\"$TMP_DIR/settings.json\"|; s|MCP_CONFIG=\"\$HOME/.pi/agent/mcp.json\"|MCP_CONFIG=\"$MCP_TMP\"|" "$SCRIPT" > "$TMP_DIR/sf-mcp.sh"
 chmod +x "$TMP_DIR/sf-mcp.sh"
 "$TMP_DIR/sf-mcp.sh" disable mcp chrome-devtools >/dev/null 2>&1
-if grep -q '"mcpServers"' "$MCP_TMP" 2>/dev/null && grep -q 'chrome-devtools' "$MCP_TMP"; then
-  bad "disable mcp should remove chrome-devtools"
-else
-  ok
-fi
-"$TMP_DIR/sf-mcp.sh" list mcp >/dev/null 2>&1 && ok || bad "list mcp failed on empty config"
+python3 - "$MCP_TMP" <<'PY' && ok || bad "disable mcp should set enabled:false and keep the entry + siblings"
+import json,sys
+s=json.load(open(sys.argv[1]))["mcpServers"]
+assert s["chrome-devtools"]["enabled"] is False, "enabled flag missing"
+assert s["chrome-devtools"]["command"]=="chrome-autoallow" and s["chrome-devtools"]["args"]==["run","--autoConnect"], "entry must not be deleted"
+assert "headers" in s["docs"], "sibling server clobbered"
+PY
+LIST_OUT="$("$TMP_DIR/sf-mcp.sh" list mcp)"
+grep -q 'chrome-devtools: chrome-autoallow run --autoConnect \[disabled\]' <<<"$LIST_OUT" && ok || bad "list mcp should mark the disabled server (got: $LIST_OUT)"
+grep -q 'docs: https://example.com/mcp$' <<<"$LIST_OUT" && ok || bad "list mcp should show the url of an HTTP server (got: $LIST_OUT)"
+"$TMP_DIR/sf-mcp.sh" enable mcp chrome-devtools >/dev/null 2>&1
+python3 -c "
+import json
+s=json.load(open('$MCP_TMP'))['mcpServers']['chrome-devtools']
+assert 'enabled' not in s, 'enable should drop the enabled:false flag'
+" && ok || bad "enable mcp should clear the flag"
+"$TMP_DIR/sf-mcp.sh" enable mcp not-configured >/dev/null 2>&1 && ok || bad "enable of an unknown server should exit 0 with a hint"
+if grep -q 'not-configured' "$MCP_TMP"; then bad "enable of an unknown server must not write an entry"; else ok; fi
+"$TMP_DIR/sf-mcp.sh" list mcp >/dev/null 2>&1 && ok || bad "list mcp failed"
 
 # ── seed-defaults: fresh install (string package entry) ──
 # pi install writes a plain string on fresh machines; seed must convert it to

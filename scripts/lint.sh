@@ -22,6 +22,28 @@ BIN="$CACHE/node_modules/.bin"
 # Override with PI_PACKAGE=/path/to/pi-coding-agent if auto-detection fails.
 PI="${PI_PACKAGE:-}"
 if [ -z "$PI" ]; then
+	# 1. The pi that actually runs here: with the installer's own node (`pi-node`),
+	# `pi` on PATH is a symlink chain that ends INSIDE the package — the nearest
+	# ancestor carrying the package's node_modules is its root. Structure, not a
+	# guess about install paths (found 2026-12-15: `npm root -g` pointed at another
+	# node, and every fresh checkout on that machine failed the gate).
+	pi_bin="$(command -v pi 2>/dev/null || true)"
+	while [ -n "$pi_bin" ] && [ -L "$pi_bin" ]; do
+		link="$(readlink "$pi_bin")"
+		case "$link" in
+			/*) pi_bin="$link" ;;
+			*) pi_bin="$(dirname "$pi_bin")/$link" ;;
+		esac
+	done
+	if [ -n "$pi_bin" ]; then
+		d="$(cd "$(dirname "$pi_bin")" 2>/dev/null && pwd -P || true)"
+		while [ -n "$d" ] && [ "$d" != "/" ]; do
+			if [ -d "$d/node_modules/@earendil-works/pi-agent-core" ]; then PI="$d"; break; fi
+			d="$(dirname "$d")"
+		done
+	fi
+fi
+if [ -z "$PI" ]; then
 	for cand in \
 		"/opt/homebrew/lib/node_modules/@earendil-works/pi-coding-agent" \
 		"$(npm root -g 2>/dev/null)/@earendil-works/pi-coding-agent"; do

@@ -113,16 +113,47 @@ print(len(d))")
         bad "skills/$name: top-level 'version:' — move under metadata: (Agent Skills spec)"
     fi
 
-    # version truth: SKILL.md frontmatter ↔ pyproject.toml (where present).
-    # Found in the wild 2026-10-15: youtube SKILL.md 2.2.0 vs pyproject 2.1.0.
-    pp="skills/$name/pyproject.toml"
-    if [ -f "$pp" ]; then
-        sv=$(grep -m1 'version:' "$f" | grep -oE '[0-9][0-9.]*')
-        pv=$(grep -m1 '^version' "$pp" | grep -oE '[0-9][0-9.]*')
-        assert "skills/$name: SKILL.md version ($sv) matches pyproject ($pv)" \
-            "[ -n '$sv' ] && [ '$sv' = '$pv' ]"
-    fi
+    # version truth: SKILL.md frontmatter ↔ every other version carrier in the
+    # skill dir (pyproject.toml, package.json — where present).
+    # Found in the wild 2026-10-15: youtube SKILL.md 2.2.0 vs pyproject 2.1.0;
+    # 2026-12-15: figure SKILL.md 1.2.1 vs package.json 1.2.0 — the check knew
+    # only pyproject. A second carrier gets a rule here, not a second copy.
+    sv=$(grep -m1 'version:' "$f" | grep -oE '[0-9][0-9.]*')
+    for carrier in pyproject.toml package.json; do
+        cf="skills/$name/$carrier"
+        [ -f "$cf" ] || continue
+        case "$carrier" in
+            pyproject.toml) cv=$(grep -m1 '^version' "$cf" | grep -oE '[0-9][0-9.]*') ;;
+            package.json)   cv=$(grep -m1 '"version"' "$cf" | grep -oE '[0-9][0-9.]*') ;;
+        esac
+        assert "skills/$name: SKILL.md version ($sv) matches $carrier ($cv)" \
+            "[ -n '$sv' ] && [ '$sv' = '$cv' ]"
+    done
 done
+
+echo ""
+echo "index-skills.py: an extension is indexed with its block-comment description"
+
+# scan_extensions_dir read *.ts with the markdown reader, so every extension
+# was indexed as "/**" — six resources without a description in SKILL-INDEX.md.
+# The npm-package path had been fixed; this one was not (found 2026-12-15).
+IDX_OUT=$(python3 - <<'PY' 2>&1
+import importlib.util
+spec = importlib.util.spec_from_file_location("ix", "index-skills.py")
+ix = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(ix)
+weak = [e.name for e in ix.scan_extensions_dir("extensions")
+        if e.description in ("", "/**", "*/") or e.description.startswith("import ")]
+print(" ".join(weak))
+PY
+); rc=$?
+if [ $rc -ne 0 ]; then
+    bad "index-skills.py does not run: $(printf '%s' "$IDX_OUT" | tail -n 1)"
+elif [ -n "$IDX_OUT" ]; then
+    bad "index-skills.py: extension(s) indexed without a real description: $IDX_OUT"
+else
+    ok
+fi
 
 if [ "${#lens[@]}" -gt 0 ]; then
     median=$(printf '%s\n' "${lens[@]}" | sort -n | awk '{a[NR]=$1} END{print (NR%2) ? a[(NR+1)/2] : (a[NR/2]+a[NR/2+1])/2}')

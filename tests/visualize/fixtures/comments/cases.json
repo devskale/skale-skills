@@ -5,7 +5,7 @@
   "args": [],
   "exit": 0,
   "gold": "two-open-one-done.txt",
-  "why": "2 open, 1 done → only the open ones, exit 0; v2 targets (rel selector + xywh) pass through verbatim"
+  "why": "2 open, 1 done \u2192 only the open ones, exit 0; v2 targets (rel selector + xywh) pass through verbatim"
  },
  {
   "name": "two-open-one-done-all",
@@ -23,7 +23,7 @@
   "args": [],
   "exit": 1,
   "gold": "header-only.txt",
-  "why": "nothing open → exit 1, stdout is just the header"
+  "why": "nothing open \u2192 exit 1, stdout is just the header"
  },
  {
   "name": "empty",
@@ -31,7 +31,7 @@
   "args": [],
   "exit": 1,
   "gold": "header-only.txt",
-  "why": "no comments at all → exit 1"
+  "why": "no comments at all \u2192 exit 1"
  },
  {
   "name": "empty-all",
@@ -41,6 +41,48 @@
   ],
   "exit": 1,
   "gold": "header-only.txt",
-  "why": "--all on an empty dir → exit 1"
+  "why": "--all on an empty dir \u2192 exit 1"
+ },
+ {
+  "name": "escape-in-fields",
+  "fixture": "escape.json",
+  "args": [],
+  "exit": 0,
+  "gold": "escape.txt",
+  "why": "control characters and bidi overrides in author/target/text become a visible U+FFFD; a tab in a field cannot forge a column"
+ },
+ {
+  "name": "malformed-list",
+  "fixture": "malformed-list.json",
+  "args": [],
+  "exit": 3,
+  "gold": "empty.txt",
+  "why": "a top-level list is not a comments answer \u2192 exit 3, no stdout (used to be a traceback with rc 1 = 'no open comments')"
+ },
+ {
+  "name": "malformed-comments-type",
+  "fixture": "malformed-type.json",
+  "args": [],
+  "exit": 3,
+  "gold": "empty.txt",
+  "why": "\"comments\": 5 is not a list \u2192 exit 3"
+ },
+ {
+  "name": "invalid-json-raw-control",
+  "fixture": "invalid-raw.body",
+  "args": [],
+  "exit": 3,
+  "gold": "empty.txt",
+  "why": "a raw ESC inside the body is not valid JSON \u2192 exit 3, nothing printed (the fixture is .body, not .json: the repo gate parses every tracked *.json)"
+ },
+ {
+  "name": "invalid-json-raw-control-json",
+  "fixture": "invalid-raw.body",
+  "args": [
+   "--json"
+  ],
+  "exit": 3,
+  "gold": "empty.txt",
+  "why": "--json is raw only for a valid answer; invalid JSON never reaches stdout"
  }
 ]

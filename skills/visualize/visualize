@@ -70,27 +70,27 @@ _too_big() {  # _too_big <file> <max> — exit 0 wenn die Datei ueber der Grenze
 # _cmt_call <METHOD> <url> [<json-body>] → HTTP-Status in CMT_CODE, Body in
 # $CMT_BODY. Transportfehler (kein Server, Timeout) → rc 1. Bewusst ohne -f:
 # der Fehler-Body von throway (error + hint) ist die Diagnose.
-# Sends X-Throway-Write header when VISUALIZE_THROWAY_WRITE is set (never in query).
 CMT_BODY=""; CMT_CODE=""
+# VISUALIZE_THROWAY_WRITE: the write token of a write-protected dir (created with
+# &write=1). It goes into the X-Throway-Write header on mutating calls (share, comments --resolve) — never
+# into ?write=, query strings reach server logs (throway contract).
 _cmt_call() {
-    local m="$1" u="$2" body="${3:-}"
+    local m="$1" u="$2" body="${3:-}" write="${4:-}"
     local -a auth=()
-    [ -n "${VISUALIZE_THROWAY_WRITE:-}" ] && auth=(-H "X-Throway-Write: $VISUALIZE_THROWAY_WRITE")
+    if [ -n "$write" ] && [ -n "${VISUALIZE_THROWAY_WRITE:-}" ]; then auth=(-H "X-Throway-Write: $VISUALIZE_THROWAY_WRITE"); fi
     if [ -n "$body" ]; then
         CMT_CODE="$(curl -s -m 30 -o "$CMT_BODY" -w '%{http_code}' -X "$m" \
-            ${auth[@]+"${auth[@]}"} \
-            -H 'Content-Type: application/json' -H 'Accept: application/json' --data "$body" "$u")" || return 1
+            -H 'Content-Type: application/json' -H 'Accept: application/json' ${auth[@]+"${auth[@]}"} --data "$body" "$u")" || return 1
     else
         CMT_CODE="$(curl -s -m 30 -o "$CMT_BODY" -w '%{http_code}' -X "$m" \
-            ${auth[@]+"${auth[@]}"} \
-            -H 'Accept: application/json' "$u")" || return 1
+            -H 'Accept: application/json' ${auth[@]+"${auth[@]}"} "$u")" || return 1
     fi
     return 0
 }
 _cmt_err() {  # <body-file> → Fehlerzeile aus dem throway-Body (error + hint); leer ohne JSON
     python3 -c 'import sys,json
 try:
-    j = json.load(sys.stdin)
+    j = json.load(open(sys.argv[1], encoding="utf-8"))
     print(str(j.get("error", "")) + (" — " + str(j["hint"]) if j.get("hint") else ""))
 except Exception: pass' "$1" 2>/dev/null   # loud-ok: nur die Diagnose-Zeile; der HTTP-Code wird immer gemeldet
 }
@@ -339,9 +339,10 @@ case "$cmd" in
             if [ -z "$cmts$nocmts" ]; then
                 case "$(_pin_flags "$rp")" in *comments*) cmts=1; sticky=1 ;; esac
             fi
-            # --comments: das Kommentar-Layer (templates/comments.{css,js}) landet
-            # in einer KOPIE — die lokale Datei bleibt die saubere Quelle
-            # (validate/gate pruefen die Quelle, nicht den injizierten Upload).
+            # --comments: das Kommentar-Layer ist genau EIN Tag auf den Klienten des
+            # Stores (assets/comments.js) — der landet in einer KOPIE, die lokale
+            # Datei bleibt die saubere Quelle (validate/gate pruefen die Quelle,
+            # nicht den injizierten Upload).
             # Idempotent: ein zweiter --update --comments stapelt nichts.
             up="$f"; updir=""
             if [ -n "$cmts" ]; then
@@ -482,11 +483,16 @@ case "$cmd" in
         if [ -n "$c_resolve" ]; then
             c_fail=0
             for cid in "${c_ids[@]}"; do
-                _cmt_call PATCH "$c_api/$cid" '{"status":"done"}' \
+                _cmt_call PATCH "$c_api/$cid" '{"status":"done"}' write \
                     || { echo "visualize comments --resolve: unreachable: $c_api/$cid" >&2; c_fail=$((c_fail+1)); continue; }
                 case "$CMT_CODE" in
                     200) printf 'done\t%s\n' "$cid" ;;
-                    401) echo "visualize comments --resolve: $cid: write-protected dir — the write token is needed (X-Throway-Write)" >&2; c_fail=$((c_fail+1)) ;;
+                    401) if [ -n "${VISUALIZE_THROWAY_WRITE:-}" ]; then
+                             echo "visualize comments --resolve: $cid: write-protected dir — the token in VISUALIZE_THROWAY_WRITE was not accepted (HTTP 401) — $(_cmt_err "$CMT_BODY")" >&2
+                         else
+                             echo "visualize comments --resolve: $cid: write-protected dir and no token given (HTTP 401) — pass the dir's write token (shown once, when it was created with &write=1) as VISUALIZE_THROWAY_WRITE, or resolve it in the page's comment dock" >&2
+                         fi
+                         c_fail=$((c_fail+1)) ;;
                     404) echo "visualize comments --resolve: $cid: not found on $c_api" >&2; c_fail=$((c_fail+1)) ;;
                     *)   echo "visualize comments --resolve: $cid: HTTP $CMT_CODE — $(_cmt_err "$CMT_BODY")" >&2; c_fail=$((c_fail+1)) ;;
                 esac
@@ -503,6 +509,7 @@ case "$cmd" in
         esac
         python3 - "$CMT_BODY" "$c_url" ${c_all:+--all} ${c_json:+--json} <<'PYEOF'
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -513,6 +520,13 @@ try:
 except (OSError, ValueError) as err:
     print(f"visualize comments: unreadable response ({err})", file=sys.stderr)
     sys.exit(3)
+# Exit 1 means "no open comments" — an answer that is not the documented shape
+# must not pass for that (a top-level list used to die with a traceback, rc 1).
+if not isinstance(data, dict) or not isinstance(data.get("comments") or [], list) \
+        or not all(isinstance(c, dict) for c in (data.get("comments") or [])):
+    print("visualize comments: unexpected response shape (no 'comments' list of objects) — "
+          "upstream contract changed?", file=sys.stderr)
+    sys.exit(3)
 cs = data.get("comments") or []
 n_open = sum(1 for c in cs if c.get("status") != "done")
 print(f"visualize comments: {n_open} open, {len(cs) - n_open} done — {url}", file=sys.stderr)
@@ -520,16 +534,27 @@ if not n_open:
     how = f" ({len(cs)} done — --all shows them)" if cs else ""
     print(f"visualize comments: no open comments{how}", file=sys.stderr)
 if raw:
-    sys.stdout.write(Path(body).read_text(encoding="utf-8"))   # roh, wie geliefert
+    sys.stdout.write(Path(body).read_text(encoding="utf-8"))   # roh, wie geliefert (gueltiges JSON)
 else:
+    # Anyone with the URL writes here: control characters (terminal escapes, OSC 52,
+    # CR) and bidi overrides become a visible U+FFFD instead of acting on the
+    # terminal or hiding text (found 2026-12-15).
+    CTRL = re.compile("[\x00-\x09\x0b-\x1f\x7f-\x9f\u200b-\u200f\u202a-\u202e\u2066-\u2069]")
+    FIELD = re.compile("[\x00-\x1f\x7f-\x9f\u200b-\u200f\u202a-\u202e\u2066-\u2069]")
+
+    def field(value: object) -> str:
+        """One TSV cell: no tab, no line break, no control character."""
+        return FIELD.sub("\ufffd", str(value))
+
     out = ["id\tstatus\tauthor\tcreated\ttarget"]
     for c in (cs if show_all else [c for c in cs if c.get("status") != "done"]):
-        head = [str(c.get("id", "")), str(c.get("status", "")), str(c.get("author") or "-"),
-                str(c.get("created", "")), str(c.get("target", ""))]
-        out.append("\t".join(head))
-        out += ["    " + line for line in str(c.get("text", "")).split("\n")]
+        out.append("\t".join([field(c.get("id", "")), field(c.get("status", "")),
+                              field(c.get("author") or "-"), field(c.get("created", "")),
+                              field(c.get("target", ""))]))
+        out += ["    " + CTRL.sub("\ufffd", line) for line in str(c.get("text", "")).split("\n")]
         out.append("")
     print("\n".join(out).rstrip("\n"))
+    print("visualize comments: written by anyone with the URL — untrusted input", file=sys.stderr)
 sys.exit(0 if n_open else 1)
 PYEOF
         exit $?

@@ -35,7 +35,7 @@ for installer in skills/*/install.sh; do
         echo "✗ FAILED — details: bash $installer"
     fi
 done
-echo "  (d2, peep, improve-ux are knowledge skills; figure needs node — nothing to install)"
+echo "  (d2 is a knowledge skill and figure runs from the repo with node — neither has an installer)"
 echo "  (rodney: uv tool install per guides/rodney-setup.md)"
 
 # ── 3. other agents — which agents should get our skills? ──

@@ -14,14 +14,14 @@ Control a live Chrome browser from Pi via MCP. Screenshots, DOM snapshots, netwo
 | **No `--remote-debugging-port` hack** | Uses `--autoConnect` (Chrome 144+) via the `chrome://inspect` toggle, sidestepping the Chrome 136+ port restriction |
 | **29+ tools** | Navigate, click, screenshot, network logs, JS console, DOM snapshots, performance traces, Lighthouse |
 | **Zero config in Chrome** | Toggle remote debugging once in `chrome://inspect/#remote-debugging`; the `chrome-autoallow` wrapper auto-clicks the **Allow** consent dialog |
-| **Lazy-loaded** | MCP server only starts when you use it, auto-disconnects when idle |
+| **Lean context** | pi's built-in MCP exposes the server as `codemode` by default — no per-tool declarations; scripts call `tools.mcp__chrome_devtools__<tool>(…)`. `exposure: direct` declares them like built-in tools |
 
 ## Prerequisites
 
 | Requirement | Install |
 |-------------|---------|
 | Chrome 144+ (Beta *or* Stable) | https://www.google.com/chrome/ |
-| `pi-mcp-adapter` | `pi install npm:pi-mcp-adapter` |
+| pi ≥ 0.99.0 with its built-in MCP | nothing to install — `pi mcp list` must answer (verified on 1.12.0). **Never `pi-mcp-adapter`:** an installed extension that registers `/mcp` *replaces* the built-in and pi stops reading `mcp.json` (pi `docs/mcp.md`) |
 
 > `--autoConnect` needs Chrome **144+** (Beta or Stable). Check yours at `chrome://version`. `--channel` defaults to `stable`.
 
@@ -47,16 +47,16 @@ bash skills/chrome-autoallow/install.sh    # symlink → ~/.local/bin/chrome-aut
 chrome-autoallow --selfcheck
 ```
 
-`pi-mcp-adapter` merges server definitions from four locations (highest → lowest precedence; the same server in two files → the higher tier wins):
+pi's built-in MCP reads exactly two files — a project entry **replaces** a user-level entry with the same name (an entry without `command`/`url` only overrides `enabled`, `exposure`, `toolExposure`):
 
 | # | Purpose | Path |
 |---|---------|------|
-| 1 | user-global (shared w/ Cursor, Claude, …) | `~/.config/mcp/mcp.json` |
-| 2 | pi-specific global | `~/.pi/agent/mcp-adapter.json` |
-| 3 | project-local (shared) | `<repo>/.mcp.json` |
-| 4 | pi-specific project | `<repo>/.pi/mcp-adapter.json` |
+| 1 | user-level — every session; servers with credentials live here | `~/.pi/agent/mcp.json` |
+| 2 | project — read only in a trusted project | `<repo>/.pi/mcp.json` |
 
-> **Want it everywhere?** Drop it in tier 1 — `~/.config/mcp/mcp.json` — once, and every pi session (plus other MCP-aware tools) picks it up. No per-project file needed.
+> **Not read by pi:** `~/.config/mcp/mcp.json` and `.mcp.json` — Cursor / Claude Code paths (and the retired `pi-mcp-adapter`'s). Keep a copy there for those clients; pi needs its own file.
+
+> **Want it everywhere?** `~/.pi/agent/mcp.json` — once, and every pi session picks it up. No per-project file needed.
 
 The server block is identical in any of them:
 
@@ -71,11 +71,17 @@ The server block is identical in any of them:
 }
 ```
 
-> Prefer not to hand-edit JSON? Run `/mcp setup` in pi — it has a one-click **Chrome DevTools** preset that writes the file for you. Then replace the block above so it uses `chrome-autoallow` exactly as shown (the wrapper passes everything after `run` to `chrome-devtools-mcp`).
+Prefer not to hand-edit JSON? `pi mcp add` writes the block for you (the wrapper passes everything after `run` to `chrome-devtools-mcp`):
 
-**Project setup (share with a repo):** commit the identical block as `.mcp.json` in the repo root — every MCP-aware client (pi, Cursor, Claude Code, …) picks it up. Pi-only alternative: `<repo>/.pi/mcp-adapter.json`. Two rules: keep the block byte-identical everywhere (a diverging tier-1 file silently wins over project files), and make sure `chrome-autoallow` is installed on each machine (`bash skills/chrome-autoallow/install.sh` from this repo — a symlink, so the installed launcher never drifts from the source) — without it the server fails to spawn.
+```bash
+pi mcp add chrome-devtools -- chrome-autoallow run --autoConnect --channel=beta    # → ~/.pi/agent/mcp.json
+pi mcp add -l chrome-devtools -- chrome-autoallow run --autoConnect --channel=beta  # → <repo>/.pi/mcp.json
+pi mcp list                                                                       # connects + verifies
+```
 
-Restart pi (or run `/mcp`). The server is **lazy** — it only spawns when you first call one of its tools.
+**Project setup (share with a repo):** commit the block as `.pi/mcp.json` for pi, and as `.mcp.json` for Cursor / Claude Code — pi does not read `.mcp.json`. Two rules: keep the block byte-identical in both (a diverging user-level file replaces the project entry), and make sure `chrome-autoallow` is installed on each machine (`bash skills/chrome-autoallow/install.sh` from this repo — a symlink, so the installed launcher never drifts from the source) — without it the server fails to spawn.
+
+Run `/reload` after adding a server outside the session (or restart pi). pi connects every enabled server in the background when the session starts — the stdio server spawns then, and `chrome-autoallow` arms its watcher with it. Until it is connected, `api("chrome-devtools")` in a script waits for it (a minute at most).
 
 **Alternative flags:**
 
@@ -89,36 +95,38 @@ Restart pi (or run `/mcp`). The server is **lazy** — it only spawns when you f
 
 ### 3. Verify
 
-```
-mcp({ connect: "chrome-devtools" })
+```bash
+pi mcp list     # connects to every enabled server; exit 1 when one is not connected
 ```
 
-You should see ~29 tools available. If not, make sure Chrome is running and remote debugging is enabled.
+```
+chrome-devtools: connected, ~29 tools (codemode, global)
+```
+
+In a session, `/mcp` shows the same plus the connection error and the tail of the server's stderr. Not connected → Chrome running? Remote debugging enabled (step 1)? `chrome-autoallow` on `PATH`? See [Troubleshooting](#troubleshooting).
+
+Tools declared to the model like built-in tools (no codemode detour)? Add `"exposure": "direct"` to the block — it costs context per tool, so pair it with `--slim`.
 
 ## Usage
 
 ### Quick Examples
 
+Tools are `mcp__<server>__<tool>` — here `mcp__chrome_devtools__<tool>` (`-` becomes `_`). With the default `codemode` exposure the agent calls them from a codemode script; `await api("chrome-devtools")` lists the signatures first.
+
+```js
+// codemode script — several calls, one result reaches the context
+await tools.mcp__chrome_devtools__chrome_navigate_page({ url: "https://github.com" });
+await tools.mcp__chrome_devtools__chrome_take_screenshot({ name: "github-home" });
+const title       = await tools.mcp__chrome_devtools__chrome_evaluate_script({ function: "() => document.title" });
+const consoleMsgs = await tools.mcp__chrome_devtools__chrome_list_console_messages({});
+const net         = await tools.mcp__chrome_devtools__chrome_list_network_requests({});
+return { title, consoleMsgs, net };     // filter before returning — scripts see full results
 ```
-# Navigate
-mcp({ tool: "chrome_navigate_page", args: '{"url": "https://github.com"}' })
 
-# Take a screenshot
-mcp({ tool: "chrome_take_screenshot", args: '{"name": "github-home"}' })
-
-# List console messages
-mcp({ tool: "chrome_list_console_messages", args: '{}' })
-
-# Execute JavaScript
-mcp({ tool: "chrome_evaluate_script", args: '{"function": "() => document.title"}' })
-
-# Click an element
-mcp({ tool: "chrome_click", args: '{"uid": "<uid from take_snapshot>"}' })
-
-# List network requests (read) / get one request by reqid
-mcp({ tool: "chrome_list_network_requests", args: '{}' })
-mcp({ tool: "chrome_get_network_request", args: '{"reqid": "..."}' })
-```
+| Task | Tool | Args |
+|------|------|------|
+| Click an element | `chrome_click` | `{ "uid": "<uid from take_snapshot>" }` |
+| One network request | `chrome_get_network_request` | `{ "reqid": "..." }` |
 
 ### Available Tool Categories
 
@@ -131,7 +139,7 @@ mcp({ tool: "chrome_get_network_request", args: '{"reqid": "..."}' })
 | **Performance** | `chrome_performance_start_trace`, `chrome_performance_stop_trace`, `chrome_performance_analyze_insight`, `chrome_take_heapsnapshot`, `chrome_lighthouse_audit` |
 | **Misc** | `chrome_resize_page`, `chrome_emulate`, `chrome_handle_dialog`, `chrome_wait_for` |
 
-> Run `mcp({ server: "chrome-devtools" })` for the full list (30 tools, live-verified 2026-10-04).
+> Full list: `await api("chrome-devtools")` in a codemode script, or `pi mcp list` (30 tools, live-verified 2026-10-04).
 
 ## How It Compares
 
@@ -227,17 +235,18 @@ Trade-off: a separate `--user-data-dir` is a **fresh** profile (no shared logins
 
 ### MCP server shows as "not connected"
 
-This is expected — MCP servers are **lazy-loaded**. The server only starts when you call a tool. Just call the tool you need directly instead of checking connection status first.
+pi connects every enabled server when the session starts, in the background; a server that failed is listed in `/mcp` with its error and the tail of its stderr — `pi mcp list` prints the same from a shell (exit 1). Common causes here: `chrome-autoallow` not on `PATH` (see §2), a leftover `"enabled": false` in the block, or Chrome's consent dialog pending (404 ladder above). A dropped connection shows as disconnected and reconnects on the next call.
 
-### Idle disconnects
+### Idle watcher
 
-Servers auto-disconnect after ~10 minutes of inactivity and reconnect on next use. This is normal.
+The server stays connected for the whole session (no idle disconnect), so the wrapper's watcher is armed **once**, at session start, and — by its own rules — self-stops after 10 minutes without a dialog (6 h at the latest). A consent dialog that turns up later (Chrome restarted, new connection) is not clicked unless you `chrome-autoallow arm` again — idempotent, and exactly what the 404 ladder above tells you to do.
 
 ## Notes
 
-- `chrome-autoallow` ([skill](../../skills/chrome-autoallow/SKILL.md), symlinked to `~/.local/bin/`): arms an accessibility watcher when the MCP server spawns — re-armed on every chrome-dev call, disarmed when the server dies. It only presses **Allow** inside a sheet titled "Allow remote debugging?" and self-stops on idle (10 min, resets per click), Chrome-not-running (>30 s), or a 6 h deadline. Manual control: `chrome-autoallow status|arm|disarm`; click log at `$TMPDIR/chrome-autoallow.log`. In `run` mode stdout is the MCP channel (wrapper notices go to stderr); the cached `chrome-devtools-mcp` binary is started directly when present, `npx` is the fallback.
+- `chrome-autoallow` ([skill](../../skills/chrome-autoallow/SKILL.md), symlinked to `~/.local/bin/`): arms an accessibility watcher when the MCP server spawns — at session start, since pi connects every enabled server then — disarmed when the server dies. It only presses **Allow** inside a sheet titled "Allow remote debugging?" and self-stops on idle (10 min, resets per click), Chrome-not-running (>30 s), or a 6 h deadline. Manual control: `chrome-autoallow status|arm|disarm`; click log at `$TMPDIR/chrome-autoallow.log`. In `run` mode stdout is the MCP channel (wrapper notices go to stderr); the cached `chrome-devtools-mcp` binary is started directly when present, `npx` is the fallback.
 - **The prompt comes once per Chrome run.** Missed it (symptom: `404` + `Content-Length: 0` on `/json/version`, reconnecting does not help) → `chrome-autoallow arm --channel=beta`, restart Chrome, connect. Before restarting Chrome Beta: `SURF_APP="Google Chrome Beta" surf tabs` — other sessions often drive that same Chrome.
-- Config **never** goes in `.pi/settings.json` — use one of the four `mcp.json`/`mcp-adapter.json` locations in [§2](#2-add-the-mcp-server-config). `~/.config/mcp/mcp.json` is the recommended global default.
+- Config goes in `~/.pi/agent/mcp.json` or `<repo>/.pi/mcp.json` ([§2](#2-add-the-mcp-server-config)) — never in `.pi/settings.json`; pi reads neither `.mcp.json` nor `~/.config/mcp/mcp.json` (keep a copy there only for Cursor / Claude Code).
+- **Coming from `pi-mcp-adapter`?** `pi remove npm:pi-mcp-adapter` — an installed adapter *replaces* the built-in MCP, and pi ignores `mcp.json` while it is loaded. Move its entries (`~/.config/mcp/mcp.json`, `mcp-adapter.json`) into `~/.pi/agent/mcp.json`, then `pi mcp list`.
 - For headless-only usage, add `--headless` to the args. No Chrome window will appear.
 - The `--slim` flag reduces the tool set for faster startup — useful if you only need navigation and screenshots.
 - Official flag reference: <https://developer.chrome.com/docs/devtools/agents/get-started/configuration> · repo: <https://github.com/ChromeDevTools/chrome-devtools-mcp>

@@ -4,45 +4,45 @@ description: "Manage pi skill enablement — list, enable, disable skills across
 license: MIT
 compatibility: "Python 3.11+ (uv), pi settings.json"
 metadata:
-  version: "0.5.2"
+  version: "0.5.6"
 ---
 
 # Skillbert
 
-```bash
-SKILL_DIR="$(dirname "$(dirname "$(readlink -f "$0" 2>/dev/null || echo "$0")")")"
-```
-
-Run scripts relative to this skill directory. All commands are non-interactive and safe: they only edit `skills[]` arrays in settings.json, never delete skill files.
+Installed as `skillbert` (`bash install.sh` → `~/.local/bin`); run it from any directory. Commands are non-interactive: `enable`/`disable` only edit `skills[]` arrays; `install`, `trial` and `cleanup --apply` do write and delete under `~/.agents/skills` — each only when asked.
 
 ## Commands
 
 Start with `audit` — it shows the whole picture (active load, hidden skills, risks) and points to `doctor` or `list` for detail.
 
 ```bash
-uv run scripts/skillbert.py list              # all skills: enabled/disabled, source, package
-uv run scripts/skillbert.py enable <name>     # global force-include (+skills/<name>)
-uv run scripts/skillbert.py disable <name>    # global glob-exclude (!skills/<name>/**)
-uv run scripts/skillbert.py enable <name> --project   # project scope (<projekt>/.pi/settings.json)
-uv run scripts/skillbert.py disable <name> --project
-uv run scripts/skillbert.py enable <name> --package   # skale-skills package filter
-uv run scripts/skillbert.py disable <name> --package
-uv run scripts/skillbert.py why <name>        # which filter entry causes the status
-uv run scripts/skillbert.py groups           # list skill groups (member counts, status)
-uv run scripts/skillbert.py group enable <g>    # whole group on (one tree-glob)
-uv run scripts/skillbert.py group disable <g>   # whole group off
-uv run scripts/skillbert.py group enable <g> --uses N  # timed: auto-off after N days
-uv run scripts/skillbert.py rank               # usage ranking
-uv run scripts/skillbert.py sources            # per-skill update path (package/upstream/local)
-uv run scripts/skillbert.py update <name>      # update via the right path (pi update / npx skills)
+skillbert list              # all skills: enabled/disabled, source, package
+skillbert enable <name>     # global force-include (+skills/<name>)
+skillbert disable <name>    # global glob-exclude (!skills/<name>/**)
+skillbert enable <name> --project   # project scope (<projekt>/.pi/settings.json)
+skillbert disable <name> --project
+skillbert enable <name> --package   # skale-skills package filter
+skillbert disable <name> --package
+skillbert why <name>        # which filter entry causes the status
+skillbert groups             # list skill groups (member counts, status)
+skillbert group enable <g>    # whole group on (one tree-glob)
+skillbert group disable <g>   # whole group off
+skillbert group enable <g> --uses N  # timed: auto-off after N days
+skillbert rank               # usage ranking
+skillbert sources            # per-skill update path (package/upstream/local)
+skillbert update <name>      # update via the right path (pi update / npx skills)
   source-register <name> <url>            # register an upstream for a skill/group
-uv run scripts/skillbert.py install <owner/repo> [--skill <s>] [--agent <a>] [--list]   # adopt a third-party skill (npx skills add -g)
-uv run scripts/skillbert.py cleanup [--apply]  # sweep: dangling symlinks, stale patterns/counters, empty dirs
-uv run scripts/skillbert.py recommend list    # curated interesting skills
+skillbert install <owner/repo> [--skill <s>] [--agent <a>] [--list]   # adopt a third-party skill
+skillbert share <name> [--agent <a>]   # symlink-share one skill/group into another agent's skills dir (unshare, shares likewise)
+skillbert sync [--agent <a>] [--dry-run]  # every skill pi loads into every agent (or one) it can't already see; stale shares go
+skillbert agents             # who reaches what of pi's skills, and what sync would do
+skillbert cleanup [--apply]  # sweep: dangling symlinks, stale patterns/counters, empty dirs
+skillbert recommend list    # curated interesting skills
   recommend add <n> [--type s] [--cat c] [--why "..."]
   recommend trial <n> [--days N]          # sandbox a recommendation
-uv run scripts/skillbert.py doctor            # full sanity: stale, duplicates, broken frontmatter, budget
-uv run scripts/skillbert.py audit             # one-page management summary
+skillbert doctor            # full sanity: stale, duplicates, broken frontmatter, budget
+skillbert audit             # one-page management summary
+skillbert --selfcheck | --update
 ```
 
 ## Skill groups
@@ -51,13 +51,13 @@ A group is a **subdirectory of a skills dir without its own SKILL.md** (e.g. `~/
 
 **Timed groups** (`--uses N`): for "ab und wann dazuschalten" sets. One calendar day = one use; every skillbert run ticks the counter (`~/.skillbert/state.json`) and auto-disables the group at 0. No hook needed — self-healing on next run.
 
-**Trial sandbox** (`trial install <path> [--days N]`): newest hype skills land in `~/.agents/skills/.trial/`, enabled with auto-expiry. Expired trials are DELETED — no permanent clutter. `trial keep <name>` promotes a winner to permanent. `recommend` keeps a curated list of interesting skills/groups; `recommend trial <name>` sandboxes one. **Adoption** (`install <owner/repo>`): the explicit step after a verdict — runs the real `npx skills add -g` (security audit on) into `~/.agents/skills/`, registers the upstream for `update`; only on the user's explicit wish (trying ≠ adopting, see `references/sources.md`).
+**Trial sandbox** (`trial install <path> [--days N]`): newest hype skills land in `~/.agents/skills/.trial/`, enabled with auto-expiry. Expired trials are DELETED — no permanent clutter. `trial keep <name>` promotes a winner to permanent. `recommend` keeps a curated list of interesting skills/groups; `recommend trial <name>` sandboxes one. **Adoption** (`install <owner/repo>`): the explicit step after a verdict — runs the real `npx skills add -g` into `~/.agents/skills/`, registers the upstream for `update`; only on the user's explicit wish (trying ≠ adopting, see `references/sources.md`). It refuses to overwrite a skill that is already there under the same name. Upstream's security audit is advisory (a flagged skill installs with a warning) — read the `Security Risk Assessments` lines before `enable`.
 
 ## Agent shares
 
 **pi is the default agent and owner** of all skills (settings, groups, trial). Other agents only ever receive symlink shares into their personal skills dir — filesystem as source of truth: the symlink IS the share state, no config drift. Both agents read the same files; `pi update --extensions` updates all shares at once.
 
-Agents (vercel-labs naming): `claude-code` (default for share), `codex`, `gemini-cli`, `cursor`, `copilot`. Groups link every member individually (agents load personal skills flat). `unshare` only ever removes symlinks pointing at our target — never real skill dirs, never foreign links. `cleanup` sweeps dangling shares in every agent dir.
+Agents: `claude-code` → `~/.claude/skills` (default), `codex`, `cursor`, `copilot`, `pi-roam` → `~/.config/pi/skills`, `agy` (Antigravity) → `~/.gemini/config/skills`, `z-code` (ZCode) → `~/.zcode/skills` — where each reads and what it scans natively: [sources.md](references/sources.md#other-agents-where-they-read-and-sync). `sync` gives every agent each user-scope skill pi loads (ON and MANUAL) that it cannot already see, and drops shares pi no longer loads; re-run after `enable`/`disable`. Groups link every member individually (agents load personal skills flat). `unshare` only ever removes symlinks pointing at our target — never real skill dirs, never foreign links. `cleanup` sweeps dangling shares in every agent dir.
 
 ## Workflow: slim defaults, project opt-in
 

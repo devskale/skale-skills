@@ -1,0 +1,20 @@
+{
+ "comments": [
+  {
+   "id": "0d0e0f10",
+   "status": "open",
+   "author": "ann\u001b[2J\u001b]0;pwned\u0007",
+   "created": "2026-12-15T10:00:00Z",
+   "target": "h1\tXYWH=1%,2%",
+   "text": "line one\u001b]52;cGV3cw==\u0007line two\rOVERWRITE"
+  },
+  {
+   "id": "0d0e0f11",
+   "status": "open",
+   "author": "\u202ereversed",
+   "created": "2026-12-15T10:01:00Z",
+   "target": "p:nth-of-type(1)",
+   "text": "plain"
+  }
+ ]
+}

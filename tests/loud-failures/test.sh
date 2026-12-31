@@ -149,7 +149,47 @@ if [ $rc -eq 0 ] && [ $links_ok -eq 1 ] && [ -e "$LF/tsc.called" ]; then
 else
     bad "lint.sh fresh-checkout bootstrap incomplete (exit $rc, links_ok=$links_ok)"
 fi
+
+# (d) pi located through the binary on PATH — the installer's `pi-node` layout: a
+# symlink chain that ends inside the package, no PI_PACKAGE given. `npm root -g`
+# missed that install; every fresh checkout on such a machine failed (2026-12-15).
+rm -rf "$LF/repo/node_modules" "$LF/tsc.called"
+mkdir -p "$LF/pi/dist" "$LF/pi/bin" "$LF/pibin"
+: > "$LF/pi/dist/cli.js"
+ln -s ../lib/node_modules/@earendil-works/pi-coding-agent/dist/cli.js "$LF/pi/bin/pi"
+ln -s "$LF/pi/bin/pi" "$LF/pibin/pi"
+OUT="$( cd "$LF/repo" && LINT_CACHE="$LF/cache" PATH="$LF/pibin:$PATH" bash scripts/lint.sh --type 2>&1 )"; rc=$?
+links_ok=1
+for l in @earendil-works/pi-agent-core @types/node; do
+    [ -e "$LF/repo/node_modules/$l" ] || links_ok=0
+done
+if [ $rc -eq 0 ] && [ $links_ok -eq 1 ] && [ -e "$LF/tsc.called" ]; then
+    ok "lint.sh finds pi through the binary on PATH (pi-node install)"
+else
+    bad "lint.sh does not find pi via the binary on PATH (exit $rc, links_ok=$links_ok)"
+fi
 rm -rf "$LF"
+
+echo ""
+echo "[5] Gate wiring: every FAIL message can turn the gate red..."
+# scripts/check.sh prints "FAIL: …" from its sections; each of those lines must set
+# FAIL=1 on itself or on the line right before. The JSON check did not for ten
+# weeks — message on stderr, RESULT: PASS, exit 0 (found 2026-12-15).
+fail_wiring() {  # <script> → rc 1 when a FAIL message line has no FAIL=1 next to it
+    awk '
+        /^[[:space:]]*#/ { next }
+        /FAIL:/ && !/RESULT: FAIL/ && !/FAIL=1/ && prev !~ /FAIL=1/ { print FILENAME ":" NR ": " $0; bad = 1 }
+        { prev = $0 }
+        END { exit bad }' "$1"
+}
+WF="$(mktemp -d)"
+printf '%s\n' 'python3 -c "x" "$jf" || { echo "  FAIL: invalid JSON: $jf" >&2; json_bad=1; }' > "$WF/toothless.sh"
+if fail_wiring "$WF/toothless.sh" >/dev/null; then bad "detector misses a FAIL message without FAIL=1"; else ok "detector flags a FAIL message that cannot fail the gate"; fi
+printf '%s\n' 'if cmd; then echo "ok"; else FAIL=1; echo "FAIL: cmd" >&2; fi' > "$WF/wired.sh"
+if fail_wiring "$WF/wired.sh" >/dev/null; then ok "detector accepts a FAIL message wired to FAIL=1"; else bad "detector false-positives on a wired FAIL message"; fi
+rm -rf "$WF"
+if OUT=$(fail_wiring scripts/check.sh); then ok "scripts/check.sh: every FAIL message is wired to FAIL=1"
+else bad "scripts/check.sh has a FAIL message that cannot fail the gate"; echo "$OUT" | sed 's/^/      /'; fi
 
 echo ""
 echo "=== Results ==="

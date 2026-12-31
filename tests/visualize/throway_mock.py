@@ -308,12 +308,14 @@ class Handler(BaseHTTPRequestHandler):
         key, cid = m.group(1), m.group(2)
         if not self.exists(key):
             return self.err(404, "not found")
-        wt = STATE / f"{key}.write_token"
-        if wt.exists():
-            expected = wt.read_text(encoding="utf-8").strip()
-            given = (self.headers.get("X-Throway-Write") or "").strip()
-            if not expected or given != expected:
-                return self.send_json(401, {"code": "write_denied", "error": "write token required: send the X-Throway-Write header or ?write=<token>", "hint": "the token was shown exactly once in the create response"})
+        tok = STATE / f"{key}.write_token"
+        if tok.exists():
+            # throway contract: the X-Throway-Write header unlocks the dir. A marker
+            # with a token in it demands exactly that token; an empty marker keeps
+            # the old meaning (protected, token unknown here) → always 401.
+            want = tok.read_text(encoding="utf-8").strip()
+            if not want or self.headers.get("X-Throway-Write") != want:
+                return self.send_json(401, {"code": "write_denied", "error": "write token required: send the X-Throway-Write header", "hint": "the token was shown exactly once in the create response"})
         cs = self.load(key)
         hit = next((c for c in cs if c.get("id") == cid), None)
         if hit is None:
