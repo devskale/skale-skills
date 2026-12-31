@@ -29,16 +29,10 @@ while [ -L "$SELF" ]; do
     [[ "$SELF" != /* ]] && SELF="$DIR/$SELF"
 done
 SKILL_DIR="$(cd "$(dirname "$SELF")" && pwd)"
-STAMP_FILE="$SKILL_DIR/.last-update"
-AUTO_UPDATE_DAYS=7
 
-# Enclosing git repo root (pi-package layout: <repo>/skills/<skill>/, .git is at ../..).
-GIT_ROOT="$SKILL_DIR"
-while [ -n "$GIT_ROOT" ] && [ ! -d "$GIT_ROOT/.git" ]; do
-    GIT_ROOT="$(dirname "$GIT_ROOT" 2>/dev/null)"
-    [ "$GIT_ROOT" = "/" ] && GIT_ROOT=""
-done
-GIT_ROOT="${GIT_ROOT:-$SKILL_DIR}"
+# shellcheck source=../../scripts/lib/launcher.sh
+source "$SKILL_DIR/../../scripts/lib/launcher.sh"
+skale_launcher_init "improve-ux" --version-source skillmd
 
 SITES_FILE="$SKILL_DIR/references/SITES.md"
 QUERIES_FILE="$SKILL_DIR/references/discovery-queries.txt"
@@ -52,29 +46,8 @@ DEFAULT_QUERIES=(
     "ux inspiration sites curated"
 )
 
-# ── Auto-update check (non-blocking) ──
-if [ -d "$GIT_ROOT/.git" ]; then
-    needs_update=false
-    if [ ! -f "$STAMP_FILE" ]; then
-        needs_update=true
-    else
-        last_ts=$(cat "$STAMP_FILE" 2>/dev/null || echo 0)
-        now_ts=$(date +%s)
-        [ $(( (now_ts - last_ts) / 86400 )) -ge "$AUTO_UPDATE_DAYS" ] && needs_update=true
-    fi
-    if $needs_update; then
-        # Hard rule (AGENTS.md): failures are loud, never silenced. stdout is
-        # discarded, stderr stays attached; NO stamp on failure → next run retries.
-        (
-            cd "$GIT_ROOT" || exit 1
-            if ! git -c pull.rebase=false pull --ff-only --quiet; then
-                echo "improve-ux: auto-update git pull failed — staying on current code, will retry next run" >&2
-                exit 1
-            fi
-            date +%s > "$STAMP_FILE"
-        ) >/dev/null &
-    fi
-fi
+# ── Auto-update check (non-blocking, 1h backoff on failure) ──
+skale_launcher_autoupdate "$@"
 
 usage() {
     cat <<'EOF'
@@ -132,38 +105,21 @@ case "$cmd" in
     --help|-h) usage; exit 0 ;;
 
     --update|--self-update)
-        echo "Updating improve-ux..."
-        cd "$GIT_ROOT" || exit 1
-        if ! git -c pull.rebase=false pull --ff-only; then
-            echo "✗ git pull failed — staying on current code, stamp NOT updated" >&2
-            exit 1
-        fi
-        date +%s > "$STAMP_FILE"
-        echo "✓ Updated $(date)"
-        exit 0
+        skale_launcher_update
         ;;
     --selfcheck)
-        vversion() { grep -m1 'version:' "$SKILL_DIR/SKILL.md" 2>/dev/null | grep -o '[0-9][0-9.]*' || echo "?"; }
-        last="never"
-        if [ -f "$STAMP_FILE" ]; then
-            ts="$(cat "$STAMP_FILE" 2>/dev/null)"
-            last="$ts"
-            case "$(date -r 0 '+%Y' 2>/dev/null)" in
-                1970) last=$(date -r "$ts" "+%Y-%m-%d %H:%M" 2>/dev/null) ;;
-                *)    last=$(date -d "@$ts" "+%Y-%m-%d %H:%M" 2>/dev/null) ;;
-            esac
-            [ -n "${last:-}" ] || last="$ts"
-        fi
-        peep_stat="no (--x optional)"
-        command -v peep >/dev/null 2>&1 && peep_stat="yes"
-        echo "improve-ux v$(vversion)"
-        echo "  dir:         $SKILL_DIR"
-        echo "  last:        $last"
-        echo "  web-search:  $(command -v web-search >/dev/null 2>&1 && echo yes || echo 'NO — discover needs it')"
-        echo "  peep:        $peep_stat"
-        echo "  python3:     $(command -v python3 >/dev/null 2>&1 && echo yes || echo NO — discover needs it)"
-        echo "  curl:        $(command -v curl >/dev/null 2>&1 && echo yes || echo NO — add needs it)"
-        exit 0
+        skill_selfcheck() {
+            local peep_stat="no (--x optional)"
+            command -v peep >/dev/null 2>&1 && peep_stat="yes"
+            echo "improve-ux v$(skale_launcher_version)"
+            echo "  dir:         $SKILL_DIR"
+            echo "  last:        $(skale_launcher_last_update)"
+            echo "  web-search:  $(command -v web-search >/dev/null 2>&1 && echo yes || echo 'NO — discover needs it')"
+            echo "  peep:        $peep_stat"
+            echo "  python3:     $(command -v python3 >/dev/null 2>&1 && echo yes || echo NO — discover needs it)"
+            echo "  curl:        $(command -v curl >/dev/null 2>&1 && echo yes || echo NO — add needs it)"
+        }
+        skale_launcher_selfcheck
         ;;
 
     discover)

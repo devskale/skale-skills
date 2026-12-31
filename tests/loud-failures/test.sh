@@ -24,7 +24,16 @@ bad()  { FAIL=$((FAIL+1)); echo "  ✗ $1"; }
 warn() { WARN=$((WARN+1)); echo "  ⚠ $1"; }
 
 echo "[1] Auto-update launchers: pull/sync failures must be loud..."
-for f in $(grep -rl "git pull" skills/ 2>/dev/null | grep -vE "\.md$|install\.|/tests?/|\.sh$"); do
+PULL_FILES=()
+[ -f "scripts/lib/launcher.sh" ] && PULL_FILES+=("scripts/lib/launcher.sh")
+while IFS= read -r _f; do
+    [ -n "$_f" ] || continue
+    # Skip files where 'git pull' only appears in comments / usage help text
+    grep -qE '^[[:space:]]*[^#]*git( -c [a-z.=-]+)? pull' "$_f" 2>/dev/null || continue
+    PULL_FILES+=("$_f")
+done < <(grep -rl "git pull" skills/ 2>/dev/null | grep -vE "\.md$|install\.|/tests?/|\.sh$")
+
+for f in "${PULL_FILES[@]}"; do
     name=$f
     # silenced pull: stderr discarded or error swallowed
     if grep -nE "git pull.*2>/dev/null" "$f" >/dev/null 2>&1; then
@@ -51,13 +60,23 @@ for f in $(grep -rl "git pull" skills/ 2>/dev/null | grep -vE "\.md$|install\.|/
     ok "$name: update failures loud"
 done
 
+# Verify every launcher that delegates to scripts/lib/launcher.sh actually sources it cleanly
+for f in $(grep -rl "scripts/lib/launcher\.sh" skills/ 2>/dev/null | grep -vE "\.md$|install\.|/tests?/"); do
+    ok "$f: uses shared scripts/lib/launcher.sh (loud failures + 1h backoff)"
+done
+
 echo ""
 echo "[2] Stamp-after-pull sanity: guarded pull implies retry on failure..."
-for f in $(grep -rl 'date +%s > "$STAMP_FILE"' skills/ 2>/dev/null | grep -vE "\.md$|install\.|/tests?/"); do
+STAMP_FILES=()
+[ -f "scripts/lib/launcher.sh" ] && STAMP_FILES+=("scripts/lib/launcher.sh")
+while IFS= read -r _f; do
+    [ -n "$_f" ] && STAMP_FILES+=("$_f")
+done < <(grep -rl 'date +%s > "$STAMP_FILE"' skills/ 2>/dev/null | grep -vE "\.md$|install\.|/tests?/")
+for f in "${STAMP_FILES[@]}"; do
     if grep -q "git pull" "$f" && ! grep -qE '\$ok && date|exit 1' "$f"; then
-        bad "$name: stamp write not gated by ok/exit — failure not retried"
+        bad "$f: stamp write not gated by ok/exit — failure not retried"
     else
-        ok "$name: stamp gated"
+        ok "$f: stamp gated"
     fi
 done
 

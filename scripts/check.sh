@@ -31,7 +31,7 @@ if command -v shellcheck >/dev/null 2>&1; then
         head -1 "$f" 2>/dev/null | grep -q '^#!.*bash' || continue
         bash -n "$f" || { echo "  ✗ $f: bash -n failed" >&2; sc_fail=1; continue; }
         shellcheck -S error "$f" || sc_fail=1
-    done < <(git ls-files 'skills/'; git ls-files --others --exclude-standard 'skills/')
+    done < <(git ls-files 'skills/' 'scripts/lib/'; git ls-files --others --exclude-standard 'skills/' 'scripts/lib/')
     [ "$sc_fail" -eq 0 ] && echo "ok" || { FAIL=1; echo "FAIL: shell scripts" >&2; }
 else
     warn "shellcheck not installed — shell gate skipped"

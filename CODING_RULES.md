@@ -202,7 +202,7 @@ The bash launcher must:
 3. **Auto-update** in background after 7 days
 4. **Write `.last-update`** timestamp
 
-Template:
+Template (using shared [scripts/lib/launcher.sh](scripts/lib/launcher.sh)):
 
 ```bash
 #!/usr/bin/env bash
@@ -213,21 +213,20 @@ while [ -L "$SELF" ]; do
     [[ "$SELF" != /* ]] && SELF="$DIR/$SELF"
 done
 SKILL_DIR="$(cd "$(dirname "$SELF")" && pwd)"
-STAMP_FILE="$SKILL_DIR/.last-update"
 
-case "${1:-}" in
-    --update)    # git pull + uv sync + timestamp — failures LOUD: warn on stderr, exit 1, NO stamp on failure ;;
-                # mit eigener git-Dep: davor `uv lock --upgrade-package <paket>` — s. „Update & Locks“
-    --selfcheck) # show version + last update ;;
-esac
-
-# Auto-update (7-day cycle, background, non-blocking) — but NOT silent:
-# stdout discarded, stderr attached; a failed pull/sync warns on stderr and
-# skips the stamp so the next run retries (hard rule, see AGENTS.md).
-# Enforcement: bash tests/loud-failures/test.sh
+# shellcheck source=../../scripts/lib/launcher.sh
+source "$SKILL_DIR/../../scripts/lib/launcher.sh"
+skale_launcher_init "<skill-name>" --uv --version-source pyproject
+skale_launcher_handle_meta "$@"    # --update/--self-update, --selfcheck (optional skill_selfcheck / skill_selfcheck_extra hooks)
+skale_launcher_autoupdate "$@"     # 7d cycle, loud stderr on failure, 1h .last-update-fail backoff, SKALE_NO_AUTO_UPDATE=1 opt-out
 
 cd "$SKILL_DIR" && exec uv run scripts/main.py "$@"
 ```
+
+All plumbing (`GIT_ROOT`, `UV_PROJECT_ENVIRONMENT` in `~/.cache/skale-skills/<name>`, `--update`, `--selfcheck`,
+7-day background auto-update with 1h `.last-update-fail` backoff, and automatic `uv lock --upgrade-package` for
+any `git =` dependency in `pyproject.toml`) lives in ONE place: `scripts/lib/launcher.sh`.
+Enforcement: `bash tests/loud-failures/test.sh` + `bash tests/stale-deps/test.sh`.
 
 **Update & Locks:** `uv.lock` ist gitignored — ein Cache, kein Pin. Ein bare
 `uv sync` bleibt deshalb unbegrenzt auf dem ersten Stand, auch im wöchentlichen

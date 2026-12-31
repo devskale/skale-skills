@@ -89,3 +89,4 @@ tests/gdocs/output/
 skilltestbed/
 # machine-local skill index (reflects ~/.pi of the generating machine — regenerate locally)
 SKILL-INDEX.md
+.last-update-fail

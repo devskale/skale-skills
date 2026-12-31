@@ -27,55 +27,20 @@ while [ -L "$SELF" ]; do
     [[ "$SELF" != /* ]] && SELF="$DIR/$SELF"
 done
 SKILL_DIR="$(cd "$(dirname "$SELF")" && pwd)"
-STAMP_FILE="$SKILL_DIR/.last-update"
-GIT_ROOT="$SKILL_DIR"
-while [ -n "$GIT_ROOT" ] && [ ! -d "$GIT_ROOT/.git" ]; do
-    GIT_ROOT="$(dirname "$GIT_ROOT" 2>/dev/null)"
-    [ "$GIT_ROOT" = "/" ] && GIT_ROOT=""
-done
-GIT_ROOT="${GIT_ROOT:-$SKILL_DIR}"
 
-# ── Launcher flags (--update / --selfcheck) ────────────────────────────────
-case "${1:-}" in
-    --update|--self-update)
-        echo "Updating issues skill..."
-        cd "$GIT_ROOT" && git -c pull.rebase=false pull --ff-only
-        date +%s > "$STAMP_FILE"
-        echo "Updated."
-        exit 0
-        ;;
-    --selfcheck)
-        echo "issues skill selfcheck"
-        echo "  skill dir: $SKILL_DIR"
-        echo "  git root:  $GIT_ROOT"
-        echo "  last update: $(cat "$STAMP_FILE" 2>/dev/null && date -r "$(cat "$STAMP_FILE")" '+%Y-%m-%d' || echo 'never')"
-        exit 0
-        ;;
-esac
+# shellcheck source=../../scripts/lib/launcher.sh
+source "$SKILL_DIR/../../scripts/lib/launcher.sh"
+skale_launcher_init "issues" --version-source skillmd
 
-# ── Auto-update check (7-day cycle, background, non-blocking) ──────────────
-if [ -d "$GIT_ROOT/.git" ]; then
-    needs_update=false
-    if [ ! -f "$STAMP_FILE" ]; then
-        needs_update=true
-    else
-        last_ts=$(cat "$STAMP_FILE" 2>/dev/null || echo 0)
-        now_ts=$(date +%s)
-        [ $(( (now_ts - last_ts) / 86400 )) -ge 7 ] && needs_update=true
-    fi
-    if $needs_update; then
-        # Hard rule (AGENTS.md): failures are loud, never silenced. stdout is
-        # discarded, stderr stays attached; NO stamp on failure → next run retries.
-        (
-            cd "$GIT_ROOT" || exit 1
-            if ! git -c pull.rebase=false pull --ff-only --quiet; then
-                echo "issues: auto-update git pull failed — staying on current code, will retry next run" >&2
-                exit 1
-            fi
-            date +%s > "$STAMP_FILE"
-        ) >/dev/null &
-    fi
-fi
+skill_selfcheck() {
+    echo "issues skill selfcheck"
+    echo "  skill dir: $SKILL_DIR"
+    echo "  git root:  $GIT_ROOT"
+    echo "  last update: $(skale_launcher_last_update)"
+}
+
+skale_launcher_handle_meta "$@"
+skale_launcher_autoupdate "$@"
 
 CENTRAL="${ISSUES_DIR:-${HANDOFF_DIR:-$HOME/code/skaleshare/works}}"   # the shared works root (was: ~/code/handoffs, renamed 2026-10-14)
 LIVE_COLS=(backlog active review)

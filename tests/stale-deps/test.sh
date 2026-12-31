@@ -70,28 +70,57 @@ launchers() {
 }
 
 echo ""
-echo "[2] Launcher: jeder uv-sync-Aufruf hebt die eigene git-Abhängigkeit an..."
-N=0
-while IFS= read -r launcher; do
-    dir="$(dirname "$launcher")"
-    name="$(basename "$dir")"
-    deps="$(git_deps "$dir" | tr '\n' ' ')"
-    [ -n "$deps" ] || continue                          # keine git-dep → fremd-deps bleiben gepinnt (by design)
-    while IFS=: read -r nr; do
-        [ -n "$nr" ] || continue
-        line="$(sed -n "${nr}p" "$launcher")"
-        is_call "$line" || continue
-        N=$((N + 1))
-        # shellcheck disable=SC2086
-        if check_call "$line" $deps; then
-            ok "$name: Zeile $nr hebt $deps an"
+echo "[2] Shared launcher.sh + Launcher: jeder uv-sync-Aufruf hebt eigene git-Abhängigkeiten an..."
+if [ -f "scripts/lib/launcher.sh" ]; then
+    # Shared launcher library must auto-detect git deps from pyproject.toml and pass --upgrade-package
+    if grep -q 'skale_launcher_git_deps' scripts/lib/launcher.sh && grep -q -- '--upgrade-package' scripts/lib/launcher.sh; then
+        ok "scripts/lib/launcher.sh: auto-hebt alle git-Deps aus pyproject.toml vor uv sync an"
+    else
+        bad "scripts/lib/launcher.sh: fehlt automatisches --upgrade-package für git-Deps"
+    fi
+    # Functional check: skale_launcher_git_deps finds credgoo in fetch-url/web-search/pdf2mark
+    for s in skills/fetch-url skills/web-search skills/pdf2mark; do
+        got_dep=$(SKILL_DIR="$PWD/$s" bash -c 'source scripts/lib/launcher.sh && skale_launcher_git_deps' | tr '\n' ' ')
+        if [[ "$got_dep" == *credgoo* ]]; then
+            ok "$(basename "$s"): skale_launcher_git_deps erkennt credgoo"
         else
-            # shellcheck disable=SC2086
-            bad "$name: Zeile $nr — \`uv sync\` ohne \`uv lock --upgrade-package $deps\`"
+            bad "$(basename "$s"): skale_launcher_git_deps fand credgoo nicht (got: '$got_dep')"
         fi
-    done < <(grep -nE 'uv sync' "$launcher" | cut -d: -f1)
-done < <(launchers)
-[ "$N" -gt 0 ] && ok "$N Aufrufzeile(n) in Launchern mit eigener git-Dep geprüft" || bad "keine Aufrufzeile gefunden — Launcher-Erkennung kaputt"
+    done
+fi
+
+N=0
+# Every skill with a git dep in pyproject.toml must either use scripts/lib/launcher.sh (--uv)
+# or explicitly pass --upgrade-package on every direct uv sync line.
+for sdir in skills/*; do
+    [ -d "$sdir" ] || continue
+    deps="$(git_deps "$sdir" | tr '\n' ' ')"
+    [ -n "$deps" ] || continue
+    name="$(basename "$sdir")"
+    for launcher in "$sdir"/*; do
+        case "$launcher" in *.*) continue ;; esac
+        [ -f "$launcher" ] || continue
+        [ "$(head -1 "$launcher" 2>/dev/null)" = "#!/usr/bin/env bash" ] || continue
+        if grep -q 'scripts/lib/launcher\.sh' "$launcher" && grep -q -- '--uv' "$launcher"; then
+            N=$((N + 1))
+            ok "$name: nutzt scripts/lib/launcher.sh --uv (hebt $deps automatisch an)"
+        fi
+        while IFS=: read -r nr; do
+            [ -n "$nr" ] || continue
+            line="$(sed -n "${nr}p" "$launcher")"
+            is_call "$line" || continue
+            N=$((N + 1))
+            # shellcheck disable=SC2086
+            if check_call "$line" $deps; then
+                ok "$name: Zeile $nr hebt $deps an"
+            else
+                # shellcheck disable=SC2086
+                bad "$name: Zeile $nr — \`uv sync\` ohne \`uv lock --upgrade-package $deps\`"
+            fi
+        done < <(grep -nE 'uv sync' "$launcher" | cut -d: -f1)
+    done
+done
+[ "$N" -gt 0 ] && ok "$N Launcher/Aufrufzeile(n) mit eigener git-Dep geprüft" || bad "keine Launcher/Aufrufzeile gefunden — Launcher-Erkennung kaputt"
 
 echo ""
 echo "=== Results ==="

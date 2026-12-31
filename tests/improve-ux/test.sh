@@ -26,8 +26,9 @@ echo "---------------"
 # structure
 [ -f "$SKILL/SKILL.md" ] && ok || bad "SKILL.md missing"
 [ -x "$SCRIPT" ] && ok || bad "improve-ux launcher not executable"
-grep -q 'GIT_ROOT=' "$SCRIPT" && ok || bad "launcher must resolve enclosing git root (GIT_ROOT)"
-grep -q 'GIT_ROOT/.git' "$SCRIPT" && ok || bad "auto-update guard must use GIT_ROOT/.git"
+grep -q 'scripts/lib/launcher\.sh' "$SCRIPT" && ok || bad "launcher must source scripts/lib/launcher.sh"
+grep -q 'GIT_ROOT=' scripts/lib/launcher.sh && ok || bad "launcher.sh must resolve enclosing git root (GIT_ROOT)"
+grep -q 'GIT_ROOT/.git' scripts/lib/launcher.sh && ok || bad "auto-update guard must use GIT_ROOT/.git"
 
 # every command: listed in --help AND exercised in this suite (explicit list —
 # a new command fails here until both are true)

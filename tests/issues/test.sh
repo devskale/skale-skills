@@ -30,12 +30,13 @@ echo "------------"
 [ -x "$SCRIPT" ] && ok || bad "issues not executable"
 [ -f "$SKILL/.gitignore" ] && ok || bad ".gitignore missing"
 [ "$(wc -l < "$SKILL/SKILL.md" | tr -d ' ')" -le 99 ] && ok || bad "SKILL.md over 99 lines — disclose detail to references/ (progressive disclosure), don't compress"
-# launcher conventions (CODING_RULES): symlink resolution, --update/--selfcheck, auto-update
+# launcher conventions (CODING_RULES): symlink resolution + shared scripts/lib/launcher.sh
 grep -q 'BASH_SOURCE\[0\]' "$SCRIPT" && ok || bad "launcher must resolve symlinks via BASH_SOURCE[0]"
-grep -q -- '--update|--self-update)' "$SCRIPT" && ok || bad "launcher must support --update"
-grep -q -- '--selfcheck)' "$SCRIPT" && ok || bad "launcher must support --selfcheck"
-grep -q 'GIT_ROOT' "$SCRIPT" && ok || bad "launcher must walk up to GIT_ROOT (cwd-independent auto-update)"
-grep -q '\.last-update' "$SCRIPT" && ok || bad "launcher must write .last-update"
+grep -q 'scripts/lib/launcher\.sh' "$SCRIPT" && ok || bad "launcher must source scripts/lib/launcher.sh"
+grep -q -- '--update|--self-update)' scripts/lib/launcher.sh && ok || bad "launcher.sh must support --update"
+grep -q -- '--selfcheck)' scripts/lib/launcher.sh && ok || bad "launcher.sh must support --selfcheck"
+grep -q 'GIT_ROOT=' scripts/lib/launcher.sh && ok || bad "launcher.sh must walk up to GIT_ROOT (cwd-independent auto-update)"
+grep -q '\.last-update' scripts/lib/launcher.sh && ok || bad "launcher.sh must write .last-update"
 bash -n "$SCRIPT" && ok || bad "bash -n syntax check failed"
 
 # every command: listed in --help AND exercised in this suite (explicit list —
