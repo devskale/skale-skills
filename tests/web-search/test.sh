@@ -31,8 +31,9 @@ echo ""
 echo "[2] Launcher flags..."
 assert "--selfcheck works" "web-search --selfcheck 2>&1 | grep -q 'web-search v'"
 assert "--update works"   "web-search --update 2>&1 | grep -q 'Updated'"
-assert "launcher resolves enclosing git root" "grep -q 'GIT_ROOT=' search"
-assert "auto-update guard uses git root" "grep -q 'GIT_ROOT/.git' search"
+assert "launcher uses shared launcher.sh" "grep -q 'scripts/lib/launcher\.sh' search"
+assert "launcher.sh resolves enclosing git root" "grep -q 'GIT_ROOT=' ../../scripts/lib/launcher.sh"
+assert "auto-update guard uses git root" "grep -q 'GIT_ROOT/.git' ../../scripts/lib/launcher.sh"
 assert "stamp file created" "[ -f .last-update ]"
 echo ""
 
@@ -86,13 +87,13 @@ STDERR=$(web-search "test" --searxng -v 2>&1 1>/dev/null) || true
 assert "stderr shows backend" "echo '$STDERR' | grep -q 'Backend: searxng'"
 echo ""
 
-# ── 7b. Live Duck news (requires WEB_SEARCH_BEARER) ────────────
-echo "[7b] Live Duck news..."
+# ── 7b. Live news (auto-detects Exa/Brave/Tavily/Duck or SearXNG) ──
+echo "[7b] Live news..."
 NEWS=$(web-search "technology" --categories news -v --max 3 2>&1) || true
-if echo "$NEWS" | grep -q "Backend: duck" && echo "$NEWS" | grep -qE "Results for|No results found"; then
+if echo "$NEWS" | grep -qE "Backend: (exa|brave|tavily|duck)" && echo "$NEWS" | grep -qE "Results for|No results found"; then
     PASS=$((PASS + 1))
 elif echo "$NEWS" | grep -q "Backend: searxng"; then
-    echo "  WARN: no Duck token, news fell back to SearXNG (valid path)"
+    echo "  WARN: no API token, news fell back to SearXNG (valid path)"
     WARN=$((WARN + 1))
 else
     echo "  WARN: news search unavailable (may be network issue)"
@@ -163,6 +164,9 @@ assert "description present" "grep -q '^description:' SKILL.md"
 assert "version 2.x"         "grep -q 'version.*\"2\.' SKILL.md"
 assert "SKILL.md documents --backend" "grep -q '\-\-backend' SKILL.md"
 assert "SKILL.md documents 502"       "grep -q '502' SKILL.md"
+assert "SKILL.md documents SOTA backends" "grep -q '\-\-exa' SKILL.md && grep -q '\-\-brave' SKILL.md && grep -q '\-\-tavily' SKILL.md"
+SKILL_LINES=$(wc -l < SKILL.md | tr -d ' ')
+assert "SKILL.md under 100 lines ($SKILL_LINES)" "[ $SKILL_LINES -le 100 ]"
 assert "web-search --update"  "grep -q '\-\-update' SKILL.md"
 assert "web-search --selfcheck" "grep -q '\-\-selfcheck' SKILL.md"
 assert "references INDEX"    "grep -q 'references/INDEX.md' SKILL.md"
@@ -272,7 +276,8 @@ mkdir -p "$TMPD/repo/skills/web-search"
 git -C "$TMPD/repo" init -q
 git -C "$TMPD/repo" remote add origin /nonexistent-does-not-exist
 cp search "$TMPD/repo/skills/web-search/search"
-# Link the real project files so uv run / uv sync would work if reached
+# Link the real project files + shared launcher lib so --update runs against the fake repo
+ln -s "$PWD/../../scripts"  "$TMPD/repo/scripts"
 ln -s "$PWD/scripts"        "$TMPD/repo/skills/web-search/scripts"
 ln -s "$PWD/pyproject.toml" "$TMPD/repo/skills/web-search/pyproject.toml"
 ln -s "$PWD/uv.lock"        "$TMPD/repo/skills/web-search/uv.lock"

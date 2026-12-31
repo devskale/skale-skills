@@ -86,17 +86,27 @@ The Duck API backend transforms flags into search operators:
 
 | Option | Description |
 |--------|-------------|
-| `--api` | Force Duck API backend |
+| `--exa` | Force Exa API (`EXA_API_KEY` / `credgoo exa`) |
+| `--brave` | Force Brave Search API (`BRAVE_API_KEY` / `credgoo brave`) |
+| `--tavily` | Force Tavily API (`TAVILY_API_KEY` / `credgoo tavily`) |
+| `--api` | Force Duck API backend (`WEB_SEARCH_BEARER` + `DUCK_API_URL`) |
 | `--searxng` | Force SearXNG backend |
 
-Default backend selection: Duck API if `WEB_SEARCH_BEARER` is set; `--categories images|videos` force SearXNG (no Duck equivalent). `--categories news` goes to the Duck `/duck/news` endpoint when a token is set, SearXNG otherwise.
+Default auto-detection matches **query intent + available credentials** (with loud fallback on backend errors):
+- **Web / News:** `Exa → Brave → Tavily → Duck → SearXNG`
+- **Images / Videos:** `Brave → SearXNG`
+- **`--filetype` / `--inurl`:** `Brave → Duck → Exa → Tavily → SearXNG`
+- **`--backend <list>`:** `Duck → ...` · **`--engines <list>`:** `SearXNG`
 
 ## Backends
 
-| Backend | Credentials | Filters | Best For |
-|---------|-------------|---------|----------|
-| **Duck API** | `WEB_SEARCH_BEARER` required | `--site`, `--filetype`, `--exclude`, `--exact`, `--inurl`, `--timelimit`, `--backend` | General search, domain filtering, file types, dated news |
-| **SearXNG** | None (public instances) | `--categories`, `--engines`, `--time-range` | Images, news, videos, no-credential search |
+| Backend | Credentials (env → credgoo) | Strengths | Best For |
+|---------|-----------------------------|-----------|----------|
+| **Exa** | `EXA_API_KEY` / `credgoo exa` | Neural+keyword hybrid, clean highlights, `--site`/`--exclude`/date | General research, technical docs, news |
+| **Brave** | `BRAVE_API_KEY` / `credgoo brave` | Fast independent index, full web operators, web/news/images/videos | Operator queries, fresh web, media |
+| **Tavily** | `TAVILY_API_KEY` / `credgoo tavily` | AI-curated excerpts, `general`/`news` topics | Agent summaries & current events |
+| **Duck API** | `WEB_SEARCH_BEARER` + `DUCK_API_URL` | Full filters, `--backend` override, `/duck/news` | Team cached search & domain/filetype filters |
+| **SearXNG** | None (public) or `credgoo searx` | Zero-config fallback, `--categories`, `--engines` | Offline-cred free search, images/videos |
 
 ## Region Codes
 

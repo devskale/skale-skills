@@ -303,6 +303,136 @@ check("malformed SEARXNG_URL still falls back to credgoo",
       creds is not None and creds["url"] == "https://credgoo.example")
 search.PRIVATE_SEARXNG_URL = original_env
 
+# =============================================================================
+# SOTA backend auto-detect & provider adapters (Exa / Brave / Tavily)
+# =============================================================================
+
+def _mk_args(**kw):
+    base = dict(
+        query="q", max=10, site=None, filetype=None, inurl=None, exclude=None,
+        exact=False, timelimit=None, time_range=None, region="wt-wt", page=1,
+        categories=None, engines=None, language="en", backend=None,
+        exa=False, brave=False, tavily=False, api=False, searxng=False,
+    )
+    base.update(kw)
+    return argparse.Namespace(**base)
+
+
+ALL_ON = {"exa": True, "brave": True, "tavily": True, "duck": True, "searxng": True}
+NONE_ON = {"exa": False, "brave": False, "tavily": False, "duck": False, "searxng": True}
+
+check("auto web prefers exa first when all available",
+      search.select_backend_order(_mk_args(), ALL_ON) == ["exa", "brave", "tavily", "duck", "searxng"])
+check("auto images prefers brave then searxng (never exa/duck)",
+      search.select_backend_order(_mk_args(categories="images"), ALL_ON) == ["brave", "searxng"])
+check("auto images falls back to searxng without brave",
+      search.select_backend_order(_mk_args(categories="images"), {**ALL_ON, "brave": False}) == ["searxng"])
+check("auto filetype prefers brave then duck",
+      search.select_backend_order(_mk_args(filetype="pdf"), ALL_ON)[:2] == ["brave", "duck"])
+check("auto --backend override prefers duck",
+      search.select_backend_order(_mk_args(backend="auto"), ALL_ON)[0] == "duck")
+check("auto --engines routes directly to searxng",
+      search.select_backend_order(_mk_args(engines="google"), ALL_ON) == ["searxng"])
+check("auto zero-cred falls back to searxng",
+      search.select_backend_order(_mk_args(), NONE_ON) == ["searxng"])
+check("explicit --brave overrides auto",
+      search.select_backend_order(_mk_args(brave=True), ALL_ON) == ["brave"])
+check("explicit --exa overrides auto",
+      search.select_backend_order(_mk_args(exa=True), ALL_ON) == ["exa"])
+check("explicit --tavily overrides auto",
+      search.select_backend_order(_mk_args(tavily=True), ALL_ON) == ["tavily"])
+check("env-configured backend beats ambient credgoo keys",
+      search.select_backend_order(_mk_args(), ALL_ON, {"duck": True})[0] == "duck")
+
+check("operator query composition",
+      search._compose_operator_query("rust", site="docs.rs", filetype=".pdf", inurl="async", exclude="foo,bar", exact=True)
+      == '"rust" site:docs.rs filetype:pdf inurl:async -foo -bar')
+
+
+class _FakeReqResp:
+    def __init__(self, status_code, payload):
+        self.status_code = status_code
+        self._payload = payload
+
+    def json(self):
+        return self._payload
+
+    def raise_for_status(self):
+        if self.status_code >= 400:
+            raise search.requests.HTTPError(f"HTTP {self.status_code}")
+
+
+if search.requests is not None:
+    orig_post = search.requests.post
+    orig_get = search.requests.get
+    captured = {}
+
+    def fake_post(url, json=None, headers=None, timeout=None):
+        captured["post"] = (url, json, headers, timeout)
+        if "exa.ai" in url:
+            return _FakeReqResp(200, {
+                "results": [{
+                    "title": "Exa Hit",
+                    "url": "https://example.com/exa",
+                    "highlights": ["Clean highlight"],
+                    "publishedDate": "2026-12-01T00:00:00Z",
+                }]
+            })
+        return _FakeReqResp(200, {
+            "results": [{
+                "title": "Tavily Hit",
+                "url": "https://example.com/tavily",
+                "content": "Concise excerpt",
+                "published_date": "2026-12-02",
+            }]
+        })
+
+    def fake_get(url, params=None, headers=None, timeout=None):
+        captured["get"] = (url, params, headers, timeout)
+        return _FakeReqResp(200, {
+            "web": {
+                "results": [{
+                    "title": "Brave Hit",
+                    "url": "https://example.com/brave",
+                    "description": "Independent index",
+                    "meta_url": {"hostname": "example.com"},
+                }]
+            }
+        })
+
+    search.requests.post = fake_post
+    search.requests.get = fake_get
+
+    exa_res = search.search_exa("test", api_key="secret-exa", max_results=5, site="docs.rs", time_word="week")
+    check("exa returns normalized result",
+          len(exa_res) == 1 and exa_res[0]["title"] == "Exa Hit" and exa_res[0]["content"] == "Clean highlight")
+    check("exa sends includeDomains and startPublishedDate",
+          captured["post"][1].get("includeDomains") == ["docs.rs"] and "startPublishedDate" in captured["post"][1])
+
+    brave_res = search.search_brave("test", api_key="secret-brave", max_results=5, filetype="pdf", time_letter="w")
+    check("brave returns normalized result",
+          len(brave_res) == 1 and brave_res[0]["title"] == "Brave Hit" and brave_res[0]["source"] == "example.com")
+    check("brave maps freshness and filetype",
+          captured["get"][1].get("freshness") == "pw" and "filetype:pdf" in captured["get"][1].get("q", ""))
+
+    tav_res = search.search_tavily("test", api_key="secret-tav", max_results=5, categories="news", time_word="day")
+    check("tavily returns normalized result",
+          len(tav_res) == 1 and tav_res[0]["title"] == "Tavily Hit" and tav_res[0]["source"] == "tavily")
+    check("tavily sets news topic and time_range",
+          captured["post"][1].get("topic") == "news" and captured["post"][1].get("time_range") == "day")
+
+    # Secret redaction on error
+    def fail_post(url, **kw):
+        raise search.requests.ConnectionError("failed with secret-exa-tok in trace")
+
+    search.requests.post = fail_post
+    err_res = search.search_exa("test", api_key="secret-exa-tok")
+    check("exa error redacts api key and names origin",
+          "error" in err_res[0] and "Exa API" in err_res[0]["error"] and "secret-exa-tok" not in err_res[0]["error"])
+
+    search.requests.post = orig_post
+    search.requests.get = orig_get
+
 print("")
 print(f"PASS={PASS} FAIL={FAIL}")
 sys.exit(0 if FAIL == 0 else 1)
