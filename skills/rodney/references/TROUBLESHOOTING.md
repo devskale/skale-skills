@@ -21,6 +21,8 @@ When a command fails, don't blindly retry — classify first:
      Automatic-Termination scenario below.
 2. **Was it a timeout?** `wait`, `waitstable`, `waitidle` time out → page slow or
    selector wrong. Retry with a longer `ROD_TIMEOUT` or a different wait.
+   `waitidle` names the open requests: `--exclude` them. `waitstable` "still changing"
+   (clock, animation) → `wait <sel>` for what you need.
 3. **Was it an assertion (exit 1)?** Element missing / not visible / wrong value →
    the page may not have rendered yet. Retry after `waitstable`.
 4. **Was it an error (exit 2)?** Bad selector, bad args, no browser → **fix, don't retry**.
@@ -46,6 +48,17 @@ When a command fails, don't blindly retry — classify first:
 - **Text extraction empty** → element matched but has no text, or page not loaded.
   Verify with `rodney html <sel>`.
 - **Assertion fails intermittently** → timing. `waitstable` then re-assert.
+- **Stale `@eN` ref** → page navigated, tab switched, or SPA re-rendered the DOM node.
+  Re-run `rodney snapshot -i` to refresh refs.
+- **Shared `--session` tab races** → a named session is shared by everyone using that name;
+  if `rodney --session <n> pages` shows unfamiliar tabs, pick your own session name.
+- **Shell quoting (`zsh` / `js`)** → in zsh, `R="rodney --session x"; $R open …` fails (no
+  word splitting) — use a function `r(){ rodney --session x "$@"; }`. Pass `rodney js` a
+  single quoted expression; async IIFEs work since v0.13.0. Match tab IDs with `pages --json`
+  or `grep -oE 't:[A-F0-9]{16,}'` (shorter regexes match `localhost:3000`).
+- **Frozen rod Chromium snapshot (`~/.cache/rod/browser/`)** → go-rod pins a 2024 Chromium 128
+  ToT snapshot that breaks `text`/`type` on newer distros. Since v0.12.0 rodney auto-prefers
+  the system browser; set `ROD_CHROME_BIN` to override (`rodney doctor` shows which binary runs).
 
 ## Stall detection & recovery
 

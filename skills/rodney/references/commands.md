@@ -194,8 +194,8 @@ rodney block "*api.example.com/expensive*" --method POST
 | `rodney waitnav` | Wait until the page navigates to a different URL (redirects, submits, SPA route changes) |
 | `rodney waitpage` | Wait until a NEW page/tab opens (window.open, target=_blank, OAuth popups) and switch active page to it |
 | `rodney waitload` | Wait for page load event |
-| `rodney waitstable` | Wait for DOM to stop changing |
-| `rodney waitidle` | Wait for network to be idle |
+| `rodney waitstable [--timeout S]` | Wait for DOM to stop changing. Open requests hold it up S seconds at most (5; stderr names them, 0.13.8+). DOM never settles → exit 2 |
+| `rodney waitidle [--include p] [--exclude p] [--timeout S]` | Wait for network to be idle; exit 2 after S seconds (10), naming the open requests |
 | `rodney sleep <seconds>` | Sleep for N seconds |
 
 ## Screenshots
@@ -261,24 +261,34 @@ rodney assert 'document.title' 'Dashboard' -m "Wrong page loaded"
 
 | Command | Description |
 |---------|-------------|
+| `rodney snapshot [-i] [-c] [--depth N] [--json]` | Accessibility tree with short element refs (`@e1`, `@e2`, ...) saved per session (zero DOM mutation). `-i`/`--interactive` = flat interactive elements only; `-c`/`--compact` = prune nameless wrappers |
 | `rodney ax-tree [--depth N] [--json]` | Dump accessibility tree |
 | `rodney ax-find [--name N] [--role R] [--json]` | Find accessible nodes |
 | `rodney ax-node <selector> [--json]` | Show element accessibility info |
 
 Accessibility examples:
 ```bash
+rodney snapshot -i                   # interactive elements with @e1, @e2, ...
+rodney input @e1 "ada@example.com" && rodney click @e2
+rodney snapshot -c --json            # compact structured tree + ref map
 rodney ax-tree --depth 3 --json
 rodney ax-find --role button
 rodney ax-find --role link --name "Home" --json
 rodney ax-node "#submit-btn" --json
 ```
 
-## Global Flags
+## Global Flags & Sessions
 
-| Flag | Description |
-|------|-------------|
+| Flag / Env | Description |
+|------------|-------------|
+| `--session <name>` / `RODNEY_SESSION` | Named isolated session (`~/.rodney-sessions/<name>/`) — own Chrome, own `active_page`, own snapshot refs |
 | `--local` | Use directory-scoped session (`./.rodney/`) |
 | `--global` | Use global session (`~/.rodney/`) |
+| `ROD_CHROME_BIN` | Override Chrome/Chromium binary path (system browser preferred since v0.12.0) |
+| `ROD_TIMEOUT` | Element query timeout in seconds (default `30`) |
+| `RODNEY_HOME` | Override global data directory (default `~/.rodney`) |
+| `RODNEY_ORPHAN_TTL_HOURS` | Sweep sessions older than N hours on next `start` even if alive (default `24`, `0` disables) |
+| `RODNEY_MAX_SESSIONS` | Cap concurrent named sessions (default `6`, `0` disables) |
 | `--version` | Print version |
 | `--help`, `-h`, `help` | Show help |
 
@@ -292,13 +302,11 @@ rodney ax-node "#submit-btn" --json
 
 ## Selector Syntax
 
-Uses standard CSS selectors:
-- `#id` - Element by ID
-- `.class` - Elements by class
-- `tag` - Elements by tag
-- `[attr=value]` - By attribute
-- `parent > child` - Direct child
-- `ancestor descendant` - Any descendant
+Every `<selector>` command accepts four forms:
+- **Snapshot ref** — `@e1`, `@e2`, ... from the last `rodney snapshot` (resolved via CDP `BackendDOMNodeID`, zero DOM mutation; fails loudly if stale or on another tab)
+- **CSS** (default) — `#id`, `.class`, `tag`, `[attr=value]`, `parent > child`
+- **XPath** — starting with `//` or `(` (e.g. `//button[@id='go']`)
+- **Shadow DOM** — `host >>> inner` (each `>>>` pierces one shadow root)
 
 ## Scripting Pattern
 

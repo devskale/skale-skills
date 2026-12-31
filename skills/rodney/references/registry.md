@@ -35,6 +35,23 @@ Flags:
 rodney ax-tree --depth 3
 ```
 
+### `rodney snapshot [--interactive|-i] [--compact|-c] [--depth N] [--json]`
+
+Capture an accessibility tree with short element refs (@e1, @e2, ...) usable in click/input/text/select/etc. Saves refs per session for the active tab (zero DOM mutation).
+
+Flags:
+
+- `-i, --interactive   interactive/focusable elements only (flat, compact)`
+- `-c, --compact       prune nameless structural wrappers`
+- `--depth N           limit tree depth`
+- `--json              structured output ({url, refs, tree})`
+
+```bash
+rodney snapshot -i
+rodney click @e3
+rodney input @e1 "hello" && rodney click @e2
+```
+
 ## Advanced interaction
 
 ### `rodney drag <source-selector> <target-selector>`
@@ -819,12 +836,19 @@ Wait until an element appears (default timeout 30s, ROD_TIMEOUT to change).
 rodney wait ".results"
 ```
 
-### `rodney waitidle`
+### `rodney waitidle [--include p1,p2] [--exclude p1,p2] [--timeout seconds]`
 
-Wait until the network is idle.
+Wait until no request is open for 0.5 s; fails after 10 s and names the open ones.
+
+Flags:
+
+- `--include P         only requests matching these globs`
+- `--exclude P         ignore requests matching these globs`
+- `--timeout S         give up after S seconds (default 10)`
 
 ```bash
 rodney waitidle
+rodney waitidle --exclude '*analytics*'
 ```
 
 ### `rodney waitload`
@@ -851,11 +875,16 @@ Wait until a NEW page/tab opens (window.open, target=_blank, OAuth popups) and s
 rodney waitpage 30
 ```
 
-### `rodney waitstable`
+### `rodney waitstable [--timeout seconds]`
 
-Wait until the DOM stops changing.
+Wait until the DOM stops changing and the network is quiet. Requests that stay open hold it up for 5 s at most; stderr then names them.
+
+Flags:
+
+- `--timeout S         how long open requests may hold it up (default 5)`
 
 ```bash
 rodney waitstable
+rodney waitstable --timeout 15
 ```
 

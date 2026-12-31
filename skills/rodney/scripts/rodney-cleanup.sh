@@ -63,7 +63,8 @@ json_field() { # file key
 #      UserDataDir, e.g. rodney's own test suite. Named sessions and session
 #      state files are NEVER orphans (checked via managed PIDs below).
 rod_pids() {
-    ps -axo pid=,command= | grep -E 'user-data-dir=.*\.rodney|\.cache/rod/browser' | grep -v 'grep -E' | awk '{print $1}'
+    # -ww prevents procps on Linux from truncating long Chromium args at 80 cols.
+    ps -axww -o pid=,args= | grep -E 'user-data-dir=.*\.rodney|\.cache/rod/browser' | grep -v 'grep -E' | awk '{print $1}'
 }
 
 # Same as rod_pids but keeps only NON-managed PIDs (not referenced by any live
@@ -117,6 +118,17 @@ collect() {
     done
 }
 
+port_listening() { # port — works with lsof (macOS/Linux) or ss (minimal Linux)
+    local p="$1"
+    if command -v lsof &>/dev/null; then
+        lsof -i ":$p" &>/dev/null
+    elif command -v ss &>/dev/null; then
+        ss -tln 2>/dev/null | grep -qE ":$p([[:space:]]|$)"
+    else
+        return 1
+    fi
+}
+
 report() {
     collect
 
@@ -128,7 +140,7 @@ report() {
                 if ps -p "$pid" &>/dev/null; then
                     local port=""
                     port=$(json_field "$sf" debug_url | sed -E 's|.*:([0-9]+)/.*|\1|')
-                    if [[ -n "$port" ]] && lsof -i ":$port" &>/dev/null; then
+                    if [[ -n "$port" ]] && port_listening "$port"; then
                         echo "📋 $sf → PID $pid RUNNING (port $port listening)"
                     else
                         echo "📋 $sf → PID $pid RUNNING (port ${port:-?} NOT listening ⚠️)"
@@ -157,7 +169,7 @@ report() {
                 status="[MANAGED]"
             fi
             local dir
-            dir=$(ps -p "$pid" -o command= 2>/dev/null | grep -oE 'user-data-dir=[^ ]*' | cut -d= -f2 || echo "?")
+            dir=$(ps -p "$pid" -ww -o args= 2>/dev/null | grep -oE 'user-data-dir=[^ ]*' | cut -d= -f2 || echo "?")
             echo "  PID $pid $status  $dir"
         done
     fi
@@ -194,7 +206,7 @@ stale_rod_temp_dirs() {
     # N×M process spawns, ~700ms with a few leaked dirs on a busy machine
     # (5292 TMPDIR entries, 2026-12-06). Same answer, one fork.
     local ps_all
-    ps_all=$(ps -axo command= 2>/dev/null)
+    ps_all=$(ps -axww -o args= 2>/dev/null)
     for d in "${TMPDIR%/}/rod/user-data"/* "$TMPDIR"/rodney-test-* /tmp/rodney-test-*; do
         [[ -d "$d" ]] || continue
         # rodney-test-* dirs carry chrome-data + chrome.pid; rod default dirs are

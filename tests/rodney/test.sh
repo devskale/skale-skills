@@ -126,6 +126,9 @@ assert "mentions build install"     "grep -q 'go build' SKILL.md"
 assert "has Cookie section"        "grep -q 'rodney cookie-set' SKILL.md"
 assert "has Emulation section"     "grep -q '\*\*Emulation\*\*' SKILL.md"
 assert "has Video section"         "grep -q 'start-video' SKILL.md"
+assert "has snapshot command"      "grep -q 'rodney snapshot' SKILL.md"
+SKILL_LINES=$(wc -l < SKILL.md | tr -d ' ')
+assert "SKILL.md under 100 lines ($SKILL_LINES)" "[ $SKILL_LINES -le 100 ]"
 echo ""
 
 # ── 7. .gitignore ────────────────────────────────────────────────────
@@ -327,16 +330,56 @@ if ! skip_if_pure 15 "Fork features (0.13.1+): sessions, watch/unwatch, login"; 
     export RODNEY_SESSION="skill-suite-fork-$$"
     rodney start >/dev/null 2>&1 || true
     assert "sessions lists our session as alive" "rodney sessions | grep -q 'skill-suite-fork-$$ alive'"
-    assert "watch brings window on screen"      "rodney watch 2>&1 | grep -q 'on screen'"
-    assert "unwatch minimizes again"            "rodney unwatch 2>&1 | grep -q 'hidden'"
+    if [ "$(uname -s)" = "Darwin" ]; then
+        assert "watch brings window on screen"      "rodney watch 2>&1 | grep -q 'on screen'"
+        assert "unwatch minimizes again"            "rodney unwatch 2>&1 | grep -q 'hidden'"
+    else
+        # Linux plain --headless: unwatch is idempotent (exit 0); watch explains --show
+        assert "unwatch succeeds on plain headless" "rodney unwatch 2>&1 | grep -q 'hidden'"
+        assert "watch hints --show on headless"     "! rodney watch 2>&1 | grep -q 'on screen'"
+    fi
     # login round-trip on the local fixture (no network, no real secret)
     # a cookie needs a domain — file:// has none (Chrome: "Invalid cookie fields").
     # localhost works without a server: cookie-set is CDP-side, no response needed.
     rodney cookie-set suite "sid-probe-$$" --domain localhost --path / >/dev/null 2>&1 || true
     assert "login save writes a state file"     "rodney login save suite-probe 2>&1 | grep -q 'Saved login'"
-    assert "login state file is 0600"           "[ \"\$(stat -f '%Lp' \"\$HOME/.rodney-sessions/skill-suite-fork-$$/logins/suite-probe.json\" 2>/dev/null)\" = '600' ]"
+    LOGIN_FILE="$HOME/.rodney-sessions/skill-suite-fork-$$/logins/suite-probe.json"
+    LOGIN_MODE="$(stat -f '%Lp' "$LOGIN_FILE" 2>/dev/null || stat -c '%a' "$LOGIN_FILE" 2>/dev/null || true)"
+    assert "login state file is 0600"           "[ '$LOGIN_MODE' = '600' ]"
     assert "login list names it, never the value" "rodney login list 2>&1 | grep -q 'suite-probe' && ! rodney login list 2>&1 | grep -q 'sid-probe-$$'"
     assert "login drop removes it"              "rodney login drop suite-probe 2>&1 | grep -q 'Dropped'"
+
+    # snapshot + @eN refs round-trip on a local fixture
+    SNAP_FIX="$TMPDIR/rodney-snap-suite-$$.html"
+    cat > "$SNAP_FIX" <<'HTML'
+<!doctype html><html><head><title>Snap Suite</title></head><body>
+  <h1>Demo</h1>
+  <label for="u">User</label><input id="u" type="text">
+  <label for="r">Role</label><select id="r"><option value="a">A</option><option value="b">B</option></select>
+  <button id="go" onclick="document.getElementById('res').textContent=document.getElementById('u').value+':'+document.getElementById('r').value">Run</button>
+  <p id="res">none</p>
+</body></html>
+HTML
+    rodney open "file://$SNAP_FIX" >/dev/null 2>&1 || true
+    rodney waitstable >/dev/null 2>&1 || true
+    SNAP_OUT=$(rodney snapshot -i 2>/dev/null || true)
+    assert "snapshot -i emits @e1 ref" "echo '$SNAP_OUT' | grep -q '^@e1 '"
+    assert "snapshot -i excludes RootWebArea" "! echo '$SNAP_OUT' | grep -q 'RootWebArea'"
+    U_REF=$(echo "$SNAP_OUT" | awk '/textbox.*"User"/{print $1}')
+    R_REF=$(echo "$SNAP_OUT" | awk '/combobox.*"Role"/{print $1}')
+    B_REF=$(echo "$SNAP_OUT" | awk '/button.*"Run"/{print $1}')
+    assert "snapshot -i found input/select/button refs" "[ -n '$U_REF' ] && [ -n '$R_REF' ] && [ -n '$B_REF' ]"
+    if [ -n "$U_REF" ] && [ -n "$R_REF" ] && [ -n "$B_REF" ]; then
+        rodney input "$U_REF" "grace" >/dev/null 2>&1 || true
+        rodney select "$R_REF" "b" >/dev/null 2>&1 || true
+        rodney click "$B_REF" >/dev/null 2>&1 || true
+        assert "@eN input+select+click drove the page" "[ \"\$(rodney text '#res' 2>/dev/null)\" = 'grace:b' ]"
+        assert "exists @eN succeeds on live ref" "rodney exists '$B_REF' >/dev/null 2>&1"
+        rodney open "about:blank" >/dev/null 2>&1 || true
+        assert "stale @eN fails loudly after navigation" "! rodney click '$B_REF' >/dev/null 2>&1"
+    fi
+    rm -f "$SNAP_FIX"
+
     rodney stop >/dev/null 2>&1 || true
     # stop kills Chrome asynchronously; prune (correctly) keeps a dir whose PID
     # still answers. Wait for the exit so the prune below actually collects it.
