@@ -51,7 +51,7 @@ for name, answers, want in (
     check(f"credgoo {name}", got == want and asked == [False, True][:len(answers)])
 
 # ── backend order ──
-ALL = dict.fromkeys(("exa", "brave", "tavily", "duck", "searxng"), True)
+ALL = dict.fromkeys(("exa", "brave", "tavily", "duck", "searxng", "private_searxng"), True)
 
 
 def order(env=None, avail=ALL, **options):
@@ -59,9 +59,10 @@ def order(env=None, avail=ALL, **options):
 
 
 for name, got, want in (
-    ("web", order(), ["duck", "exa", "brave", "tavily", "searxng"]),
-    ("images", order(categories="images"), ["brave", "searxng"]),
-    ("filetype", order(filetype="pdf")[:2], ["duck", "brave"]),
+    ("web", order(), ["duck", "searxng", "exa", "brave", "tavily"]),
+    ("web, no private searxng", order(avail={**ALL, "private_searxng": False}), ["duck", "exa", "brave", "tavily", "searxng"]),
+    ("images", order(categories="images"), ["searxng", "brave"]),
+    ("filetype", order(filetype="pdf")[:3], ["duck", "searxng", "brave"]),
     ("--backend", order(backend="auto")[:1], ["duck"]),
     ("--engines", order(engines="google"), ["searxng"]),
     ("forced", order(tavily=True), ["tavily"]),
@@ -196,7 +197,7 @@ check("searxng gets the page", "pageno=2" in sx[0][0])
 out = cli("q", "--brave", "--categories", "images", "--max", "5", "--page", "2", "--json")[1]
 check("brave images: page 2 starts after page 1", json.loads(out)[0]["title"] == "T5")
 check("page out of range is an error", cli("q", "--tavily", "--page", "3")[0] == 1)
-check("page out of range: auto-detect moves on", cli("q", "--categories", "images", "--page", "11")[0] == 0 and not http and sx)
+check("brave: page out of range", cli("q", "--brave", "--page", "11")[0] == 1 and not http)
 
 # options are applied or named
 cli("q", "--searxng", "--timelimit", "d")
@@ -230,17 +231,22 @@ check("icon engines on request", "Icon" in cli("cat", "--searxng", "--categories
 
 # outages: the next backend answers, every failure names its origin, no key in the output
 api_down = "://d/"
-rc, out, err = cli("q", "-v")
-check("own API down: exa answers, loudly", rc == 0 and "exa.ai" in http[-1][0]
-      and "Duck API request failed" in err and "falling back to exa" in err)
+healthy, sx_payload = sx_payload, [{"title": "T", "url": "https://x.com/t"}]
+rc, out, err = cli("q", "--site", "x.com", "--exclude", "foo")
+sx_payload = healthy
+check("own API down: private searxng answers, with the filters", rc == 0 and len(http) == 1 and "priv.example" in sx[0][0]
+      and "q=q+site%3Ax.com+-foo" in sx[0][0] and "Duck API request failed" in err)
+sx_down.add("priv.example")
+rc, out, err = cli("q")
+check("both own servers down: exa answers, no public instance asked", rc == 0 and "exa.ai" in http[-1][0]
+      and len(sx) == 1 and "falling back to exa" in err)
+sx_down.clear()
 api_down, kept = "", api_rows
 api_rows = []
 rc, out, err = cli("q")
-check("nothing found: every backend asked in turn", rc == 0 and len(http) == 4 and "duck found nothing" in err and "[**T**]" in out)
-saved = {k: KEYS.pop(k) for k in ("exa", "brave", "tavily")}
-check("nothing found, only the own API and searxng", "[**T**]" in cli("q")[1] and len(http) == 1)
-KEYS.update(saved)
+check("nothing found: the next one is asked", rc == 0 and len(http) == 1 and "duck found nothing" in err and "[**T**]" in out)
 api_rows = kept
+del KEYS["searx"]
 del KEYS["DUCK_API_URL"]
 KEYS.update(exa="SECRET-KEY")
 api_down = "exa.ai"
@@ -252,7 +258,8 @@ check("forced backend does not fall back", cli("q", "--exa")[0] == 1 and len(htt
 KEYS["DUCK_API_URL"] = "https://d"
 api_down = "://d/"
 rc, out, err = cli("q", "--api", "--site", "x.com")
-check("duck down: searxng answers, lost filter named", rc == 0 and sx and "Duck API" in err and "--site" in err)
+check("forced duck down: searxng answers", rc == 0 and sx and "Duck API" in err)
+KEYS["searx"] = "https://priv.example@me@pw"
 api_down = ""
 
 # searxng answering 200 with nothing because its engines are suspended is an outage, not a miss
@@ -263,6 +270,12 @@ check("suspended engines: every instance tried, reason shown", len(sx) == 1 + le
 sx_payload = {"results": []}
 check("a real miss stops at the first instance", "No results found" in cli("q", "--searxng")[1] and len(sx) == 1)
 sx_payload = [{"title": "Ad", "url": "https://www.bing.com/aclick?x"}, {"title": "Real", "url": "https://a.b/"}]
+check("site: hits of engines that ignore it are dropped",
+      json.loads(cli("q", "--searxng", "--json", "--site", "x.com")[1])["results"] == [])
+for url, site, want in (("https://docs.x.com/a", "x.com", True), ("https://x.com/a", "https://www.x.com", True),
+                        ("https://notx.com/", "x.com", False), ("https://x.com/b/c", "x.com/b", True),
+                        ("https://x.com/c", "x.com/b", False)):
+    check(f"site {site}: {url}", search._on_site(url, site) == want)
 check("ad links are dropped", [r["title"] for r in json.loads(cli("q", "--searxng", "--json")[1])["results"]] == ["Real"])
 sx_payload = healthy
 

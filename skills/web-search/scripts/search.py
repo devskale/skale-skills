@@ -3,7 +3,7 @@
 Web Search - Unified search with SOTA API and public/private backends.
 
 Auto-detects the ideal available backend for each query:
-  Duck API (own server) → Exa → Brave → Tavily → Private/Public SearXNG
+  Duck API (own server) → private SearXNG → Exa → Brave → Tavily → public SearXNG
 with explicit override flags (--exa, --brave, --tavily, --api, --searxng)
 and loud, origin-labeled fallback on backend outages.
 """
@@ -292,6 +292,7 @@ def _available_backends() -> Dict[str, bool]:
         "tavily": bool(get_tavily_api_key(refresh=False)),
         "duck": bool(get_bearer_token() and get_duck_api_url()),
         "searxng": True,
+        "private_searxng": get_searxng_credentials() is not None,
     }
 
 
@@ -335,17 +336,21 @@ def select_backend_order(
 
     # Images / videos: Brave supports them natively; Exa/Tavily/Duck do not.
     if cat in ("images", "videos"):
-        order = ["brave", "searxng"]
+        order = ["searxng", "brave"]
     # Explicit Duck ddgs engine override (--backend yahoo,brave) → Duck first.
     elif has_duck_engine_override:
-        order = ["duck", "brave", "exa", "tavily", "searxng"]
-    # Web-operator queries (--filetype / --inurl): only Duck and Brave execute them natively.
+        order = ["duck", "searxng", "brave", "exa", "tavily"]
+    # Web-operator queries (--filetype / --inurl): Exa and Tavily cannot execute them.
     elif has_web_ops:
-        order = ["duck", "brave", "exa", "tavily", "searxng"]
-    # General web & news: the own server first, metered third-party APIs only when it is out
+        order = ["duck", "searxng", "brave", "exa", "tavily"]
+    # General web & news: the own servers first, metered third-party APIs only after them
     # (dev/backend-rationale.md).
     else:
-        order = ["duck", "exa", "brave", "tavily", "searxng"]
+        order = ["duck", "searxng", "exa", "brave", "tavily"]
+
+    # Without a private instance SearXNG means the public ones: the very last resort.
+    if not avail.get("private_searxng"):
+        order = [b for b in order if b != "searxng"] + ["searxng"]
 
     # Process env vars beat ambient credgoo keys within the query's eligible backends.
     eligible = [b for b in order if avail.get(b, False)]
@@ -845,6 +850,14 @@ def search_duck_news(
 # SearXNG Search (public or private)
 # =============================================================================
 
+def _on_site(url: str, site: str) -> bool:
+    """True if `url` belongs to `site` (domain incl. subdomains, optional path)."""
+    host, _, path = re.sub(r"^https?://", "", site.strip().lower()).partition("/")
+    parts = urllib.parse.urlparse(url.lower())
+    return (f".{parts.hostname or ''}".endswith("." + host.lstrip(".").removeprefix("www."))
+            and parts.path.startswith("/" + path))
+
+
 def search_searxng(
     query: str,
     max_results: int = 10,
@@ -855,10 +868,13 @@ def search_searxng(
     instance_url: Optional[str] = None,
     auth: Optional[str] = None,
     page: int = 1,
+    public: bool = True,
+    site: Optional[str] = None,
 ) -> Dict[str, Any]:
     """Search using SearXNG (private instance first, then public ones).
 
-    `auth` belongs to `instance_url` and is sent nowhere else, redirects included.
+    `public=False` stays on the private instance. `auth` belongs to `instance_url` and is sent
+    nowhere else, redirects included. `site` drops hits of engines that ignore `site:`.
     """
     params = {
         "q": query,
@@ -880,7 +896,8 @@ def search_searxng(
     instances_to_try = []
     if instance_url:
         instances_to_try.append(instance_url)
-    instances_to_try.extend(PUBLIC_SEARXNG_INSTANCES)
+    if public or not instance_url:
+        instances_to_try.extend(PUBLIC_SEARXNG_INSTANCES)
 
     import ssl
 
@@ -906,15 +923,18 @@ def search_searxng(
                     rows = filter_ads(data["results"])
                     if categories == "images" and not engines:
                         rows = [r for r in rows if r.get("engine") not in _ICON_ENGINES]
+                    suspended = not rows
+                    if site:
+                        rows = [r for r in rows if _on_site(r.get("url", ""), site)]
                     data["results"] = rows[:max_results]
                     data["_instance"] = instance
-                    if not data["results"] and data.get("unresponsive_engines"):
+                    if suspended and data.get("unresponsive_engines"):
                         if degraded is None:
                             degraded = data
                         dead = ", ".join(e for e, _ in data["unresponsive_engines"])
                         last_error = f"{instance}: engines suspended ({dead})"
                         print(f"Warning: {instance}: all engines suspended "
-                              f"({dead}) — trying next instance.", file=sys.stderr)
+                              f"({dead}).", file=sys.stderr)
                         continue
                 return data
         except json.JSONDecodeError:
@@ -923,8 +943,7 @@ def search_searxng(
         except Exception as exc:
             last_error = f"{instance}: {exc}"
             if instance_url and i == 0:
-                print(f"Warning: private SearXNG failed ({last_error}) — trying public "
-                      f"instances.", file=sys.stderr)
+                print(f"Warning: private SearXNG failed ({last_error}).", file=sys.stderr)
             continue
 
     if degraded is not None:
@@ -941,8 +960,8 @@ def search_searxng(
 # Dispatch & Fallback Helpers
 # =============================================================================
 
-def _duck_only_flags(args: argparse.Namespace) -> List[str]:
-    """Flags only the Duck/Brave APIs support (SearXNG ignores them)."""
+def _filter_flags(args: argparse.Namespace) -> List[str]:
+    """The filter flags that were set (Duck news ignores them)."""
     return [f for f, v in (
         ("--site", args.site), ("--filetype", args.filetype),
         ("--inurl", args.inurl), ("--exclude", args.exclude),
@@ -967,8 +986,9 @@ def _extract_error(results: Union[List, Dict, None]) -> Optional[str]:
     return None
 
 
-def _run_searxng_search(args: argparse.Namespace) -> Dict[str, Any]:
-    """One SearXNG pass: private instance (if configured) first, then public."""
+def _run_searxng_search(args: argparse.Namespace, public: bool = True) -> Dict[str, Any]:
+    """One SearXNG pass: private instance (if configured), then public ones if allowed.
+    Filters go into the query as operators; the engines behind SearXNG read them."""
     creds = get_searxng_credentials()
     instance_url = creds["url"] if creds else None
     auth = None
@@ -977,7 +997,9 @@ def _run_searxng_search(args: argparse.Namespace) -> Dict[str, Any]:
             f"{creds['user']}:{creds['pass']}".encode()
         ).decode()
     return search_searxng(
-        query=args.query,
+        query=_compose_operator_query(
+            args.query, site=args.site, filetype=args.filetype, inurl=args.inurl,
+            exclude=args.exclude, exact=args.exact),
         max_results=args.max,
         categories=args.categories,
         engines=args.engines,
@@ -986,6 +1008,8 @@ def _run_searxng_search(args: argparse.Namespace) -> Dict[str, Any]:
         instance_url=instance_url,
         auth=auth,
         page=getattr(args, "page", 1),
+        public=public,
+        site=args.site,
     )
 
 
@@ -1007,12 +1031,6 @@ def _searxng_fallback(
     duck_error = results[0]["error"]
     print(f"Warning: {duck_error}", file=sys.stderr)
 
-    is_news = bool(args.categories and args.categories.strip() == "news")
-    if not is_news:
-        unsupported = _duck_only_flags(args)
-        if unsupported:
-            print(f"Warning: {', '.join(unsupported)} cannot carry over to "
-                  f"SearXNG (Duck-only filters).", file=sys.stderr)
     print("Warning: falling back to SearXNG (private instance first, then "
           "public instances)...", file=sys.stderr)
 
@@ -1028,6 +1046,7 @@ def _run_backend(
     backend: str,
     args: argparse.Namespace,
     explicit: bool = False,
+    public: bool = True,
 ) -> Union[List[Dict[str, Any]], Dict[str, Any]]:
     """Execute one search against the named backend."""
     if backend == "exa":
@@ -1092,7 +1111,7 @@ def _run_backend(
         _warn_ignored(args, "the Duck API", "language")
         duck_timelimit = _time_range_letter(args)
         if args.categories and args.categories.strip() == "news":
-            news_flags = _duck_only_flags(args)
+            news_flags = _filter_flags(args)
             if news_flags:
                 print(f"Warning: {', '.join(news_flags)} ignored "
                       f"(not supported for news).", file=sys.stderr)
@@ -1120,10 +1139,7 @@ def _run_backend(
             bearer=bearer,
         )
 
-    duck_only = _duck_only_flags(args)
-    if duck_only:
-        print(f"Warning: {', '.join(duck_only)} ignored (SearXNG does not support these filters).", file=sys.stderr)
-    return _run_searxng_search(args)
+    return _run_searxng_search(args, public=public)
 
 
 # =============================================================================
@@ -1298,7 +1314,8 @@ Backends (auto-detected from env / credgoo):
         for idx, cand in enumerate(candidates):
             if idx > 0 and args.verbose:
                 print(f"# Backend: {cand} (fallback)", file=sys.stderr)
-            res = _run_backend(cand, args, explicit=False)
+            # public SearXNG instances only when nothing else is left
+            res = _run_backend(cand, args, explicit=False, public=idx + 1 == len(candidates))
             err = _extract_error(res)
             if err is None:
                 results = res
@@ -1313,11 +1330,7 @@ Backends (auto-detected from env / credgoo):
             if idx + 1 < len(candidates):
                 next_b = candidates[idx + 1]
                 print(f"Warning: {err}", file=sys.stderr)
-                if next_b == "searxng":
-                    print("Warning: falling back to SearXNG (private instance first, then "
-                          "public instances)...", file=sys.stderr)
-                else:
-                    print(f"Warning: falling back to {next_b}...", file=sys.stderr)
+                print(f"Warning: falling back to {next_b}...", file=sys.stderr)
         if results is None:
             for e in errors:
                 print(f"Error: {e}", file=sys.stderr)

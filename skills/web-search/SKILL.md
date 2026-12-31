@@ -24,9 +24,8 @@ Need the full page? Pipe into `fetch-url "<url>"` — search finds, `fetch-url` 
 Selection matches **query intent + available credentials** (env → `credgoo`), with loud
 origin-labeled fallback on outage:
 
-- **Web & news:** `Duck API` (own server: `WEB_SEARCH_BEARER` + `DUCK_API_URL`) → `Exa` (`credgoo exa`) → `Brave` (`credgoo brave`) → `Tavily` (`credgoo tavily`) → `SearXNG` (private `credgoo searx`, then public)
-- **Images / videos:** `Brave` (if configured) → `SearXNG`
-- **Operator queries (`--filetype`, `--inurl`):** `Duck API` → `Brave` → fallback
+- **Web, news, operator queries (`--filetype`, `--inurl`):** `Duck API` (own server: `WEB_SEARCH_BEARER` + `DUCK_API_URL`) → private `SearXNG` (`credgoo searx`) → `Exa` / `Brave` / `Tavily` (`credgoo exa` / `brave` / `tavily`) → public SearXNG
+- **Images / videos:** private `SearXNG` → `Brave` → public SearXNG
 
 Force a specific backend when needed: `--exa`, `--brave`, `--tavily`, `--api` (Duck), `--searxng`.
 
@@ -38,7 +37,7 @@ Force a specific backend when needed: `--exa`, `--brave`, `--tavily`, `--api` (D
 | `--categories CAT` | `images` (with image URL), `news`, `videos`; SearXNG also `it`, `science`, `map`, `music`, … |
 | `--time-range RANGE` | `day`, `week`, `month`, `year` (lowercase; works on all backends) |
 | `--site DOMAIN` / `--exclude TERMS` / `--exact` | Domain filter, exclusions, exact phrase |
-| `--filetype EXT` / `--inurl TEXT` | File type / URL fragment (Brave & Duck; others warn and ignore it) |
+| `--filetype EXT` / `--inurl TEXT` | File type / URL fragment (Exa and Tavily warn and ignore it) |
 | `--language LANG` / `--region CODE` | Language (`en`, `de`) / region (`wt-wt`, `us-en`, `de-de`) |
 | `--engines LIST` / `--backend LIST` | SearXNG engine list / Duck ddgs override (`yahoo,brave` or `auto`) |
 | `--exa` / `--brave` / `--tavily` / `--api` / `--searxng` | Force backend |

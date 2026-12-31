@@ -37,7 +37,8 @@ web-search "npm install fails" --exclude quora,reddit
 
 ## Query Building Rules
 
-Brave gets the flags as search operators in the query:
+Brave and SearXNG get the flags as search operators in the query (with SearXNG it depends on the
+engines whether they honour them; for `--site` web-search drops foreign hits itself):
 
 | Input | Query sent |
 |-------|------------|
@@ -50,8 +51,8 @@ What each backend can apply. Anything it cannot is named on stderr:
 
 | Option | Exa | Brave | Tavily | Duck | SearXNG |
 |--------|-----|-------|--------|------|---------|
-| `--site`, `--exclude`, `--exact` | yes | yes | yes | yes (not news) | no |
-| `--filetype`, `--inurl` | no | yes | no | yes (not news) | no |
+| `--site`, `--exclude`, `--exact` | yes | yes | yes | yes (not news) | as operator |
+| `--filetype`, `--inurl` | no | yes | no | yes (not news) | as operator |
 | `--time-range`, `--timelimit` | yes | yes | yes | yes | yes |
 | `--region` | yes | yes | no | yes | yes |
 | `--language` | no | yes | no | no | yes |
@@ -106,9 +107,9 @@ fewer than `--max` can remain.
 | `--searxng` | Force SearXNG backend |
 
 Default auto-detection matches **query intent + available credentials** (with loud fallback on backend errors):
-- **Web / News:** `Duck → Exa → Brave → Tavily → SearXNG`
-- **Images / Videos:** `Brave → SearXNG`
-- **`--filetype` / `--inurl`:** `Duck → Brave → Exa → Tavily → SearXNG`
+- **Web / News:** `Duck → private SearXNG → Exa → Brave → Tavily → public SearXNG`
+- **Images / Videos:** `private SearXNG → Brave → public SearXNG`
+- **`--filetype` / `--inurl`:** `Duck → private SearXNG → Brave → Exa → Tavily → public SearXNG`
 - **`--backend <list>`:** `Duck → ...` · **`--engines <list>`:** `SearXNG`
 
 ## Backends
@@ -175,7 +176,7 @@ web-search "rust gui" --max 10 --page 2
 
 ### Backend Differences
 ```bash
-# --site works on Exa, Brave, Tavily and Duck
+# --site works on every backend
 web-search "react hooks" --site react.dev
 
 # SearXNG: supports --categories and --engines
