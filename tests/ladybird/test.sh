@@ -34,7 +34,10 @@
 # for us is a chrome-free fetch-url TIER (--tool ladybird). Triggers:
 #   [x] text dump mode exists (--headless=text) — and screenshot (1.5s)
 #   [x] flags survived 2026.47 -> 2026.48 unchanged
-#   [ ] stable >= 2 more alphas without flag churn, then wire fetch-url tier
+#   [ ] headless HTML output — BLOCKER (2026-12-31, from the 2026.53.1 sources,
+#       not run): `render` needs HTML for defuddle, --headless=text drops
+#       headings and links; HTML only via WebDriver /source. Replaces the old
+#       trigger "stable >= 2 more alphas". Then wire the fetch-url tier.
 #   [ ] (never for us) CDP/BiDi — would only matter for a rodney backend
 #   [ ] security promises (beta+) — before ANY login/form use. Until then:
 #       Willison (rodney's author): "won't be signing into GitHub or Gmail".

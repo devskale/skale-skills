@@ -24,7 +24,7 @@ date: 2026-10-11
 | 8 | [Browserbase MCP](#8-browserbase-mcp) | Cloud MCP | CDP | ❌ external |
 | 9 | [Cloudflare Browser Run](#9-cloudflare-browser-run) | Cloud MCP | CDP | ❌ external |
 | 10 | [Puppeteer MCP 🧟](#10-puppeteer-mcp--walking-dead) | MCP server | CDP | ❌ graveyard |
-| 11 | [Ladybird](#11-ladybird--not-a-rodney-backend) | browser engine (alpha) | **W3C WebDriver only — no CDP** | 👀 watchlist (fetch-url tier later) |
+| 11 | [Ladybird](#11-ladybird--not-a-rodney-backend) | browser engine (alpha) | **W3C WebDriver only — no CDP** | 👀 watchlist (fetch-url tier blocked: no headless HTML output) |
 
 ## Quick Pick
 
@@ -297,7 +297,9 @@ For 20–100-step loops, agent-browser is ~20× cheaper than Claude Computer Use
 
 **What:** independent browser engine from scratch (no Chromium/Gecko/WebKit), alpha since 2026-11-23, built largely by coding agents (Rust port, WPT grind — passed Safari TP Oct 2026). Mac + Linux app. **Re-checked live 2026-12-06 against 2026.48.0.**
 
-**What works, in ONE call, no Chrome:** `Ladybird --headless=text <url>` → JS-rendered text (HN: 1.9 s, 134 lines) · `--headless=screenshot --screenshot-path x.png --window-width 1280` → PNG (1.5 s). `--user-agent-preset "Chrome macOS Desktop"` (preset names live only in `Libraries/LibWebView/UserAgent.cpp`: Chrome/Firefox/Safari × Linux/macOS/Android/iOS). **This is a `fetch-url` tier (`--tool ladybird`, chrome-free JS rendering) — too thin for a skill.**
+**What works, in ONE call, no Chrome:** `Ladybird --headless=text <url>` → JS-rendered text (HN: 1.9 s, 134 lines) · `--headless=screenshot --screenshot-path x.png --window-width 1280` → PNG (1.5 s). `--user-agent-preset "Chrome macOS Desktop"` (preset names live only in `Libraries/LibWebView/UserAgent.cpp`: Chrome/Firefox/Safari × Linux/macOS/Android/iOS). **At most a `fetch-url` tier (`--tool ladybird`, chrome-free JS rendering) — too thin for a skill.**
+
+**Blocker for that tier (2026-12-31, from the 2026.53.1 sources, not run by us):** headless mode has no HTML output, but `render` needs HTML (Chrome `--dump-dom` → defuddle); plain text loses headings, links and the boilerplate removal. HTML comes only via WebDriver `/source`. Reactivate when a headless HTML dump exists. The redirect hangs of `--headless=text` are reported fixed since 2026.53.0.
 
 **Why rodney cannot drive it:** Ladybird speaks W3C WebDriver (same as Safari), **not CDP**. rod/rodney/puppeteer are CDP-only. WebDriver needs a server (`Contents/MacOS/WebDriver --headless --port N`) + session + one HTTP call per action (5 calls for a `type`). vercel's agent-browser ships exactly this as a backend (`-p ladybird`: open/snapshot/click/fill/eval/screenshot/cookies/close — **no** mock, console, video, a11y, login-state, sessions); `zaneenders/ladybird-agent` is a Swift WebDriver CLI for the same gap.
 
