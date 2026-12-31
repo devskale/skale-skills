@@ -88,18 +88,15 @@ if [ "$(uname)" != "Darwin" ]; then
 elif ! command -v osascript &>/dev/null; then
     echo "  SKIP: no osascript"
 else
-    # cleanup helper: close every tab whose URL starts with $1 (test-owned tabs)
+    # cleanup helper: close the test's own tabs, matched by URL in the browser itself. Never by
+    # wN.tN from an earlier listing: when tabs shift in between, that closes a user's tab.
+    TAPP=$(bash -c 'source scripts/lib/engine.sh; _surf_pick_app')
     close_tabs_by_prefix() {
-        local prefix="$1" tab url
-        surf tabs --json 2>/dev/null | python3 -c "
-import sys, json
-try: data = json.load(sys.stdin)
-except Exception: sys.exit(0)
-for t in data:
-    print(t['window'], t['tab'], t['url'])
-" | while read -r W T url; do
-            case "$url" in "$prefix"*) surf close "w$W.t$T" >/dev/null 2>&1 || true ;; esac
-        done
+        osascript -e "tell application \"$TAPP\"
+            repeat with w in windows
+                close (every tab of w whose URL starts with \"$1\")
+            end repeat
+        end tell" >/dev/null 2>&1 || true
     }
     # deterministic local page — no network, no content drift (example.com
     # changed its markup in the wild and broke these asserts once)
@@ -306,6 +303,67 @@ print('w%d.t%d' % (data[0]['window'], data[0]['tab']) if data else '')")
         rm -f "$FIX"
     else
         echo "  WARN: cross-instance live test skipped — no second Chromium app running (start Chrome Beta to cover)"
+    fi
+fi
+echo ""
+
+# ── 14. a pin follows its tab and never falls back to another one ────
+echo "[14] pin by tab id (own window, own pin file)..."
+if [ "$(uname)" != "Darwin" ]; then
+    echo "  SKIP: not macOS"
+else
+    S=scripts/surf.sh
+    PAPP=""
+    for a in "Google Chrome Beta" "Google Chrome"; do
+        [ "$(osascript -e "application \"$a\" is running" 2>/dev/null)" = "true" ] && { PAPP="$a"; break; }
+    done
+    if [ -z "$PAPP" ]; then
+        echo "  WARN: pin live test skipped — Chrome is not running"
+    else
+        PD=$(mktemp -d); PD=$(cd "$PD" && pwd -P)
+        for n in a b c d; do printf '<!doctype html><title>Pin-%s</title>' "$n" > "$PD/$n.html"; done
+        ps_() { SURF_APP="$PAPP" SURF_TARGET_FILE="$PD/pin" bash $S "$@" 2>&1; }
+        # one own window with tabs a b c; everything below addresses it by window id
+        PWIN=$(osascript -e "tell application \"$PAPP\"
+            set w to make new window
+            set URL of tab 1 of w to \"file://$PD/a.html\"
+            tell w to make new tab with properties {URL:\"file://$PD/b.html\"}
+            tell w to make new tab with properties {URL:\"file://$PD/c.html\"}
+            return id of w as text
+        end tell" 2>/dev/null)
+        own() { osascript -e "tell application \"$PAPP\" to tell window id $PWIN to $1" 2>/dev/null || true; }
+        sleep 1
+        PW=$(osascript -e "tell application \"$PAPP\" to get index of window id $PWIN")
+        ps_ select "w$PW.t2" >/dev/null
+        assert "pin stores the tab id"               "grep -qE '^id [0-9]+ [0-9]+$' $PD/pin"
+        own "set URL of tab 2 to \"file://$PD/d.html\""; sleep 1
+        assert "pin follows its tab through navigation" "ps_ here | grep -q 'Pin-d'"
+        own "close tab 1"
+        assert "pin follows its tab when indices shift" "ps_ here | grep -q 'Pin-d'"
+        # closed tab: another tab now sits at its index
+        cp "$PD/pin" "$PD/pin.keep"
+        own "close tab 1"
+        rc=0; OUT=$(ps_ here) || rc=$?
+        assert "closed tab: fails, does not read the neighbour" "[ $rc -ne 0 ] && ! printf '%s' \"\$OUT\" | grep -q 'Pin-c' && printf '%s' \"\$OUT\" | grep -q 'was closed'"
+        assert "closed tab: the pin stays, so the next command fails too" "[ -s $PD/pin ] && ! ps_ title >/dev/null"
+        for c in "open file://$PD/zzz.html" "reload" "close" "eval document.title='HIT'" "click body" "wait body --timeout 1" "assert absent .nope" "press a"; do
+            rc=0; ps_ $c >/dev/null || rc=$?
+            assert "closed tab: '${c%% *}' refuses" "[ $rc -ne 0 ]"
+        done
+        LEFT=$(own 'get (count of tabs as text) & URL of tab 1')
+        assert "closed tab: the neighbour is untouched (is: $LEFT)" "[ \"\$LEFT\" = \"1file://$PD/c.html\" ]"
+        # browser restart: ids and pid are new, the URL finds the page
+        sed "1s|d.html|c.html|; 2s|.*|id 1 1|" "$PD/pin.keep" > "$PD/pin"
+        assert "after a browser restart the page is found by URL" "ps_ here | grep -q 'Pin-c' && ! grep -q '^id 1 1' $PD/pin"
+        sed "2s|.*|id 1 1|" "$PD/pin.keep" > "$PD/pin"
+        assert "after a restart without the page: fails" "! ps_ here >/dev/null"
+        assert "select of a missing tab fails"       "! ps_ select w$PW.t99 >/dev/null"
+        sed "1s|^[^\|]*|Vivaldi|" "$PD/pin.keep" > "$PD/pin"
+        assert "pin into another app is not used here" "! ps_ here >/dev/null"
+        ps_ select reset >/dev/null
+        assert "select reset clears the pin"         "[ ! -e $PD/pin ]"
+        osascript -e "tell application \"$PAPP\" to close window id $PWIN" >/dev/null 2>&1 || true
+        rm -rf "$PD"
     fi
 fi
 echo ""

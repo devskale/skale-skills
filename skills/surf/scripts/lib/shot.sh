@@ -42,7 +42,7 @@ exit(1)'
 
 cmd_shot() {
   local out="${1:-./surf-shot.png}" tgt W T bounds x1 y1 x2 y2 w h err rc cgid
-  tgt="$(get_target)"
+  tgt="$(get_target)" || exit 1
   if [ "$tgt" = "front" ]; then W=1; else W=$(echo "$tgt"|cut -d' ' -f1); T=$(echo "$tgt"|cut -d' ' -f2)
     osascript -e "tell application \"$APP\" to set active tab index of window $W to $T" >/dev/null 2>&1 || true
   fi
@@ -122,7 +122,7 @@ cmd_shot_el() {
 # elements repeat in each slice (a Chrome-agnostic limitation). Needs Screen Recording.
 cmd_shot_full() {
   local out="${1:-./surf-shot-full.png}" tgt W T
-  tgt="$(get_target)"
+  tgt="$(get_target)" || exit 1
   if [ "$tgt" != "front" ]; then W=$(echo "$tgt"|cut -d' ' -f1); T=$(echo "$tgt"|cut -d' ' -f2)
     osascript -e "tell application \"$APP\" to set active tab index of window $W to $T" >/dev/null 2>&1 || true
   else W=1; fi

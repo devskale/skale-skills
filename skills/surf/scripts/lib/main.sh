@@ -17,6 +17,11 @@ main() {
   fi
 
   local sub="${1-}"; [ "${1-}" ] && shift || true
+  # These poll or judge what they read, so a lost target would look like "not there (yet)".
+  case "$sub" in
+    wait|wait-url|wait-stable|assert|exists|visible|shot-el) get_target >/dev/null || exit 1 ;;
+  esac
+
   case "$sub" in
     tabs)   cmd_tabs "$@" ;;
     here)   cmd_here "$@" ;;

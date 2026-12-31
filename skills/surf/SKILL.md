@@ -5,7 +5,7 @@ description: Bash skill — drive the user's real, logged-in Chrome on macOS (Ap
 license: MIT
 compatibility: "macOS only (AppleScript into the user's real Chrome); requires the surf.sh script"
 metadata:
-  version: "1.7.1"
+  version: "1.8.0"
 ---
 
 # Surf — Drive Your Real Chrome (macOS AppleScript)
@@ -76,7 +76,7 @@ Real **session** on macOS → **surf** · Headless/CI/Linux/isolated → **rodne
 - **Tabs that lie about JS:** `x.com`, Chrome PWAs, and incognito windows fail `execute javascript` even when the toggle is ON — `surf doctor` probes `about:blank` for the true global state.
 - **`open` reuses tabs across ALL running Chromium instances** (exact URL, then same-origin path prefix) without stealing focus; `--new` forces navigation. Override via `SURF_APPS` / `SURF_APP`.
 - **Parallel agents: `--session <name>`** isolates the target pin (`~/.config/surf/target-<name>`) so concurrent sessions don't overwrite each other.
-- **`select` is drift-resilient** (re-resolves by URL if tab indices shift, logs on stderr).
+- **A pin follows one tab** by its browser id, through navigation and reordering. Tab closed → commands fail and touch nothing; go on with `surf new <url>`, `surf select wN.tN` or `surf select reset`.
 - **`wait-stable` needs foreground** (Chrome throttles background-tab timers). **`shot`** captures by CGWindowID (works behind overlapping windows; needs Screen Recording). **`press`** activates the window (needs Accessibility).
 - **Exit codes:** `0` ok · `1` error / assertion failed / timeout. Read/interact misses return `{ok:false}` with rc 0; `eval` returns one stringified value (`JSON.stringify(...)` for objects).
 

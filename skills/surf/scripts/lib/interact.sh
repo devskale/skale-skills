@@ -45,7 +45,7 @@ cmd_scroll() {
 cmd_press() {
   [ "${1-}" ] || die "press needs a key/chord (e.g. enter, tab, escape, a, cmd+a, shift+arrowright)"
   local input="$1" tgt W T key mods kl keycode="" ks="" modlist="" using="" m ma err
-  tgt="$(get_target)"; W=1
+  tgt="$(get_target)" || exit 1; W=1
   if [ "$tgt" != "front" ]; then W="$(echo "$tgt"|cut -d' ' -f1)"; T="$(echo "$tgt"|cut -d' ' -f2)"; fi
   osascript >/dev/null 2>&1 <<APPLESCRIPT
 tell application "$APP"

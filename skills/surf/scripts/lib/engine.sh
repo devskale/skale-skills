@@ -86,7 +86,7 @@ _run_js_raw() {
   local js="$1" tmp tgt W T
   tmp="$(mktemp "${TMPDIR:-/tmp}/surf-js.XXXXXX")"
   printf '%s' "$js" > "$tmp"
-  tgt="$(get_target)"
+  tgt="$(get_target)" || { rm -f "$tmp"; return 3; }   # 3 = pinned tab not available
   if [ "$tgt" = "front" ]; then
     osascript -l AppleScript <<APPLESCRIPT 2>&1
 tell application "$APP"
@@ -112,7 +112,7 @@ APPLESCRIPT
 #       so its result IS the global toggle state. Replaces the old O(N) up-to-10-tab scan.
 _explain_js_failure() {
   local tgt W mode probe
-  tgt="$(get_target)"
+  tgt="$(get_target)" || return 0
   W=1; [ "$tgt" != "front" ] && W="$(echo "$tgt" | cut -d' ' -f1)"
   # 1. Incognito window? (blocks JS regardless of the global toggle)
   mode="$(osascript -e "tell application \"$APP\" to get mode of window $W" 2>/dev/null || true)"
@@ -150,12 +150,14 @@ OSA
 # Public JS runner: one brief transient retry before classifying "turned off" failures
 # into an actionable message (cuts false negatives right after focus/tab switches).
 run_js() {
-  local out
-  out="$(_run_js_raw "$1" 2>/dev/null || true)"
+  local out rc=0
+  out="$(_run_js_raw "$1")" || rc=$?   # stderr stays visible: it only carries notes on the target
+  [ "$rc" -ne 3 ] || return 1
   case "$out" in
     *"Allow JavaScript from Apple Events"*|*"turned off"*)
       sleep 0.15
-      out="$(_run_js_raw "$1" 2>/dev/null || true)"
+      rc=0; out="$(_run_js_raw "$1")" || rc=$?
+      [ "$rc" -ne 3 ] || return 1
       case "$out" in
         *"Allow JavaScript from Apple Events"*|*"turned off"*) _explain_js_failure; return 1 ;;
       esac

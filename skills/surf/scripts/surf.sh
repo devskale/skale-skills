@@ -4,7 +4,7 @@
 # Sources lib/*.sh (engine, target, nav, read, wait, interact, assert, shot,
 # meta, help-overview, help-command, main), sets globals, and dispatches.
 set -euo pipefail
-VERSION="1.7.1"
+VERSION="1.8.0"
 SURF_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SKILL_ROOT="$(cd "$SURF_DIR/.." && pwd)"
 
@@ -23,7 +23,7 @@ done
 #                      "JavaScript-from-AppleScript off" failure into an actionable
 #                      message (run_js -> _run_js_raw -> _explain_js_failure).
 #   get_target         target.sh — resolve the pinned tab ("front" | "W T"),
-#                      verifying/re-pinning on drift; cached per-process.
+#                      by its tab id; fails when that tab is gone.
 #
 # $APP and $TARGET_FILE below are the SHARED CONFIG every command reads — set
 # once here, read-only thereafter. New commands should route through run_js /
@@ -58,8 +58,8 @@ fi
 # ("App|W T url", written by open's cross-instance reuse). Honor it — every op
 # of THIS invocation drives that browser — but only when that instance is
 # running (never launch a browser the user didn't open) and SURF_APP isn't
-# explicitly forcing a single app. A stale pin for a closed instance falls
-# back to the picked app; drift re-pinning then re-resolves by URL.
+# explicitly forcing a single app. A pin into a closed instance stays
+# and makes target commands fail: get_target never looks for it elsewhere.
 if [ -z "${SURF_APP:-}" ] && [ -f "$TARGET_FILE" ] && [ -s "$TARGET_FILE" ]; then
   _surf_pin_raw="$(cat "$TARGET_FILE" 2>/dev/null || true)"
   case "$_surf_pin_raw" in

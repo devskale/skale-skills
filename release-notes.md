@@ -1,5 +1,19 @@
 ## Unreleased
 
+### surf 1.8.0 — ein Pin folgt genau einem Tab und weicht nie auf einen anderen aus
+- Der Pin merkt sich die feste Tab-ID des Browsers. Er übersteht Seitenwechsel, Umsortieren und
+  Verschieben in ein anderes Fenster.
+- Ist der Tab geschlossen, bricht jeder Befehl mit klarer Meldung ab. Bisher las und bediente surf
+  still den Tab, der nachgerückt war, oder den aktiven Tab.
+- Der Pin bleibt dabei stehen, bis `surf new <url>`, `surf select wN.tN` oder `surf select reset` kommt.
+- Nach einem Browser-Neustart wird die Seite über die URL gefunden, wenn genau ein Tab sie zeigt.
+- `select` auf einen Tab, den es nicht gibt, ist ein Fehler. Ältere Pin-Dateien funktionieren weiter.
+- Tests: 19 Live-Prüfungen in einem eigenen Fenster.
+
+### surf 1.7.1 — `batch` nimmt JSON auch als Argument
+- `surf batch '[…]'` funktioniert; ohne Eingabe kommt die Hilfe statt eines stillen Wartens.
+- Die Suite öffnet nur eigene Tabs und schließt sie über ihre URL, nie über eine gemerkte Tab-Nummer.
+
 ### skillbert 0.6.0 — `cleanup` löscht nichts Fremdes mehr, Schalter wirken nachweislich
 - `cleanup --apply` entfernt nur noch wirklich leere Ordner; Ordner mit Dateien werden gemeldet.
   Wildcard-Filter und die Zähler von Gruppen mit `--uses N` bleiben erhalten.

@@ -82,9 +82,9 @@ RETURNS
   "target: none (...)" when blank and nothing is pinned.
 
 NOTES
-  Drift-resilient: stores W T URL, so if indices shift (reorder/close) the next
-  op re-resolves by URL and re-pins. A pinned tab navigated in place is followed
-  silently; a gone tab falls back to the active tab. Never deletes on uncertainty.
+  The pin follows one tab by its browser id: through navigation, reordering and
+  other windows. When that tab is closed, every target command fails and touches
+  nothing; the pin stays until surf new <url>, select wN.tN or select reset.
 
 EXAMPLE
   surf select w2.t5

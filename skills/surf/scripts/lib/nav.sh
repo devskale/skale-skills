@@ -43,7 +43,7 @@ APPLESCRIPT
 
 cmd_here() {
   local tgt W T
-  tgt="$(get_target)"
+  tgt="$(get_target)" || exit 1
   if _want_json "$@"; then
     if [ "$tgt" = "front" ]; then
       run_js 'JSON.stringify({url:location.href,title:document.title})'
@@ -89,7 +89,7 @@ cmd_open() {
     if [ -n "$hit" ]; then
       IFS=$'\t' read -r app W T <<<"$hit"
       _surf_attach_app "$app"
-      _surf_pin_target "$W" "$T" "$url"
+      _surf_pin_target "$W" "$T" || exit 1
       echo "reuse: w$W.t$T  $url"
       return 0
     fi
@@ -98,14 +98,14 @@ cmd_open() {
     if [ -n "$hit" ]; then
       IFS=$'\t' read -r app W T taburl <<<"$hit"
       _surf_attach_app "$app"
-      _surf_pin_target "$W" "$T" "$taburl"
+      _surf_pin_target "$W" "$T" || exit 1
       echo "reuse: w$W.t$T  $url  →  $taburl"
       return 0
     fi
   fi
 
   # No reusable tab: navigate the target tab (current behavior).
-  local tgt W T; tgt="$(get_target)"
+  local tgt W T; tgt="$(get_target)" || exit 1
   if [ "$tgt" = "front" ]; then
     osascript -e "tell application \"$APP\" to set URL of active tab of front window to $(as_str "$url")" >/dev/null && echo "ok: $url"
   else
@@ -131,15 +131,14 @@ end tell
 OSA
   osascript -e "tell application \"$APP\" to tell front window to make new tab with properties {URL:$(as_str "$u")}" >/dev/null && echo "new tab: $u"
   # Pin the new tab as the target: the caller almost always works on it next
-  # (here/text/eval read the pin, not the front tab). Best-effort — if the
-  # lookup fails, the previous target stays and the caller can select manually.
-  local W T NU
-  W=$(osascript -e "tell application \"$APP\" to get index of front window" 2>/dev/null) || return 0
-  T=$(osascript -e "tell application \"$APP\" to get active tab index of front window" 2>/dev/null) || return 0
-  NU=$(osascript -e "tell application \"$APP\" to get URL of active tab of front window" 2>/dev/null) || return 0
-  _surf_pin_target "$W" "$T" "$NU" 2>/dev/null || true
+  # (here/text/eval read the pin, not the front tab). A new tab that cannot be
+  # pinned is an error: the next command would run in the previous target.
+  local W T
+  W=$(osascript -e "tell application \"$APP\" to get index of front window") || die "new: tab opened, but not pinned — surf select it"
+  T=$(osascript -e "tell application \"$APP\" to get active tab index of front window") || die "new: tab opened, but not pinned — surf select it"
+  _surf_pin_target "$W" "$T" || exit 1
 }
-cmd_reload() { local tgt W T; tgt="$(get_target)"
+cmd_reload() { local tgt W T; tgt="$(get_target)" || exit 1
   if [ "$tgt" = "front" ]; then osascript -e "tell application \"$APP\" to reload active tab of front window" >/dev/null && echo "reloaded"
   else W=$(echo "$tgt"|cut -d' ' -f1); T=$(echo "$tgt"|cut -d' ' -f2); osascript -e "tell application \"$APP\" to reload tab $T of window $W" >/dev/null && echo "reloaded (w$W.t$T)"; fi
 }
@@ -151,19 +150,14 @@ cmd_close() {
   local tgt W T
   if [ $# -gt 0 ] && [[ "$1" =~ ^w([0-9]+)\.t([0-9]+)$ ]]; then
     W=${BASH_REMATCH[1]}; T=${BASH_REMATCH[2]}
-    osascript -e "tell application \"$APP\" to close tab $T of window $W" >/dev/null && echo "closed w$W.t$T"
-    # if this tab was the pin, drop the pin (pin may be app-prefixed: "App|W T url")
-    if [ -f "$TARGET_FILE" ]; then
-      local pin pW pT
-      pin="$(_target_raw)"
-      if [ "$pin" != "front" ]; then
-        read -r pW pT _ <<<"$pin"
-        [ "$pW.$pT" = "$W.$T" ] && rm -f "$TARGET_FILE"
-      fi
-    fi
+    # Is it the pinned tab? Asked before closing: indices shift afterwards.
+    tgt="$(get_target 2>/dev/null || true)"   # loud-ok: a lost pin only means "not this tab"
+    osascript -e "tell application \"$APP\" to close tab $T of window $W" >/dev/null || return 1
+    echo "closed w$W.t$T"
+    [ "$tgt" = "$W $T" ] && rm -f "$TARGET_FILE"
     return 0
   fi
-  tgt="$(get_target)"
+  tgt="$(get_target)" || exit 1
   if [ "$tgt" = "front" ]; then
     osascript -e "tell application \"$APP\" to close active tab of front window" >/dev/null && echo "closed active tab"
   else

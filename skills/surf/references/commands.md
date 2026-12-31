@@ -21,7 +21,9 @@ Complete reference for `surf`, the macOS AppleScript CLI for your real Google Ch
 | `surf select [wN.tN\|reset]` | pin a tab to operate it (even in the background, without focus); blank shows the current target |
 | `surf select reset` | back to active tab of front window |
 
-The target is stored in `~/.config/surf/target` as `App|W T URL` (v2; override with `SURF_TARGET_FILE`). The app prefix routes later commands to the instance the tab lives in (cross-instance attach via `open`/`find-tab`); surf promotes it at startup when that instance is running, else falls back to the picked app. Legacy `W T URL` lines (no `|`) mean "whatever app surf picked". The stored URL makes `select` **drift-resilient**: if window/tab indices shift (reorder/close), the next op verifies the URL and re-pins to the tab's new index (note on stderr); if the pinned tab navigated in place it follows the new URL silently; if the tab is gone it falls back to the active tab. List refs with `surf tabs`.
+The pin follows **one tab** by the browser's own tab id: it survives navigation, reordering and moving to another window. When that tab was closed, or its browser quit, **every target command fails and does nothing** — it never falls back to another tab. The pin stays until you run `surf new <url>`, `surf select wN.tN` or `surf select reset`. After a browser restart (new ids) the page is found again by URL if exactly one tab shows it (note on stderr).
+
+Stored in `~/.config/surf/target` (override with `SURF_TARGET_FILE`): line 1 `App|W T URL`, line 2 `id <tab id> <browser pid>`. The app prefix routes later commands to the instance the tab lives in (cross-instance attach via `open`/`find-tab`). List refs with `surf tabs`.
 
 ## Navigation & tabs
 
