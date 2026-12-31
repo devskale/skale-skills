@@ -55,16 +55,20 @@ for f in references/structure.md references/tts-models.md references/hn.md; do
 done
 echo ""
 
-# ── 5. Launcher flags ─────────────────────────────────────────────────
-echo "[5] Launcher flags..."
-assert "--selfcheck works" "bash tts-prep --selfcheck 2>&1 | grep -q 'tts-prep v'"
-assert "--help works" "bash tts-prep --help 2>&1 | grep -q 'tts-prep'"
-assert "--update works" "bash tts-prep --update 2>&1 | grep -q 'Updated'"
-echo ""
-
-# ── 6. Symlink target ─────────────────────────────────────────────────
-echo "[6] Launcher resolves enclosing git root..."
-assert "GIT_ROOT uses .git" "grep -q 'GIT_ROOT/.git' tts-prep"
+# ── 5. No pretend command ─────────────────────────────────────────────
+# 0.1.0 shipped a `tts-prep` command that printed a hint and exited 0, whatever
+# it was asked to do. The skill is instructions; it may only name real commands.
+echo "[5] Only real commands..."
+assert "no tts-prep executable" "[ ! -e tts-prep ]"
+assert "docs do not call tts-prep" "! grep -rnE '(^|\| *)tts-prep +(-|\")' SKILL.md references"
+SPEAK="$HOME/code/sttts/bin/speak.sh"
+if [ -f "$SPEAK" ]; then
+    for opt in $(grep -oE 'speak\.sh [^<`#]*' SKILL.md | grep -oE ' -[a-z]' | sort -u); do
+        assert "speak.sh knows $opt" "grep -qE '^ *${opt#-}\)' '$SPEAK'"
+    done
+else
+    WARN=$((WARN + 1)); echo "  WARN: speak.sh not on this machine"
+fi
 echo ""
 
 echo ""

@@ -1,45 +1,30 @@
 ---
 name: tts-prep
 metadata:
-  version: "0.1.0"
-description: "Read Hacker News or research a heavy topic (web + YouTube), structure it for TTS, and speak it via hab/tu models. Use when you want news or a deep-dive read aloud — no regex, no hardcoded clustering, the LLM does all ordering and writing."
+  version: "0.2.0"
+description: "Turn Hacker News, an article or a researched topic (web + YouTube) into a script written for the ear and speak it with the local TTS rig. Use when the user wants news or a deep-dive read aloud, or a text prepared for text-to-speech."
 ---
 
-# TTS Prep — News & Deep-Dive für TTS aufbereiten und sprechen
+# TTS Prep — Texte fürs Ohr schreiben und vorlesen
 
-Liest Hacker News oder recherchiert ein schweres Thema (Web + YouTube), strukturiert den Inhalt textuell für Text-to-Speech und spricht es über `~/code/sttts/bin/speak.sh` (hab@ Qwen3-TTS live-streaming oder tu@ Voxtral gepuffert).
+Reine Anleitung: Es gibt **keinen Befehl `tts-prep`**. Du liest, ordnest und schreibst selbst (kein Regex, kein Clustering), gesprochen wird mit `~/code/sttts/bin/speak.sh`.
 
-**Alles macht das LLM.** Kein Regex, kein Clustering, kein hardcoded Sortieren. Das LLM entscheidet, was wichtig ist, wie es ordnet und wie es den Text schreibt.
+## Ablauf
 
-## Quick Start
-
-```bash
-# 1) HN Daily lesen, ordnen, vorlesen (Deutsch, hab, live)
-fetch-url "https://news.ycombinator.com/" | tts-prep --lang de --speak
-
-# 2) Nur Text erzeugen (Review), nicht sprechen
-fetch-url "https://news.ycombinator.com/" | tts-prep --lang de
-
-# 3) Schweres Thema recherchieren + aufbereiten + sprechen
-tts-prep --topic "Relativitätstheorie" --lang de --speak --length lang
-```
-
-## Workflow
-
-1. **Quelle holen** — `fetch-url "https://news.ycombinator.com/"` für HN, oder `web-search "<thema>"` + `youtube "<thema>"` für Recherche.
-2. **LLM liest und ordnet** — Das LLM bekommt den Rohtext, entscheidet welche Stories/Themen relevant sind, gruppiert sie thematisch und schreibt eine Einleitung.
-3. **TTS-freundlich trimmen** — Das LLM schreibt den Text nach den Regeln in [references/tts-friendly.md](references/tts-friendly.md): kurze Sätze (~20 Wörter), Zahlen/Symbole ausgeschrieben, Zeichensetzung steuert Pausen, keine URLs/Emojis/Sonderzeichen, Namen und Akronyme lautschriftlich geklärt.
-4. **Struktur wählen** — `--length kurz` (1–2 Min), `mittel` (3–5 Min), `lang` (8–12 Min), oder `serie` (mehrere Teile, jeder einzeln speakbar).
-5. **TTS** -- `speak.sh` mit `hab@qwen3-tts-customvoice` (live, ~0.1s First-Byte) oder `tu@voxtral-4b-tts` (gepuffert, 9 Sprachen).
-
-## Befehle
-
-| Befehl | Was |
-|--------|-----|
-| `tts-prep --lang de --speak` | HN Daily auf Deutsch vorlesen |
-| `tts-prep --lang en --speak --voice dylan` | HN Daily auf Englisch |
-| `tts-prep --topic "Relativitätstheorie" --length lang --speak` | Thema recherchieren, lang aufbereiten, sprechen |
-| `tts-prep --topic "KI" --length serie --speak` | Serie: mehrere Teile, jeder einzeln speakbar |
+1. **Quelle holen**
+   ```bash
+   fetch-url "https://news.ycombinator.com/"      # News
+   web-search "<thema>"; youtube "<thema>"        # Recherche, Quellen dann mit fetch-url / vtd lesen
+   ```
+2. **Ordnen** — entscheide, was wichtig ist, und gruppiere nach Themen. HN: [references/hn.md](references/hn.md).
+3. **Schreiben** — Regeln in [references/tts-friendly.md](references/tts-friendly.md) (kurze Sätze, Zahlen ausgeschrieben, keine URLs), Aufbau in [references/structure.md](references/structure.md). Länge: kurz 1–2 Min, mittel 3–5 Min (Standard), lang 8–12 Min, Serie = mehrere Teile, jeder für sich verständlich. Rechne mit rund 130 Wörtern pro Minute.
+4. **Speichern und zeigen** — Text in eine Datei schreiben, z. B. `hn-2026-01-31.txt`.
+5. **Sprechen**, wenn gewünscht:
+   ```bash
+   ~/code/sttts/bin/speak.sh -s -l German < text.txt              # live, Stimme sohee
+   ~/code/sttts/bin/speak.sh -s -l English -v dylan < text.txt    # Englisch
+   ~/code/sttts/bin/speak.sh -l German -o folge1.wav < text.txt   # nur Datei
+   ```
 
 ## Modelle & Stimmen
 
@@ -47,11 +32,11 @@ tts-prep --topic "Relativitätstheorie" --lang de --speak --length lang
 - **tu@voxtral-4b-tts**: de_female, de_male (+ 18 weitere, 9 Sprachen). Gepuffert, braucht Token.
 - **edge-tts** (lokal, kein Token): de-DE-TanjaNeural, de-DE-ChristophNeural + hunderte mehr. Gepuffert (MP3), `--rate +20%` für Tempo.
 
-Sprache explizit setzen (`--lang de` / `--lang en`), sonst rät Qwen3-TTS (Auto) und liegt bei gemischtem Text daneben.
+Sprache explizit setzen (`-l German` / `-l English`), sonst rät Qwen3-TTS (Auto) und liegt bei gemischtem Text daneben.
 
 ## Gotchas
 
-- Kein Regex, kein Clustering im Skill — das LLM übernimmt Ordnung und Struktur.
+- `speak.sh` fehlt auf dem Rechner? Text abliefern und das sagen, nicht so tun, als wäre gesprochen worden.
 - `kokoro` ist tot (TU, abgeschaltet 2026-11-24). TU-Default ist jetzt `voxtral-4b-tts`.
 - Stimmen live prüfen: `GET https://uniinfer.skale.dev/v1/audio/voices`.
 

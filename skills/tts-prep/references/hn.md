@@ -12,8 +12,4 @@ Was das LLM mit dem Rohtext macht:
 
 Kein Regex, kein Clustering, kein hardcoded Sortieren. Das LLM entscheidet alles.
 
-Beispiel-Aufruf:
-
-```bash
-fetch-url "https://news.ycombinator.com/" | tts-prep --lang de --length mittel --speak
-```
+Kommentare lohnen sich nur bei den ausgewählten Themen: `fetch-url "https://news.ycombinator.com/item?id=<id>"`.
