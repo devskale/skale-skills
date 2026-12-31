@@ -3,9 +3,9 @@ name: pdf2mark
 description: Bash skill — run `pdf2mark <file.pdf>` in your shell (not an MCP tool). Convert PDFs to clean Markdown — local extraction, cloud-OCR fallback for scans. Use when the user wants a PDF as Markdown.
 license: MIT
 disable-model-invocation: true
-compatibility: "Python 3.9+ (pdfplumber, local); llamaparse fallback needs network + token"
+compatibility: "Python 3.9+ (lightweight pdfplumber locally, zero local OCR); remote llamaparse OCR fallback needs network + token"
 metadata:
-  version: "1.7.0"
+  version: "1.8.0"
 ---
 
 # Skill: pdf2mark
@@ -14,7 +14,7 @@ metadata:
 pdf2mark document.pdf          # That's it.
 ```
 
-Converts PDFs to Markdown. The default auto-selects the converter: **pdfplumber** (local, free) first; for scans (no text layer) it **falls back to llamaparse** (cloud OCR — the document is uploaded to LlamaCloud, US). Token comes from `credgoo FETCH_URL_BEARER` (same credential as the fetch-url `api` tool).
+Converts PDFs to Markdown. **Light work local, OCR remote:** `auto` (default) converts text layers locally with **`pdfplumber`** — headings, tables, two-column pages, joined paragraphs (no ML/OCR runtime, offline, zero upload, no 10 MB cap); for scans (no text layer) it **falls back to remote `llamaparse` OCR** (`credgoo FETCH_URL_BEARER`). Use `--method local` to forbid any upload.
 
 **Default output:** `md/<name>.pdf.md` next to the PDF — `pdf2mark abd.pdf` writes `./md/abd.pdf.md` (the `md/` dir is created).
 
@@ -28,11 +28,12 @@ Converts PDFs to Markdown. The default auto-selects the converter: **pdfplumber*
 ## Usage
 
 ```bash
-pdf2mark document.pdf            # → ./md/document.pdf.md (default: file next to the PDF)
-pdf2mark scan.pdf --method llamaparse    # force cloud OCR (scans, tables, multi-column)
-pdf2mark doc.pdf --out doc.md            # explicit output file
-pdf2mark doc.pdf --stdout                # markdown to stdout instead of a file
-pdf2mark doc.pdf --force                 # bypass cache — re-upload and re-convert
+pdf2mark document.pdf            # → ./md/document.pdf.md (local, offline)
+pdf2mark document.pdf --method local      # strictly local (never uploads, never OCRs)
+pdf2mark scan.pdf --method llamaparse     # remote cloud OCR (scans; tables or formulas the local run got wrong)
+pdf2mark doc.pdf --out doc.md             # explicit output file
+pdf2mark doc.pdf --stdout                 # markdown to stdout instead of a file
+pdf2mark doc.pdf --force                  # bypass cache — re-convert
 ```
 
 ## Cache (instant second read)

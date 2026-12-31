@@ -1,7 +1,7 @@
 [project]
 name = "pdf2mark-skill"
-version = "1.7.0"
-description = "Convert PDFs to Markdown via the skale pdf API (pdfplumber local, llamaparse for scans)"
+version = "1.8.0"
+description = "Convert PDFs to Markdown — lightweight local extraction with headings and tables (pdfplumber), remote OCR fallback (llamaparse) for scans"
 readme = "SKILL.md"
 requires-python = ">=3.9"
 license = {text = "MIT"}
@@ -10,6 +10,7 @@ authors = [
 ]
 dependencies = [
     "requests>=2.31.0",
+    "pdfplumber>=0.11.8",
     "credgoo",
 ]
 

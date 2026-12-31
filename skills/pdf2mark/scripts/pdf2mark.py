@@ -1,5 +1,7 @@
-# pdf2md.py - Convert PDFs to Markdown via the skale pdf API.
-# pdfplumber (local, text-layer) by default; llamaparse (cloud OCR) for scans.
+# pdf2mark.py - Convert PDFs to Markdown.
+# Lightweight local extraction by default (pdfplumber: headings, tables,
+# columns; no ML, no OCR — see local_convert.py); remote API (pdfplumber / llamaparse cloud OCR) for scans or
+# explicit remote flags.
 import argparse
 import hashlib
 import json
@@ -8,13 +10,21 @@ import sys
 import threading
 import time
 from contextlib import contextmanager
-from typing import Any, Optional
+from typing import Any, Dict, Optional, Tuple
 
 import requests
+
+# Graceful fallback keeps bare `python3` unit tests runnable without the venv.
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+try:
+    import local_convert
+except ImportError:
+    local_convert = None  # type: ignore
 
 API_URL = os.environ.get("PDF2MD_URL", "https://amd.skale.dev/api/pdf/to_md")
 API_BASE = API_URL.rsplit("/pdf/", 1)[0]
 MAX_BYTES = 10 * 1024 * 1024
+LOCAL_CONVERTER = "local/pdfplumber-1"  # bump when local_convert.py changes its output
 AUTO_FALLBACK_CHARS = 20  # less than this from pdfplumber -> scan, go llamaparse
 # Marker for "the markdown exists but was deliberately not downloaded" (--share).
 # main() must not read this as an empty conversion result.
@@ -308,6 +318,86 @@ def heartbeat(label: str, enabled: bool, interval: int = 30, hint: str = ""):
             thread.join(timeout=0.5)  # no garbled last line on exit
 
 
+def _sha256_file(path: str) -> str:
+    """Compute SHA-256 hex digest of a file in 1 MiB chunks."""
+    h = hashlib.sha256()
+    with open(path, "rb") as fh:
+        for chunk in iter(lambda: fh.read(1024 * 1024), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+class LocalConvertError(Exception):
+    """Raised when local extraction cannot read/convert a file."""
+
+
+def _should_use_local(args: argparse.Namespace) -> bool:
+    """Decide whether to run lightweight local extraction first.
+
+    Structure over heuristic:
+      - Explicit --method local → always local (text layer only, never OCR).
+      - Explicit remote flags (--method pdfplumber|llamaparse, --share, --no-wait)
+        or explicit PDF2MD_URL env override → remote API.
+      - Default (--method auto) → local first when pdfplumber is installed.
+    """
+    if args.method == "local":
+        return True
+    if args.method in ("pdfplumber", "llamaparse"):
+        return False
+    if getattr(args, "share", False) or getattr(args, "no_wait", False):
+        return False
+    if os.environ.get("PDF2MD_URL", "").strip():
+        return False
+    return local_convert is not None
+
+
+def convert_local(
+    path: str,
+    verbose: bool = False,
+    force: bool = False,
+) -> Tuple[str, Dict[str, Any]]:
+    """Convert locally via pdfplumber (text layer only, zero OCR, zero upload)."""
+    if local_convert is None:
+        raise LocalConvertError(
+            "pdfplumber is not installed in this Python environment — run pdf2mark --update"
+        )
+    try:
+        size = os.path.getsize(path)
+    except OSError as e:
+        sys.exit(f"error: cannot read {path}: {e}")
+    if size == 0:
+        sys.exit(f"error: {path} is empty")
+
+    digest = _sha256_file(path)
+    if not force:
+        cached = _cache_load(digest, "local", "")
+        # results of an older converter are worse, not just older
+        if cached and cached[1].get("converter") == LOCAL_CONVERTER:
+            md, meta = cached
+            age_min = int((time.time() - meta.get("ts", 0)) / 60)
+            if verbose:
+                print(f"pdf2md: cache hit (local, {age_min}m old)", file=sys.stderr)
+            return md, {
+                "pages": meta.get("pages"),
+                "chars": meta.get("chars"),
+                "converter": f"cache/{meta.get('converter') or LOCAL_CONVERTER}",
+            }
+
+    try:
+        markdown, pages = local_convert.convert(path)
+    except Exception as e:
+        raise LocalConvertError(f"local PDF parse failed: {e}") from e
+
+    result: Dict[str, Any] = {
+        "pages": pages,
+        "chars": len(markdown),
+        "converter": LOCAL_CONVERTER,
+    }
+    if len(markdown.strip()) >= AUTO_FALLBACK_CHARS:
+        _cache_store(digest, "local", "", markdown, result)
+    return markdown, result
+
+
 def convert(path: str, method: str, tier: str, language: str, bearer: str,
             timeout: int, verbose: bool = False, no_wait: bool = False,
             share: bool = False, force: bool = False):
@@ -456,18 +546,19 @@ def convert_or_exit(args, method: str, bearer: str, timeout: int):
 def main():
     parser = argparse.ArgumentParser(
         prog="pdf2md",
-        description="Convert a PDF to Markdown via the skale pdf API.",
+        description="Convert a PDF to Markdown — local conversion (pdfplumber), remote OCR only for scans.",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog=("examples:\n"
                 "  pdf2md document.pdf\n"
+                "  pdf2md document.pdf --method local\n"
                 "  pdf2md scan.pdf --method llamaparse\n"
                 "  pdf2md doc.pdf --out doc.md\n"
                 "  pdf2md scan.pdf --method llamaparse --tier agentic"),
     )
     parser.add_argument("pdf", help="path to the PDF file")
-    parser.add_argument("--method", choices=["auto", "pdfplumber", "llamaparse"],
+    parser.add_argument("--method", choices=["auto", "local", "pdfplumber", "llamaparse"],
                         default="auto",
-                        help="auto (default): pdfplumber, llamaparse fallback for scans")
+                        help="auto (default): local pdfplumber first, remote llamaparse OCR fallback for scans")
     parser.add_argument("--tier", default="fast",
                         choices=["fast", "cost_effective", "agentic", "agentic_plus"],
                         help="llamaparse tier (default: fast)")
@@ -487,7 +578,7 @@ def main():
                         "the URL instead of the full text")
     parser.add_argument("--force", action="store_true",
                         help="bypass the result cache and the job registry — always "
-                             "re-upload and re-convert")
+                             "re-convert")
     parser.add_argument("--verbose", "-v", action="store_true", help="stats to stderr")
     args = parser.parse_args()
 
@@ -495,34 +586,68 @@ def main():
     if not os.path.isfile(args.pdf):
         sys.exit(f"error: file not found: {args.pdf}")
 
-    bearer = resolve_bearer()
-    method = args.method
-    if method == "auto":
-        method = "pdfplumber"
-        if args.verbose:
-            print("pdf2md: auto -> pdfplumber", file=sys.stderr)
-    timeout = args.timeout or DEFAULT_TIMEOUTS[method]
+    markdown = ""
+    result: Dict[str, Any] = {}
+    local_done = False
+    local_scan_detected = False
 
-    try:
-        markdown, result = convert_or_exit(args, method, bearer, timeout)
-    except ApiError as e:
-        # auto: a scan (422 no text) falls back to llamaparse below
-        if not (args.method == "auto" and method == "pdfplumber" and e.status == 422):
-            sys.exit(f"error: {e}")
-        markdown, result = "", {"pages": None}
-
-    if (method == "pdfplumber" and args.method == "auto"
-            and markdown != SHARE_SKIPPED_DOWNLOAD
-            and len(markdown.strip()) < AUTO_FALLBACK_CHARS):
+    # ── Local-first path (pdfplumber: zero OCR, zero upload, zero token) ──
+    if _should_use_local(args):
         if args.verbose:
-            print(f"pdf2md: pdfplumber got {len(markdown.strip())} chars -> scan? falling back to llamaparse",
-                  file=sys.stderr)
-        method = "llamaparse"
+            print("pdf2md: trying local extraction (pdfplumber)", file=sys.stderr)
+        try:
+            markdown, result = convert_local(args.pdf, verbose=args.verbose, force=args.force)
+            if len(markdown.strip()) >= AUTO_FALLBACK_CHARS:
+                local_done = True
+            else:
+                local_scan_detected = True
+                if args.method == "local":
+                    sys.exit(
+                        f"error: local extraction got {len(markdown.strip())} chars "
+                        f"(scanned PDF without text layer) — retry with --method llamaparse"
+                    )
+                if args.verbose:
+                    print(
+                        f"pdf2md: local got {len(markdown.strip())} chars -> scan? "
+                        f"falling back to llamaparse",
+                        file=sys.stderr,
+                    )
+        except LocalConvertError as e:
+            if args.method == "local":
+                sys.exit(f"error: {e}")
+            if args.verbose:
+                print(f"pdf2md: {e} — falling back to remote API", file=sys.stderr)
+
+    # ── Remote API path (explicit remote flags, scan OCR, or local parse failure) ──
+    if not local_done:
+        bearer = resolve_bearer()
+        method = args.method
+        if method == "auto":
+            method = "llamaparse" if local_scan_detected else "pdfplumber"
+            if args.verbose:
+                print(f"pdf2md: auto -> {method}", file=sys.stderr)
         timeout = args.timeout or DEFAULT_TIMEOUTS[method]
+
         try:
             markdown, result = convert_or_exit(args, method, bearer, timeout)
         except ApiError as e:
-            sys.exit(f"error: {e}")
+            # auto: a scan (422 no text) falls back to llamaparse below
+            if not (args.method == "auto" and method == "pdfplumber" and e.status == 422):
+                sys.exit(f"error: {e}")
+            markdown, result = "", {"pages": None}
+
+        if (method == "pdfplumber" and args.method == "auto"
+                and markdown != SHARE_SKIPPED_DOWNLOAD
+                and len(markdown.strip()) < AUTO_FALLBACK_CHARS):
+            if args.verbose:
+                print(f"pdf2md: pdfplumber got {len(markdown.strip())} chars -> scan? falling back to llamaparse",
+                      file=sys.stderr)
+            method = "llamaparse"
+            timeout = args.timeout or DEFAULT_TIMEOUTS[method]
+            try:
+                markdown, result = convert_or_exit(args, method, bearer, timeout)
+            except ApiError as e:
+                sys.exit(f"error: {e}")
 
     if args.share and result.get("markdown_url"):
         print(result["markdown_url"])

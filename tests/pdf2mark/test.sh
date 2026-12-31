@@ -36,8 +36,9 @@ echo "-------------"
 [ -f "$SKILL/pyproject.toml" ] && ok || bad "pyproject.toml missing"
 [ -f "$PY" ] && ok || bad "scripts/pdf2mark.py missing"
 [ -x "$SCRIPT" ] && ok || bad "launcher not executable"
-grep -q 'GIT_ROOT=' "$SCRIPT" && ok || bad "launcher must resolve enclosing git root (GIT_ROOT)"
-grep -q 'GIT_ROOT/.git' "$SCRIPT" && ok || bad "auto-update guard must use GIT_ROOT/.git"
+grep -q 'scripts/lib/launcher\.sh' "$SCRIPT" && ok || bad "launcher must source scripts/lib/launcher.sh"
+grep -q 'GIT_ROOT=' scripts/lib/launcher.sh && ok || bad "launcher.sh must resolve enclosing git root (GIT_ROOT)"
+grep -q 'GIT_ROOT/.git' scripts/lib/launcher.sh && ok || bad "auto-update guard must use GIT_ROOT/.git"
 
 # frontmatter: name + version, version aligned with pyproject
 head -1 "$SKILL/SKILL.md" | grep -q '^---$' && ok || bad "SKILL.md missing frontmatter"
@@ -140,9 +141,26 @@ if [ "$TOKEN" = no ] && [ -x "$HOME/.cache/skale-skills/pdf2mark/bin/python" ]; 
     fi
 fi
 
-# live smoke: text-layer PDF via pdfplumber (no cloud OCR cost)
+# live smoke: text-layer PDF via local pdfplumber (offline, zero token, zero OCR)
 FIXTXT=/tmp/pdf2mark-fixture.txt
 FIXPDF=/tmp/pdf2mark-fixture.pdf
+make_fixture "$FIXPDF"
+if [ -s "$FIXPDF" ]; then
+    LOC_DIR=$(mktemp -d)
+    PDF2MD_CACHE="$LOC_DIR/cache" PDF2MD_BEARER="" FETCH_URL_BEARER="" \
+        "$SCRIPT" "$FIXPDF" --method local --stdout >"$LOC_DIR/out.md" 2>"$LOC_DIR/err.log"
+    [ $? -eq 0 ] && grep -q "Funktionstest" "$LOC_DIR/out.md" && ok \
+        || bad "offline --method local failed (stderr: $(head -2 "$LOC_DIR/err.log"))"
+    PDF2MD_CACHE="$LOC_DIR/cache" PDF2MD_BEARER="" FETCH_URL_BEARER="" \
+        "$SCRIPT" "$FIXPDF" --out "$LOC_DIR/auto.md" -v >"$LOC_DIR/auto.err" 2>&1
+    [ $? -eq 0 ] && grep -q "Funktionstest" "$LOC_DIR/auto.md" && grep -q "local" "$LOC_DIR/auto.err" && ok \
+        || bad "auto local-first failed without token (stderr: $(head -3 "$LOC_DIR/auto.err"))"
+    rm -rf "$LOC_DIR"
+else
+    warn "offline local pdfplumber smoke skipped (cannot build PDF fixture)"
+fi
+
+# live smoke: text-layer PDF via API (no cloud OCR cost)
 if [ "$TOKEN" = no ]; then
     warn "live conversion skipped (no token: PDF2MD_BEARER/FETCH_URL_BEARER/credgoo)"
 else
@@ -289,7 +307,8 @@ fi
 # SSE unit tests (no network): _sse_wait contract — every failure mode
 # returns None so polling takes over; SSE never breaks a conversion.
 if command -v python3 &>/dev/null && [ -f "tests/pdf2mark/test_unit.py" ]; then
-    if OUT=$(python3 "tests/pdf2mark/test_unit.py" 2>&1); then
+    # the skill's own environment: the converter tests need pdfplumber
+    if OUT=$(UV_PROJECT_ENVIRONMENT="${UV_PROJECT_ENVIRONMENT:-$HOME/.cache/skale-skills/pdf2mark}" uv run -q --project skills/pdf2mark python "tests/pdf2mark/test_unit.py" 2>&1); then
         check "sse unit tests (FAIL=0)" 0 true
     else
         check "sse unit tests" 1 false

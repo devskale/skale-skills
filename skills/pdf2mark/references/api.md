@@ -6,7 +6,7 @@ Loaded on demand — SKILL.md keeps only the 90% path.
 
 | Option | Description |
 |--------|-------------|
-| `--method` | `auto` (default), `pdfplumber` (local, text-layer PDFs), `llamaparse` (cloud OCR — **the document is uploaded to LlamaCloud, US**) |
+| `--method` | `auto` (default: local `pdfplumber` first: headings, tables, columns, remote `llamaparse` OCR fallback for scans), `local` (offline `pdfplumber`, text layer only, zero local OCR, never uploads, no 10 MB cap), `pdfplumber` (remote API text-layer), `llamaparse` (remote cloud OCR — **document is uploaded to LlamaCloud, US**) |
 | `--tier` | llamaparse tier: `fast` (default), `cost_effective`, `agentic`, `agentic_plus` — higher tiers cost more credits |
 | `--language` | OCR language hint, default `de` |
 | `--out FILE` | write markdown to FILE (default: `md/<name>.pdf.md` next to the PDF) |
