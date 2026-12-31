@@ -385,8 +385,9 @@ mkdir -p "$SL/archive/skills" "$SL/archive/scripts/lib"; cp -r "$SL/nogit/skillb
 echo "  [14] launcher"
 assert "launcher exists + executable"   "[ -x '$L' ]"
 assert "launcher parses (bash -n)"      "bash -n '$L'"
-assert "launcher resolves symlinks"     "HOME='$FIX' '$LB' --selfcheck | grep -qF 'dir:  $SL/clone/skills/skillbert'"
-assert "launcher version = SKILL.md"    "HOME='$FIX' '$LB' --selfcheck | grep -qF \"skillbert v$(grep -m1 'version:' skills/skillbert/SKILL.md | grep -oE '[0-9][0-9.]*')\""
+CHECK_OUT="$(HOME="$FIX" "$LB" --selfcheck 2>&1)"   # captured: grep -q on a live pipe + pipefail = SIGPIPE, flaky
+assert "launcher resolves symlinks"     "echo \"\$CHECK_OUT\" | grep -qF 'dir:  $SL/clone/skills/skillbert'"
+assert "launcher version = SKILL.md"    "echo \"\$CHECK_OUT\" | grep -qF \"skillbert v$(grep -m1 'version:' skills/skillbert/SKILL.md | grep -oE '[0-9][0-9.]*')\""
 OUT="$(HOME="$FIX" "$LB" --help 2>&1)"; rc=$?
 assert "--help shows the usage and exits 0" "[ \$rc -eq 0 ] && echo \"\$OUT\" | grep -q 'install <owner/repo>'"
 assert "runs from a foreign cwd that has a pyproject.toml" "( cd '$SL/foreign' && HOME='$FIX' '$LB' list | grep -q alpha )"
@@ -405,7 +406,7 @@ OUT="$(HOME="$FIX" "$SL/archive/skills/skillbert/skillbert" --update 2>&1)"; rc=
 assert "archive without .git: honest refusal, no stamp" "[ \$rc -eq 1 ] && echo \"\$OUT\" | grep -q 'not a git checkout' && [ ! -f '$SL/archive/skills/skillbert/.last-update' ]"
 OUT="$(HOME="$FIX" "$SL/nogit/skillbert/skillbert" list 2>&1)"; rc=$?
 assert "a copied skill still runs, without launcher noise" "[ \$rc -eq 0 ] && echo \"\$OUT\" | grep -q alpha && ! echo \"\$OUT\" | grep -qE 'launcher|No such file'"
-OUT="$(HOME="$FIX" "$SL/nogit/skillbert/skillbert" --selfcheck 2>&1)"; rc=$?   # captured: grep -q on a live pipe + pipefail = SIGPIPE
+OUT="$(HOME="$FIX" "$SL/nogit/skillbert/skillbert" --selfcheck 2>&1)"; rc=$?
 assert "a copied skill answers --selfcheck" "[ \$rc -eq 0 ] && echo \"\$OUT\" | grep -qE 'skillbert v[0-9]'"
 # auto-update: a failing pull warns once, then backs off; the opt-out keeps it silent
 rm -f "$SL/clone/skills/skillbert/".last-update*
