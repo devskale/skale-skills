@@ -42,11 +42,7 @@ echo   Created launcher: %LAUNCHER% -^> %SKILL_DIR%\scripts\search.py
 
 :: ── 3b. Create bash launcher (for git-bash users) ──
 set "BASH_LAUNCHER=%BIN_DIR%\web-search"
-copy /y "%SKILL_DIR%\search" "%BASH_LAUNCHER%" >nul
-chmod +x "%BASH_LAUNCHER%" 2>nul
-if errorlevel 1 (
-    echo   ! Could not set execute bit. For bash: chmod +x "%BASH_LAUNCHER%"
-)
+powershell -NoProfile -Command "$q=[char]34; $n=[char]10; $d=$env:SKILL_DIR.Replace('\','/'); [IO.File]::WriteAllText($env:BASH_LAUNCHER, '#'+[char]33+'/usr/bin/env bash'+$n+'exec bash '+$q+$d+'/search'+$q+' '+$q+'$@'+$q+$n)"
 if exist "%BASH_LAUNCHER%" (
     echo   Created bash launcher: %BASH_LAUNCHER%
 ) else (
@@ -55,7 +51,7 @@ if exist "%BASH_LAUNCHER%" (
 
 :: ── 4. Verify installation ──
 echo   Verifying...
-"%LAUNCHER%" "test" -v >nul 2>&1
+call "%LAUNCHER%" --help >nul 2>&1
 if not errorlevel 1 (
     echo   + web-search works
 ) else (
@@ -75,4 +71,4 @@ echo   web-search "cats" --categories images # Image search
 echo   web-search "news" --categories news    # News search
 echo   web-search "query" -v                 # Verbose (show backend)
 echo.
-echo Works out-of-the-box with public SearXNG instances.
+echo Needs one configured backend, e.g. EXA_API_KEY or SEARXNG_URL (see SKILL.md).

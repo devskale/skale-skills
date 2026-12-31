@@ -37,16 +37,30 @@ web-search "npm install fails" --exclude quora,reddit
 
 ## Query Building Rules
 
-The Duck API backend transforms flags into search operators:
+Brave gets the flags as search operators in the query:
 
-| Input | Query Sent to API |
-|-------|-------------------|
-| `--site github.com rust` | `site:github.com rust` |
-| `--filetype pdf report` | `filetype:pdf report` |
+| Input | Query sent |
+|-------|------------|
+| `--site github.com rust` | `rust site:github.com` |
+| `--filetype pdf report` | `report filetype:pdf` |
 | `--exclude youtube python` | `python -youtube` |
 | `--exact "to be or not to be"` | `"to be or not to be"` |
 
-**Note:** These operators only work with the Duck API backend (requires `WEB_SEARCH_BEARER`). The SearXNG backend ignores `--site`, `--filetype`, `--exclude`, `--exact`, `--inurl`, and `--timelimit`.
+What each backend can apply. Anything it cannot is named on stderr:
+
+| Option | Exa | Brave | Tavily | Duck | SearXNG |
+|--------|-----|-------|--------|------|---------|
+| `--site`, `--exclude`, `--exact` | yes | yes | yes | yes (not news) | no |
+| `--filetype`, `--inurl` | no | yes | no | yes (not news) | no |
+| `--time-range`, `--timelimit` | yes | yes | yes | yes | yes |
+| `--region` | yes | yes | no | yes | yes |
+| `--language` | no | yes | no | no | yes |
+| `--page` | first 100 results | 10 pages | first 20 results | yes | yes |
+| `--max` up to | 100 | 20 (news/videos 50, images 100) | 20 | server | one page |
+
+Exa and Tavily have no paging either: page N costs N requests, and a hit
+can still repeat now and then because their ranking varies between requests. They have no "-term" operator: excluded words are filtered out of the results here, so
+fewer than `--max` can remain.
 
 ## Options Reference
 
@@ -59,7 +73,7 @@ The Duck API backend transforms flags into search operators:
 | `--json` | off | Output as JSON |
 | `-v, --verbose` | off | Show backend name (printed to stderr) |
 
-### Duck API Filters (requires `WEB_SEARCH_BEARER`)
+### Filters
 
 | Option | Default | Description |
 |--------|---------|-------------|
@@ -69,18 +83,17 @@ The Duck API backend transforms flags into search operators:
 | `--exclude TERMS` | - | Comma-separated terms to exclude |
 | `--exact` | false | Exact phrase match (wrap in quotes) |
 | `--timelimit {d,w,m,y}` | - | Time filter: d=day, w=week, m=month, y=year |
-| `--backend LIST` | server: `yahoo` | ddgs engine override: comma list (`yahoo,brave`) or `auto` |
+| `--backend LIST` | server: `yahoo` | Duck only: ddgs engine override: comma list (`yahoo,brave`) or `auto` |
 | `--region CODE` | wt-wt | Language-region (us-en, de-de, etc.) |
 
-### SearXNG Options (default, no credentials needed)
+### Category, time, language
 
 | Option | Default | Description |
 |--------|---------|-------------|
-| `--categories CAT` | general | Category: images, news, videos. `news` routes to the Duck API `/duck/news` when a token is set |
-| `--engines LIST` | all | Comma-separated engines (e.g., google,bing) |
-| `--time-range {day,week,month,year}` | - | Time filter (works on both backends, auto-mapped for Duck) |
-| `--language LANG` | en | Search language (e.g., en, de, ja). SearXNG backend only. |
-| `--region CODE` | wt-wt | Language-region (us-en, de-de, etc.) |
+| `--categories CAT` | general | images, news, videos on all fitting backends; general, it, science, map, music, files, social media go to SearXNG |
+| `--engines LIST` | all | SearXNG only: comma-separated engines (e.g., google,bing) |
+| `--time-range {day,week,month,year}` | - | Time filter (all backends) |
+| `--language LANG` | en | Search language (e.g., en, de, ja): Brave and SearXNG |
 
 ### Backend Selection
 
@@ -106,7 +119,7 @@ Default auto-detection matches **query intent + available credentials** (with lo
 | **Brave** | `BRAVE_API_KEY` / `credgoo brave` | Fast independent index, full web operators, web/news/images/videos | Operator queries, fresh web, media |
 | **Tavily** | `TAVILY_API_KEY` / `credgoo tavily` | AI-curated excerpts, `general`/`news` topics | Agent summaries & current events |
 | **Duck API** | `WEB_SEARCH_BEARER` + `DUCK_API_URL` | Full filters, `--backend` override, `/duck/news` | Team cached search & domain/filetype filters |
-| **SearXNG** | None (public) or `credgoo searx` | Zero-config fallback, `--categories`, `--engines` | Offline-cred free search, images/videos |
+| **SearXNG** | `credgoo searx` / `SEARXNG_URL` | Free if self-hosted, `--categories`, `--engines` | Images/videos, own infrastructure |
 
 ## Region Codes
 
@@ -135,15 +148,17 @@ Set `WEB_SEARCH_BEARER` token via (in priority order):
    credgoo WEB_SEARCH_BEARER
    ```
 
-3. **.env file** in skill root directory (same level as `SKILL.md`):
-   ```
-   WEB_SEARCH_BEARER=your_token
-   ```
-
 For private SearXNG (retrieve the shared team instance from credgoo):
 ```bash
 credgoo searx   # Returns: URL@username@password
+export SEARXNG_URL="https://host@user@password"   # or via env; the password may contain "@"
 ```
+
+The login is sent to this instance only, never to the public ones and never along a redirect.
+Certificates are verified; for a self-signed one set `SEARXNG_INSECURE_TLS=1`.
+
+**Public instances are a last resort.** Checked 2026-12-31: of the 75 instances searx.space listed as
+up, none answered a script with JSON (429, 403 or an HTML page). Configure at least one backend.
 
 ## Tips & Tricks
 
@@ -160,7 +175,7 @@ web-search "rust gui" --max 10 --page 2
 
 ### Backend Differences
 ```bash
-# Duck API: supports --site filter
+# --site works on Exa, Brave, Tavily and Duck
 web-search "react hooks" --site react.dev
 
 # SearXNG: supports --categories and --engines
@@ -173,13 +188,14 @@ web-search "test" --searxng --engines google,bing
 | Error | Solution |
 |-------|----------|
 | "Bearer token is required" | Set `WEB_SEARCH_BEARER` env var or use `--searxng` for public search |
-| "All SearXNG instances failed" | Check network; use the shared private SearXNG via `credgoo searx` |
+| "SearXNG error: all N instances failed" | Public instances block scripts; use the shared private SearXNG via `credgoo searx` |
 | "No results found" | Simplify query, try different backend |
-| Filters ignored | Duck API filters (`--site`, `--filetype`, etc.) only work with Duck backend |
+| "Warning: --x ignored" | The backend cannot apply it, see the table above; force another one, e.g. `--brave` |
 | 404 on empty query | Provide a non-empty search query (validated client-side since v2.2.1) |
 | 502 backend unavailable | All upstream backends failed or the ddgs queue is saturated — wait a few seconds and retry; do not hammer |
 | Thin/sparse results from Duck | Try `--backend auto` (multi-engine) or `--backend brave,mojeek` |
 | Exit code 1 | Search error — backend failure, auth error, or all instances down |
+| Exit code 2 | Wrong option or value (unknown category, `--max 0`) |
 
 ## Duck API backend chain (2026-09 server, v1.3.0)
 

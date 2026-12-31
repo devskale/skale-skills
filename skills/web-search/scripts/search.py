@@ -11,6 +11,7 @@ and loud, origin-labeled fallback on backend outages.
 import argparse
 import base64
 import datetime
+import html
 import io
 import json
 import os
@@ -18,7 +19,7 @@ import re
 import sys
 import urllib.parse
 import urllib.request
-from typing import Any, Dict, List, Optional, Tuple, Union
+from typing import Any, Callable, Dict, List, Optional, Tuple, Union
 
 # Fix Windows console encoding: reconfigure stdout to UTF-8 so that
 # Unicode characters from search results (✓, →, ☎, etc.) don't
@@ -62,13 +63,20 @@ EXA_API_URL = "https://api.exa.ai/search"
 BRAVE_API_BASE = "https://api.search.brave.com/res/v1"
 TAVILY_API_URL = "https://api.tavily.com/search"
 
-# Public SearXNG instances (no auth required)
+# Public SearXNG instances (no auth required). A last resort that rarely works: on 2026-12-31
+# none of the 75 instances listed as up on searx.space answered a script with JSON.
 PUBLIC_SEARXNG_INSTANCES = [
     "https://searx.be",
-    "https://search.bus-hit.me",
     "https://search.rowie.at",
-    "https://searx.fmac.xyz",
 ]
+
+# SearXNG categories. The first three exist on other backends too; the rest is SearXNG only.
+SHARED_CATEGORIES = ("images", "news", "videos")
+SEARXNG_CATEGORIES = SHARED_CATEGORIES + (
+    "general", "map", "music", "it", "science", "files", "social media")
+
+# Engines that return icons, not pictures. They crowd out photos unless asked for by --engines.
+_ICON_ENGINES = {"devicons", "lucide", "svgrepo", "material icons", "iconify"}
 
 # Private instance (if configured)
 PRIVATE_SEARXNG_URL = os.environ.get("SEARXNG_URL", "")
@@ -202,7 +210,7 @@ def _parse_searxng_cred(cred: str) -> Optional[Dict[str, str]]:
     """
     if not cred:
         return None
-    parts = cred.split("@")
+    parts = cred.split("@", 2)  # the password may contain "@" itself
     url = parts[0]
     if not url:
         return None
@@ -226,12 +234,18 @@ def get_searxng_credentials() -> Optional[Dict[str, str]]:
             return result
         # Fail loud: a set-but-unparseable SEARXNG_URL is a config error,
         # not a reason to silently drop to credgoo/public instances.
-        print(f"Warning: SEARXNG_URL is set but unparseable "
-              f"(expected URL or URL@USER@PASS): {PRIVATE_SEARXNG_URL!r} — "
-              f"ignoring it and trying credgoo/public instances.", file=sys.stderr)
+        print("Warning: SEARXNG_URL is set but unparseable "
+              "(expected URL or URL@USER@PASS) — "  # value not shown: may hold the password
+              "ignoring it and trying credgoo/public instances.", file=sys.stderr)
 
     # Credgoo (no silent fallback to searx.json — that masked failures)
-    if cred := get_api_key("searx"):
+    try:
+        cred = get_api_key("searx")
+    except Exception as exc:
+        print(f"Warning: credgoo lookup for searx failed ({type(exc).__name__}) — "
+              f"private SearXNG not used.", file=sys.stderr)
+        return None
+    if cred:
         result = _parse_searxng_cred(cred)
         if result:
             return result
@@ -315,8 +329,8 @@ def select_backend_order(
     has_web_ops = bool(getattr(args, "filetype", None) or getattr(args, "inurl", None))
     has_engines_flag = bool(getattr(args, "engines", None))
 
-    # Explicit SearXNG engine list → SearXNG directly
-    if has_engines_flag:
+    # An engine list or a category only SearXNG has → SearXNG directly
+    if has_engines_flag or (cat and cat not in SHARED_CATEGORIES):
         return ["searxng"]
 
     # Images / videos: Brave supports them natively; Exa/Tavily/Duck do not.
@@ -377,6 +391,73 @@ def _start_date_iso(time_word: Optional[str]) -> Optional[str]:
     return dt.strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
+def _country(region: Optional[str]) -> Optional[str]:
+    """ISO country of a region code: de-de → DE, uk-en → GB, wt-wt → None."""
+    code = (region or "").split("-")[0].upper()
+    if len(code) != 2 or code == "WT":
+        return None
+    return "GB" if code == "UK" else code
+
+
+def _searxng_language(language: Optional[str], region: Optional[str]) -> str:
+    """SearXNG has no region parameter; its language takes one: de-DE."""
+    country = _country(region)
+    if not country:
+        return language or "en"
+    parts = (region or "").split("-")
+    return f"{language or (parts[1] if len(parts) > 1 else 'en')}-{country}"
+
+
+def _capped(name: str, wanted: int, cap: int) -> int:
+    """Limit a result count to what the backend can deliver — and say so."""
+    if wanted > cap:
+        print(f"Warning: {name} returns at most {cap} results per search "
+              f"(--max {wanted}).", file=sys.stderr)
+        return cap
+    return wanted
+
+
+def _split_exclude(exclude: Optional[str]) -> Tuple[List[str], List[str]]:
+    """--exclude as (domains, terms)."""
+    items = [t.strip() for t in (exclude or "").split(",") if t.strip()]
+    domains = [t for t in items if "." in t and " " not in t]
+    return domains, [t for t in items if t not in domains]
+
+
+def _page_by_size(name: str, fetch: Callable[[int], List[Dict[str, Any]]], page: int,
+                  size: int, cap: int) -> List[Dict[str, Any]]:
+    """Paging for APIs that only know a result count.
+
+    They rank anew for every count, so cutting off the first rows would repeat some. A page is
+    what the larger search adds to the smaller ones before it: one request per page up to it.
+    """
+    if (page - 1) * size >= cap:
+        return [{"error": f"{name}: page {page} is beyond its first {cap} results"}]
+    seen: set = set()
+    rows: List[Dict[str, Any]] = []
+    for n in range(1, page + 1):
+        rows = fetch(min(n * size, cap))
+        if rows and "error" in rows[0]:
+            return rows
+        rows = [r for r in rows if r["url"] not in seen]
+        seen.update(r["url"] for r in rows)
+    return rows[:size]
+
+
+def _drop_terms(results: List[Dict[str, Any]], terms: List[str]) -> List[Dict[str, Any]]:
+    """Drop rows naming an excluded term, for backends without a "-term" operator."""
+    if not terms:
+        return results
+    rx = re.compile("|".join(rf"(?<!\w){re.escape(t)}(?!\w)" for t in terms), re.IGNORECASE)
+    return [r for r in results
+            if not rx.search(" ".join(str(r.get(k) or "") for k in ("title", "url", "content")))]
+
+
+def _plain(text: Optional[str]) -> str:
+    """Text without HTML markup (Brave marks hits with <strong>)."""
+    return html.unescape(re.sub(r"</?[a-zA-Z][^>]*>", "", text or "")).strip()
+
+
 def _sanitize_error(err: Exception, secret: Optional[str] = None) -> str:
     """Strip auth headers and raw API keys from exception text."""
     msg = str(err).split("Authorization")[0].rstrip(": ,")
@@ -398,6 +479,7 @@ def search_exa(
     exact: bool = False,
     time_word: Optional[str] = None,
     categories: Optional[str] = None,
+    region: str = "wt-wt",
 ) -> List[Dict[str, Any]]:
     """Search using Exa API (POST /search with highlights)."""
     if not requests:
@@ -406,7 +488,7 @@ def search_exa(
     q = f'"{query}"' if exact and not (query.startswith('"') and query.endswith('"')) else query
     payload: Dict[str, Any] = {
         "query": q,
-        "numResults": max(1, min(max_results, 100)),
+        "numResults": min(max_results, 100),
         "type": "auto",
         "contents": {
             "highlights": {"maxCharacters": 400},
@@ -414,18 +496,11 @@ def search_exa(
     }
     if site:
         payload["includeDomains"] = [s.strip() for s in site.split(",") if s.strip()]
-    if exclude:
-        excl_domains: List[str] = []
-        excl_terms: List[str] = []
-        for item in (t.strip() for t in exclude.split(",") if t.strip()):
-            if "." in item and " " not in item:
-                excl_domains.append(item)
-            else:
-                excl_terms.append(item)
-        if excl_domains:
-            payload["excludeDomains"] = excl_domains
-        if excl_terms:
-            payload["query"] = payload["query"] + " " + " ".join(f"-{t}" for t in excl_terms)
+    excl_domains, excl_terms = _split_exclude(exclude)
+    if excl_domains:
+        payload["excludeDomains"] = excl_domains
+    if country := _country(region):
+        payload["userLocation"] = country
     if start_iso := _start_date_iso(time_word):
         payload["startPublishedDate"] = start_iso
     if categories and categories.strip().lower() == "news":
@@ -461,7 +536,7 @@ def search_exa(
                 "date": (item.get("publishedDate") or "").strip(),
                 "source": "exa",
             })
-        return filter_ads(out)
+        return _drop_terms(filter_ads(out), excl_terms)
     except requests.RequestException as e:
         return [{"error": f"Exa API request failed: {_sanitize_error(e, api_key)}"}]
     except Exception as e:
@@ -502,19 +577,21 @@ def search_brave(
     q = _compose_operator_query(
         query, site=site, filetype=filetype, inurl=inurl, exclude=exclude, exact=exact,
     )
-    params: Dict[str, Any] = {
-        "q": q,
-        "count": max(1, min(max_results, 20)),
-    }
-    if page > 1 and cat not in ("images",):
+    max_results = _capped("Brave", max_results, {"images": 100, "news": 50, "videos": 50}.get(cat, 20))
+    # Image search has no offset: fetch up to the wanted page and cut the front off.
+    start = (page - 1) * max_results if cat == "images" else 0
+    if start >= 100 or (cat != "images" and page > 10):
+        return [{"error": f"Brave API: page {page} is out of its range"}]
+    params: Dict[str, Any] = {"q": q, "count": min(start + max_results, 100)}
+    if page > 1 and cat != "images":
         params["offset"] = page - 1
+    if cat not in SHARED_CATEGORIES:
+        params["text_decorations"] = "false"
     freshness_map = {"d": "pd", "w": "pw", "m": "pm", "y": "py"}
     if time_letter and time_letter in freshness_map:
         params["freshness"] = freshness_map[time_letter]
-    if region and region != "wt-wt" and "-" in region:
-        country = region.split("-")[0].upper()
-        if len(country) == 2:
-            params["country"] = country
+    if country := _country(region):
+        params["country"] = country
     if language and cat not in ("images",):
         params["search_lang"] = language
 
@@ -537,17 +614,19 @@ def search_brave(
             raw = (data.get("web") or {}).get("results", [])
 
         out: List[Dict[str, Any]] = []
-        for item in raw[:max_results]:
-            snippet = (
+        for item in raw[start:start + max_results]:
+            snippet = _plain(
                 item.get("description")
                 or " ".join(item.get("extra_snippets") or [])
                 or ""
-            ).strip()
+            )
             meta = item.get("meta_url") or {}
             src = meta.get("hostname") or item.get("source") or "brave"
+            image = (item.get("properties") or {}).get("url", "") if cat == "images" else ""
             out.append({
-                "title": item.get("title") or item.get("url") or "No title",
-                "url": item.get("url") or (item.get("properties") or {}).get("url", ""),
+                "title": _plain(item.get("title")) or item.get("url") or "No title",
+                "url": item.get("url") or image,
+                **({"image": image} if image else {}),
                 "content": snippet,
                 "date": (item.get("page_age") or item.get("age") or "").strip(),
                 "source": src,
@@ -581,16 +660,15 @@ def search_tavily(
     payload: Dict[str, Any] = {
         "api_key": api_key,
         "query": q,
-        "max_results": max(1, min(max_results, 20)),
+        "max_results": min(max_results, 20),
         "topic": "news" if (categories and categories.strip().lower() == "news") else "general",
         "search_depth": "basic",
     }
     if site:
         payload["include_domains"] = [s.strip() for s in site.split(",") if s.strip()]
-    if exclude:
-        excl_domains = [t.strip() for t in exclude.split(",") if "." in t.strip() and " " not in t.strip()]
-        if excl_domains:
-            payload["exclude_domains"] = excl_domains
+    excl_domains, excl_terms = _split_exclude(exclude)
+    if excl_domains:
+        payload["exclude_domains"] = excl_domains
     if time_word in ("day", "week", "month", "year"):
         payload["time_range"] = time_word
 
@@ -615,7 +693,7 @@ def search_tavily(
                 "date": (item.get("published_date") or "").strip(),
                 "source": "tavily",
             })
-        return filter_ads(out)
+        return _drop_terms(filter_ads(out), excl_terms)
     except requests.RequestException as e:
         return [{"error": f"Tavily API request failed: {_sanitize_error(e, api_key)}"}]
     except Exception as e:
@@ -775,8 +853,12 @@ def search_searxng(
     language: str = "en",
     instance_url: Optional[str] = None,
     auth: Optional[str] = None,
+    page: int = 1,
 ) -> Dict[str, Any]:
-    """Search using SearXNG (public or private instance)."""
+    """Search using SearXNG (private instance first, then public ones).
+
+    `auth` belongs to `instance_url` and is sent nowhere else, redirects included.
+    """
     params = {
         "q": query,
         "format": "json",
@@ -790,6 +872,8 @@ def search_searxng(
         params["engines"] = engines
     if time_range:
         params["time_range"] = time_range
+    if page > 1:
+        params["pageno"] = page
 
     # Try private instance first, then public instances
     instances_to_try = []
@@ -797,8 +881,6 @@ def search_searxng(
         instances_to_try.append(instance_url)
     instances_to_try.extend(PUBLIC_SEARXNG_INSTANCES)
 
-    # SSL context: allow self-signed certs for private instances,
-    # strict verification for public instances
     import ssl
 
     last_error: Optional[str] = None
@@ -807,20 +889,23 @@ def search_searxng(
         url = f"{instance}/search?{urllib.parse.urlencode(params)}"
         try:
             req = urllib.request.Request(url)
-            if auth:
-                req.add_header("Authorization", f"Basic {auth}")
-
-            # Private instance (index 0 if configured) may have self-signed cert
-            ssl_ctx = None
-            if i == 0 and instance_url and instance == instance_url:
-                ssl_ctx = ssl.create_default_context()
-                ssl_ctx.check_hostname = False
-                ssl_ctx.verify_mode = ssl.CERT_NONE
+            ssl_ctx = None  # default: certificates are verified
+            if instance_url and i == 0:
+                if auth:
+                    req.add_unredirected_header("Authorization", f"Basic {auth}")
+                # Opt-in for a private instance with a self-signed certificate
+                if os.environ.get("SEARXNG_INSECURE_TLS") == "1":
+                    ssl_ctx = ssl.create_default_context()
+                    ssl_ctx.check_hostname = False
+                    ssl_ctx.verify_mode = ssl.CERT_NONE
 
             with urllib.request.urlopen(req, timeout=15, context=ssl_ctx) as resp:
                 data = json.loads(resp.read().decode())
                 if "results" in data:
-                    data["results"] = filter_ads(data["results"])[:max_results]
+                    rows = filter_ads(data["results"])
+                    if categories == "images" and not engines:
+                        rows = [r for r in rows if r.get("engine") not in _ICON_ENGINES]
+                    data["results"] = rows[:max_results]
                     data["_instance"] = instance
                     if not data["results"] and data.get("unresponsive_engines"):
                         if degraded is None:
@@ -831,15 +916,24 @@ def search_searxng(
                               f"({dead}) — trying next instance.", file=sys.stderr)
                         continue
                 return data
+        except json.JSONDecodeError:
+            last_error = f"{instance}: no JSON (the instance does not serve scripts)"
+            continue
         except Exception as exc:
             last_error = f"{instance}: {exc}"
+            if instance_url and i == 0:
+                print(f"Warning: private SearXNG failed ({last_error}) — trying public "
+                      f"instances.", file=sys.stderr)
             continue
 
     if degraded is not None:
         return degraded
     detail = f" — last error: {last_error}" if last_error else ""
+    hint = "" if instance_url else (
+        ". Public instances mostly block scripts: configure a private SearXNG "
+        "(credgoo searx) or an API key, see web-search --help")
     return {"error": f"SearXNG error: all {len(instances_to_try)} instances "
-                     f"failed{detail}"}
+                     f"failed{detail}{hint}"}
 
 
 # =============================================================================
@@ -853,6 +947,14 @@ def _duck_only_flags(args: argparse.Namespace) -> List[str]:
         ("--inurl", args.inurl), ("--exclude", args.exclude),
         ("--exact", args.exact),
     ) if v]
+
+
+def _warn_ignored(args: argparse.Namespace, backend: str, *names: str) -> None:
+    """Name the given options that were set although `backend` cannot apply them."""
+    used = [f"--{n}" for n in names
+            if getattr(args, n, None) and not (n == "region" and args.region == "wt-wt")]
+    if used:
+        print(f"Warning: {', '.join(used)} ignored (not supported by {backend}).", file=sys.stderr)
 
 
 def _extract_error(results: Union[List, Dict, None]) -> Optional[str]:
@@ -878,10 +980,11 @@ def _run_searxng_search(args: argparse.Namespace) -> Dict[str, Any]:
         max_results=args.max,
         categories=args.categories,
         engines=args.engines,
-        time_range=args.time_range or (args.timelimit[0] if args.timelimit else None),
-        language=args.language,
+        time_range=_time_range_word(args),
+        language=_searxng_language(args.language, getattr(args, "region", None)),
         instance_url=instance_url,
         auth=auth,
+        page=getattr(args, "page", 1),
     )
 
 
@@ -930,16 +1033,18 @@ def _run_backend(
         key = get_exa_api_key(refresh=explicit)
         if not key:
             return [{"error": "Exa API key not set (set EXA_API_KEY or credgoo exa)"}]
-        return search_exa(
+        _warn_ignored(args, "Exa", "filetype", "inurl", "language")
+        return _page_by_size("Exa API", lambda count: search_exa(
             query=args.query,
             api_key=key,
-            max_results=args.max,
+            max_results=count,
             site=args.site,
             exclude=args.exclude,
             exact=args.exact,
             time_word=_time_range_word(args),
             categories=args.categories,
-        )
+            region=args.region,
+        ), args.page, _capped("Exa", args.max, 100), 100)
 
     if backend == "brave":
         key = get_brave_api_key(refresh=explicit)
@@ -957,7 +1062,7 @@ def _run_backend(
             time_letter=_time_range_letter(args),
             categories=args.categories,
             region=args.region,
-            language=args.language,
+            language=args.language or "en",
             page=args.page,
         )
 
@@ -965,16 +1070,17 @@ def _run_backend(
         key = get_tavily_api_key(refresh=explicit)
         if not key:
             return [{"error": "Tavily API key not set (set TAVILY_API_KEY or credgoo tavily)"}]
-        return search_tavily(
+        _warn_ignored(args, "Tavily", "filetype", "inurl", "region", "language")
+        return _page_by_size("Tavily API", lambda count: search_tavily(
             query=args.query,
             api_key=key,
-            max_results=args.max,
+            max_results=count,
             site=args.site,
             exclude=args.exclude,
             exact=args.exact,
             time_word=_time_range_word(args),
             categories=args.categories,
-        )
+        ), args.page, _capped("Tavily", args.max, 20), 20)
 
     if backend == "duck":
         if not get_duck_api_url():
@@ -982,6 +1088,7 @@ def _run_backend(
         bearer = get_bearer_token()
         if not bearer:
             return [{"error": "Duck API error: WEB_SEARCH_BEARER not set"}]
+        _warn_ignored(args, "the Duck API", "language")
         duck_timelimit = _time_range_letter(args)
         if args.categories and args.categories.strip() == "news":
             news_flags = _duck_only_flags(args)
@@ -1007,6 +1114,7 @@ def _run_backend(
             exact=args.exact,
             timelimit=duck_timelimit,
             region=args.region,
+            page=args.page,
             backend=args.backend,
             bearer=bearer,
         )
@@ -1054,6 +1162,9 @@ def format_results(results: Union[List, Dict], backend: str, query: str, limit: 
         lines.append(f"{i}. [**{title}**]({url})")
         if date:
             lines.append(f"   _{date[:10]}_")
+        image = r.get("image") or r.get("img_src") or ""
+        if image and image != url:
+            lines.append(f"   Image: {'https:' + image if image.startswith('//') else image}")
         if snippet:
             if len(snippet) > 200:
                 snippet = snippet[:197] + "..."
@@ -1068,6 +1179,25 @@ def format_results(results: Union[List, Dict], backend: str, query: str, limit: 
 # =============================================================================
 # Main
 # =============================================================================
+
+def _positive(value: str) -> int:
+    """argparse type: a whole number of at least 1."""
+    if not value.isdecimal() or int(value) < 1:
+        raise argparse.ArgumentTypeError(f"needs a whole number of at least 1, got {value}")
+    return int(value)
+
+
+def _categories(value: str) -> Optional[str]:
+    """argparse type: known categories, comma-separated, in any case, singular accepted."""
+    out = []
+    for item in (c.strip().lower() for c in value.split(",") if c.strip()):
+        item = {"image": "images", "video": "videos"}.get(item, item)
+        if item not in SEARXNG_CATEGORIES:
+            raise argparse.ArgumentTypeError(
+                f"unknown category '{item}' (known: {', '.join(SEARXNG_CATEGORIES)})")
+        out.append(item)
+    return None if out in ([], ["general"]) else ",".join(out)
+
 
 def main() -> None:
     """CLI entrypoint for web-search."""
@@ -1087,12 +1217,12 @@ Backends (auto-detected from env / credgoo):
   - Brave:   BRAVE_API_KEY or `credgoo brave` (independent web/news/images/videos)
   - Tavily:  TAVILY_API_KEY or `credgoo tavily` (AI excerpts + news)
   - Duck:    WEB_SEARCH_BEARER + DUCK_API_URL (advanced filters + news)
-  - SearXNG: Private (`credgoo searx`) or public instances (zero-config fallback)
+  - SearXNG: Private (`credgoo searx`); public instances as a last resort (mostly blocked)
         """
     )
 
     parser.add_argument("query", help="Search query")
-    parser.add_argument("--max", type=int, default=10, help="Max results (default: 10)")
+    parser.add_argument("--max", type=_positive, default=10, help="Max results (default: 10)")
     parser.add_argument("--json", action="store_true", help="Output as JSON")
     parser.add_argument("--verbose", "-v", action="store_true", help="Show backend info")
 
@@ -1105,14 +1235,15 @@ Backends (auto-detected from env / credgoo):
     parser.add_argument("--timelimit", "--time-limit", choices=["d", "w", "m", "y"],
                         help="Time filter shorthand: d/w/m/y")
     parser.add_argument("--region", default="wt-wt", help="Region (e.g., us-en, de-de)")
-    parser.add_argument("--page", type=int, default=1, help="Results page")
+    parser.add_argument("--page", type=_positive, default=1, help="Results page")
 
     # Category / SearXNG options
-    parser.add_argument("--categories", help="Category (images, news, videos)")
+    parser.add_argument("--categories", type=_categories,
+                        help="Category: images, news, videos (SearXNG also: it, science, map, music, ...)")
     parser.add_argument("--engines", help="Comma-separated SearXNG engines")
     parser.add_argument("--time-range", choices=["day", "week", "month", "year"],
                         help="Time range (day/week/month/year)")
-    parser.add_argument("--language", default="en", help="Search language (e.g., en, de, ja)")
+    parser.add_argument("--language", help="Search language, e.g. en, de, ja (Brave, SearXNG; default en)")
 
     # Backend selection
     parser.add_argument("--exa", action="store_true", help="Force Exa API")

@@ -1,5 +1,20 @@
 ## Unreleased
 
+### web-search 2.6.0 — SearXNG-Login bleibt beim eigenen Server, Optionen wirken oder werden genannt
+- **Sicherheit:** Das Login des privaten SearXNG ging bei dessen Ausfall auch an öffentliche Instanzen.
+  Jetzt bekommt es nur noch der eigene Server, auch nicht über Weiterleitungen. **Passwort wechseln.**
+- Zertifikate werden auch beim privaten Server geprüft; selbst signiert: `SEARXNG_INSECURE_TLS=1`.
+- `--page` wirkt auf allen Backends. Bisher kam außer bei Brave (Web, News, Videos) und Duck-News immer Seite 1.
+- Exa und Tavily nennen Optionen, die sie nicht können; `--exclude` filtert dort jetzt auch Wörter.
+  `--region` wirkt neu bei Exa und SearXNG, `--timelimit` jetzt richtig bei SearXNG.
+- Bildersuche zeigt die Bildadresse und lässt Icon-Sammlungen weg.
+- Unbekannte Kategorien und `--max 0` sind Fehler (Exit 2), gekürzte `--max` werden gemeldet.
+- Doku: Ohne konfiguriertes Backend geht praktisch nichts: Keine der 75 geprüften öffentlichen
+  Instanzen antwortet Skripten. `.env` wurde nie gelesen und steht nicht mehr drin.
+- `install.bat`: Bash-Launcher zeigt auf den Skill-Ordner (unter Windows nicht getestet).
+- Suite gestrafft (776 → 330 Zeilen): prüft Verhalten statt Quelltext, und zwar den Code im Repo statt
+  des installierten Befehls; `--update` läuft in einer Wegwerf-Kopie.
+
 ### surf 1.8.0 — ein Pin folgt genau einem Tab und weicht nie auf einen anderen aus
 - Der Pin merkt sich die feste Tab-ID des Browsers. Er übersteht Seitenwechsel, Umsortieren und
   Verschieben in ein anderes Fenster.

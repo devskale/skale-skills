@@ -2,9 +2,9 @@
 name: web-search
 description: "Bash skill — run `web-search \"query\"` in your shell (not an MCP tool). Search the web; returns text, image, news, or video results. Use when the user wants to search or look something up."
 license: MIT
-compatibility: "Network (Exa/Brave/Tavily/Duck API via credgoo, or zero-config SearXNG)"
+compatibility: "Network + one of: Exa/Brave/Tavily/Duck key or a private SearXNG (via credgoo or env)"
 metadata:
-  version: "2.5.2"
+  version: "2.6.0"
 ---
 
 # Web Search
@@ -19,7 +19,7 @@ web-search "cats" --categories images
 Output is already concise markdown (10 results). No `head`, no `2>&1`, no `export PATH=`.
 Need the full page? Pipe into `fetch-url "<url>"` — search finds, `fetch-url` reads.
 
-## Auto-detected backends (zero config → SOTA APIs)
+## Auto-detected backends
 
 Selection matches **query intent + available credentials** (env → `credgoo`), with loud
 origin-labeled fallback on outage:
@@ -34,11 +34,11 @@ Force a specific backend when needed: `--exa`, `--brave`, `--tavily`, `--api` (D
 
 | Option | Description |
 |--------|-------------|
-| `--max N` / `--page N` | Result count (default 10) / page (default 1) |
-| `--categories CAT` | `images`, `news`, `videos` |
+| `--max N` / `--page N` | Result count (default 10; Brave web and Tavily give at most 20) / page (default 1) |
+| `--categories CAT` | `images` (with image URL), `news`, `videos`; SearXNG also `it`, `science`, `map`, `music`, … |
 | `--time-range RANGE` | `day`, `week`, `month`, `year` (lowercase; works on all backends) |
 | `--site DOMAIN` / `--exclude TERMS` / `--exact` | Domain filter, exclusions, exact phrase |
-| `--filetype EXT` / `--inurl TEXT` | File type / URL fragment (Brave & Duck) |
+| `--filetype EXT` / `--inurl TEXT` | File type / URL fragment (Brave & Duck; others warn and ignore it) |
 | `--language LANG` / `--region CODE` | Language (`en`, `de`) / region (`wt-wt`, `us-en`, `de-de`) |
 | `--engines LIST` / `--backend LIST` | SearXNG engine list / Duck ddgs override (`yahoo,brave` or `auto`) |
 | `--exa` / `--brave` / `--tavily` / `--api` / `--searxng` | Force backend |
@@ -52,9 +52,10 @@ pi install git:github.com/devskale/skale-skills   # pi package
 ./install.sh                                      # global ~/.local/bin/web-search (install.bat on Windows)
 ```
 
-Works with **zero credentials** (public SearXNG). Optional keys via `credgoo` (or env):
+Needs **one configured backend**: public SearXNG instances block scripts almost everywhere, so without
+credentials a search usually fails (and says so). Keys via `credgoo` (or env):
 `EXA_API_KEY` (`credgoo exa`), `BRAVE_API_KEY` (`credgoo brave`), `TAVILY_API_KEY` (`credgoo tavily`),
-`WEB_SEARCH_BEARER` + `DUCK_API_URL`, `searx`.
+`WEB_SEARCH_BEARER` + `DUCK_API_URL`, private SearXNG `searx` / `SEARXNG_URL` (`URL@USER@PASS`).
 
 ## Gotchas
 
@@ -62,7 +63,9 @@ Works with **zero credentials** (public SearXNG). Optional keys via `credgoo` (o
 - Duck `502` = upstream queue saturated — auto-falls back to SearXNG, or retry in a few seconds.
 - Degraded SearXNG (`200` with empty results + suspended engines) automatically tries the next instance and warns loudly.
 - Ad-click redirects (`bing.com/aclick`, `doubleclick.net`) are stripped client-side.
-- Exit codes: `0` = success, `1` = search error.
+- The SearXNG login goes to the private instance only. Self-signed certificate there: `SEARXNG_INSECURE_TLS=1`.
+- An option the chosen backend cannot apply is named on stderr, never dropped silently.
+- Exit codes: `0` = success, `1` = search error, `2` = wrong option or value.
 
 ## References
 
