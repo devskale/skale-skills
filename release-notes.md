@@ -1,5 +1,14 @@
 ## Unreleased
 
+### issues 1.12.0 — Reviews prüfen, `doctor` sagt die Wahrheit über den Abgleich
+- SKILL.md: neuer Abschnitt „Check a review“: jedes Kriterium selbst prüfen, mit Beleg abnehmen oder
+  mit Kommentar zurückgeben (`triage <slug> active` behält die Zuweisung).
+- `todo` zeigt auch Reviews ohne `from` und `to`; die sah bisher niemand.
+- `doctor` meldete „Syncthing detected“, sobald Syncthing installiert war, auch wenn jede Änderung alle
+  Projekte zu throway hochlud. Jetzt gilt dieselbe Prüfung wie beim Upload, und der Upload wird genannt.
+- `new --module X` schreibt X nicht mehr in `from`.
+- Ein Kopf ohne `---` wird zum Frontmatter, statt dass ein zweiter Status davorsteht.
+
 ### vtd 1.4.1 — große Listen ohne Sperre
 - `--list` macht 2 Sekunden Pause zwischen den Videos (`VTD_PAUSE`). Bei Fehler 429 folgt nach 30 Sekunden
   ein zweiter Versuch; nach drei abgelehnten Videos hintereinander stoppt der Lauf, der nächste macht dort weiter.

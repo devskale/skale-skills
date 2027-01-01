@@ -880,9 +880,10 @@ row_of() {
     [ "$(machine_of "$to")" = "$LS_TO" ] || return 1
   fi
   if [ "$LS_TODO" -eq 1 ]; then
-    # waiting on me = assigned to me, or my own request that is up for review
+    # waiting on me = assigned to me, or a review I asked for — or one that names
+    # nobody at all (written by hand): it would otherwise show up for no one
     { [ "$st" = "DONE" ] || [ "$st" = "CANCELLED" ]; } && return 1
-    is_me "$to" || { [ "$st" = "FOR_REVIEW" ] && is_me "$(machine_of "$from")"; } || return 1
+    is_me "$to" || { [ "$st" = "FOR_REVIEW" ] && { is_me "$(machine_of "$from")" || [ -z "$from$to" ]; }; } || return 1
   fi
   if [ -n "$LS_FROM" ]; then
     [ "$(machine_of "$from")" = "$LS_FROM" ] || return 1
@@ -1324,13 +1325,29 @@ has_fm() {
   awk '{ sub(/\r$/, "") } NR == 1 && $0 != "---" { exit } NR > 1 && $0 == "---" { ok = 1; exit } END { exit !ok }' "$1"
 }
 
+# bare_header_lines <file> — length of a `key: value` header that only lacks its
+# `---` lines: known keys from line 1 up to a blank line, else 0 (= it is text)
+bare_header_lines() {
+  awk '
+    { sub(/\r$/, "") }
+    /^[ \t]*$/ { ok = 1; exit }
+    !/^(state|from|to|date|version|module|triage|priority|title):( |$)/ { exit }
+    { n++ }
+    END { print (ok ? n + 0 : 0) }' "$1"
+}
+
 # rewrite_fm_field <file> <key> <value> — update a frontmatter key in place,
 # insert it if missing; line endings stay as they are
 rewrite_fm_field() {
   local f="$1" key="$2" val="$3" tmp
   tmp=$(mktemp)
   if ! has_fm "$f"; then      # hand-written file without frontmatter
-    { printf -- '---\n---\n\n'; cat "$f"; } > "$tmp" && put_file "$tmp" "$f"
+    local head; head=$(bare_header_lines "$f")
+    if [ "$head" -gt 0 ]; then
+      { echo '---'; head -n "$head" "$f"; echo '---'; tail -n "+$((head + 1))" "$f"; } > "$tmp" && put_file "$tmp" "$f"
+    else
+      { printf -- '---\n---\n\n'; cat "$f"; } > "$tmp" && put_file "$tmp" "$f"
+    fi
   fi
   ISSUES_FM_KEY="$key" ISSUES_FM_VAL="$val" awk '
     BEGIN { k = ENVIRON["ISSUES_FM_KEY"]; v = ENVIRON["ISSUES_FM_VAL"]; new = (v == "" ? k ":" : k ": " v) }
@@ -1404,7 +1421,7 @@ cmd_new() {  # <slug> [to] [--task|-m "..."] [--context "..."] [--accept "..."]�
       die "bad slug: '$slug' (use letters, digits, - and _ only) — try: $(printf '%s' "$slug" | tr '[:upper:]' '[:lower:]' | sed -E 's/[^[:alnum:]_]+/-/g; s/^-+//; s/-+$//')" ;;
   esac
   local i mod d
-  i=$(me)
+  i="$(me)@$(module)"            # who and where from; --module only says what it is about
   mod="${mod_override:-$(module)}"
   d=$(issues_dir)
   [ -d "$d" ] || die "no issues dir at $d"
@@ -1426,7 +1443,7 @@ cmd_new() {  # <slug> [to] [--task|-m "..."] [--context "..."] [--accept "..."]�
   cat > "$file" <<EOF
 ---
 state: OPEN
-from: ${i}@${mod}
+from: ${i}
 to: ${to}
 date: $(date +%Y-%m-%d)
 version: $(version_of)
@@ -2192,7 +2209,8 @@ repo-side container link: .work, configurable)
   issues purge [-y] [slug...]     permanently delete (from archive/cancelled)
   issues mine [flags]             issues I created (from == me)
   issues todo [flags]             waiting on me: assigned to my machine or this
-                                   repo, plus my own requests up for review
+                                   repo, my own requests up for review, and
+                                   reviews without from/to
   issues find <pattern> [flags]   full-text search: slug, title, module, body
                                   (fixed string, case-insensitive; live columns,
                                   --all adds archive/cancelled; exit 1 = no match;
@@ -2306,7 +2324,8 @@ netmount_of() {
 }
 
 doctor_syncthing() {
-  # transport detection: any signal that the synced root is Syncthing-shared
+  # weak signal: Syncthing is around on this machine. Says nothing about the
+  # root itself — for that see works_shared_transport
   [ -d "$CENTRAL/.stfolder" ] && return 0
   pgrep -x syncthing >/dev/null 2>&1 && return 0
   ls "$HOME/Library/LaunchAgents"/*syncthing* >/dev/null 2>&1 && return 0
@@ -2352,14 +2371,18 @@ cmd_doctor() {
   elif [ -d "$(dirname "$(works_dir)")/handoffs" ]; then
     doc_warn "legacy handoffs root found next to works — run 'issues doctor --fix' (or issues init <project>) to migrate it"
   fi
-  if doctor_syncthing; then
-    doc_ok "transport: Syncthing detected"
-  elif [ -n "$(netmount_of "$CENTRAL")" ]; then
+  # Same test as the auto-upload (works_shared_transport): what is called synced
+  # here must be what keeps changes off the web.
+  if [ -n "$(netmount_of "$CENTRAL")" ]; then
     doc_ok "transport: network mount ($(netmount_of "$CENTRAL")) — root lives on the sharing box, mounts see the same files"
-  elif works_shared; then
-    doc_ok "transport: shared works root at $(works_dir) (see issues init <project> to push a throway snapshot)"
-  elif [ -n "$(cfg throway_dir "")" ]; then
-    doc_ok "transport: throway dir configured (see project config throway_dir)"
+  elif works_shared_transport; then
+    doc_ok "transport: Syncthing (the root lies in a synced folder)"
+  elif [ -n "$(throway_dir)" ]; then
+    doc_ok "transport: this project is shared through throway ($(throway_dir)); every change syncs it"
+  elif throway_mode; then
+    doc_ok "transport: throway — every change uploads ALL projects (on since the first 'push --all' / 'init --code'; off: rm $(throway_marker))"
+  elif doctor_syncthing; then
+    doc_warn "Syncthing is installed, but $CENTRAL is in no synced folder (no .stfolder above it) — boards will NOT sync. Add the folder in Syncthing"
   else
     doc_warn "no transport detected (no Syncthing, no shared works root, no throway_dir) — the root is machine-local; boards will NOT sync. Install Syncthing, or run 'issues init <project>' (bootstraps the works root via throway)"
   fi

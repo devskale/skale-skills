@@ -422,6 +422,31 @@ printf 'needle \033[31mred\n' >> "$KI/backlog/dotted.md"; as mac find needle --j
 # pushing an unshared project never uploads everything by accident
 out=$(as mac push); [ $? -eq 1 ] && has "$out" "not shared" && ok || bad "push on an unshared board must refuse: $out"
 
+# ── 1.12.0: reviews nobody owns, honest transport, from = repo, half frontmatter ──
+printf -- '---\nstate: FOR_REVIEW\n---\n\n# by hand\n' > "$KI/review/unowned.md"
+printf -- '---\nstate: FOR_REVIEW\nfrom: pi5@x\nto: pi5\n---\n\n# theirs\n' > "$KI/review/theirs.md"
+out=$(as mac todo); has "$out" "unowned" && ! has "$out" "theirs" && ok || bad "todo must show a review without from/to, not someone else's: $out"
+as mac new mod-from --task t --module lib/x.py >/dev/null
+out=$(as mac show mod-from); has "$out" "module: lib/x.py" && ! has "$out" "@lib/x.py" && ok || bad "--module must not leak into from: $out"
+# sending a review back keeps the worker; start takes it over
+as mac new back-one --task t >/dev/null; as pi5 start back-one >/dev/null; as pi5 review back-one >/dev/null
+as mac triage back-one active >/dev/null
+has "$(as mac show back-one)" "to: pi5" && has "$(as mac show back-one)" "state: WIP" && ok || bad "triage active must keep the assignee"
+# a header without --- becomes the frontmatter instead of a stale second one
+printf 'state: FOR_REVIEW\nfrom: pi5@x\nmodule: a + b\n\n# title\n\nstate: in prose\n' > "$KI/review/half-fm.md"
+as mac done half-fm >/dev/null; out=$(cat "$KI/archive/half-fm.md")
+[ "$(grep -c '^state:' <<<"$out")" = 2 ] && has "$out" "state: in prose" && ! has "$out" "FOR_REVIEW" && has "$(as mac show half-fm --json)" '"from": "pi5@x"' && ok || bad "header without --- not adopted: $out"
+printf 'note: call Bob\n\ntext\n' > "$KI/review/prose.md"; as mac done prose >/dev/null
+has "$(sed -n '/^---$/,$p' "$KI/archive/prose.md" | tail -n +4)" "note: call Bob" && ok || bad "prose must stay in the body: $(cat "$KI/archive/prose.md")"
+# an installed Syncthing is no transport: only a synced folder above the root is
+mkdir -p "$TEST_ROOT/fakebin"; printf '#!/bin/sh\n' > "$TEST_ROOT/fakebin/syncthing"; chmod +x "$TEST_ROOT/fakebin/syncthing"
+out=$(PATH="$TEST_ROOT/fakebin:$PATH" as mac doctor); has "$out" "ok    transport: Syncthing" && bad "doctor must not trust an installed Syncthing: $out" || ok
+: > "$ISSUES_STATE_DIR/throway-sync"
+out=$(as mac doctor); has "$out" "uploads ALL projects" && ok || bad "doctor must say that changes upload everything: $out"
+rm "$ISSUES_STATE_DIR/throway-sync"; mkdir "$TEST_ROOT/.stfolder"
+has "$(as mac doctor)" "ok    transport: Syncthing" && ok || bad "a .stfolder above the root is Syncthing"
+rmdir "$TEST_ROOT/.stfolder"
+
 # ── sharing one project through a throway folder (own file, own mock) ──────
 wait "$TW_PID"; tw_rc=$?; tw_out=$(cat "$TEST_ROOT/throway.out")
 echo "$tw_out" | grep -E '^  (FAIL|WARN)' >&2

@@ -5,7 +5,7 @@ license: MIT
 compatibility: "Bash (macOS/Linux); python3 >= 3.9 + git for throway sharing, otherwise optional"
 metadata:
   author: skale
-  version: 1.11.0
+  version: 1.12.0
 ---
 
 # Issues
@@ -24,6 +24,7 @@ backlog (OPEN) → active (WIP) → review (FOR_REVIEW) → archive (DONE)
 | Request | Command |
 |---|---|
 | What is up? What should I do next? | `issues next`, then `issues todo` for reviews waiting on me |
+| Review the issues, accept them | [Check a review](#check-a-review) |
 | How does the board look? | `issues board`, details: `issues ls [column]` |
 | Is there an issue for X? | `issues find X` matches literal text: try short stems, German and English, then `--all` for closed ones |
 | Make an issue of this | `issues find` first, then `issues new` |
@@ -48,6 +49,16 @@ issues review <slug> "check: ..."    # done from your side; say how to verify
 - Stopping halfway: leave a comment with the state and the next step, so another session can go on.
 - **`review` or `done`?** "Do it" ends in `review`: report the result and wait. Use `issues done <slug> "landed in <hash>"` once the user accepts it or says to close it. Nothing committed yet → say that instead of a hash.
 - A commit belongs to an issue → note the hash in the same session. After a rebase the hash is dead: check with `git cat-file -e <hash>^{commit}` and correct it.
+
+## Check a review
+
+`issues ls review` lists all of them, `issues todo` only those waiting on you.
+
+1. Read the issue, then **test every criterion yourself**: code, tests, live service. A ticked box or "verified" in the text is a claim, and an old one may no longer hold.
+2. Report per issue: met, not met, or not testable, and with what evidence. Move nothing until the user decides, unless they already told you to close what passes.
+3. Passes → `issues done <slug> "<hash or evidence>"`. Leave boxes you could not test unticked and say so in a comment.
+4. Fails → `issues comment <slug> "missing: ..."`, then `issues triage <slug> active`: it goes back and keeps its assignee. `issues start` would take it over for you.
+5. Only a follow-up is left → close it and make the rest its own issue.
 
 ## Write an issue someone else can finish
 
