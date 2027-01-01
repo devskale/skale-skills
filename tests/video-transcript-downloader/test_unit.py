@@ -11,7 +11,9 @@ import re
 import shutil
 import subprocess
 import tempfile
+import threading
 import unittest
+from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
 SKILL = Path(__file__).resolve().parents[2] / "skills" / "video-transcript-downloader"
@@ -36,11 +38,18 @@ if "--dump-json" in a:
         print(json.dumps(info(i)))
 elif "--write-sub" in a:
     text = info(vid).get("vtt")
+    if text == "": sys.exit(0)  # there are none
     if text is None: sys.exit("ERROR: no subtitles")
     tries = open(d + "/log").read().count("--write-sub")
     if tries <= info(vid).get("refuse", 0): sys.exit("ERROR: HTTP Error 429: Too Many Requests")
     lang = a[a.index("--sub-lang") + 1]
     open(a[a.index("-o") + 1].replace("%(id)s", vid).replace("%(ext)s", lang + ".vtt"), "w").write(text)
+elif open(d + "/log").read().count("\n") <= info(vid).get("forbid", 0):
+    sys.exit("ERROR: unable to download video data: HTTP Error 403: Forbidden")
+elif "-f" in a and "--print" not in a:
+    import wave
+    w = wave.open(a[a.index("-o") + 1].replace("%(ext)s", "wav"), "wb")
+    w.setnchannels(1); w.setsampwidth(2); w.setframerate(8000); w.writeframes(b"\1\0" * 8000); w.close()
 elif "--print" in a:
     f = os.path.join(a[a.index("-P") + 1], "v.mp4"); open(f, "w").close(); print(f)
 '''
@@ -77,9 +86,9 @@ class Vtd(unittest.TestCase):
     def videos(self, videos):
         (self.t / "videos.json").write_text(json.dumps(videos))
 
-    def run_vtd(self, *args, rc=0):
+    def run_vtd(self, *args, rc=0, **more):
         env = {"PATH": os.environ["PATH"], "HOME": str(self.t / "home"), "FAKE": str(self.t),
-               "VTD_ENV_DIR": str(self.t / "env"), "VTD_INVOKED_PWD": str(self.cwd), "VTD_PAUSE": "0.01"}
+               "VTD_ENV_DIR": str(self.t / "env"), "VTD_INVOKED_PWD": str(self.cwd), "VTD_PAUSE": "0.01", **more}
         r = subprocess.run(["node", "scripts/vtd.js", *args], cwd=self.t / "skill", env=env,
                            capture_output=True, text=True, timeout=30)
         self.assertEqual(r.returncode, rc, r.stdout + r.stderr)
@@ -201,6 +210,13 @@ class TestFiles(Vtd):
     def test_a_real_playlist_is_refused(self):
         r = self.run_vtd("transcript", "--url", "https://www.youtube.com/playlist?list=PLx", rc=1)
         self.assertIn("several videos", r.stderr)
+
+    def test_refused_download_is_tried_again(self):
+        for refused, rc in ((2, 0), (3, 1)):
+            self.videos({"aaaaaaaaaaa": {"forbid": refused}})
+            (self.t / "log").unlink(missing_ok=True)
+            self.run_vtd("audio", "--url", WATCH + "aaaaaaaaaaa", "--output-dir", "out", rc=rc)
+            self.assertEqual(len(self.calls()), 3)
 
     def test_relative_directories_start_where_the_user_is(self):
         out = self.run_vtd("download", "--url", WATCH + "aaaaaaaaaaa", "--output-dir", "./out", "--", "-f", "137").stdout
@@ -336,6 +352,98 @@ class TestCookies(Vtd):
         self.assertEqual(self.cookies("--cookies"), "chrome:Profile 2")
         self.assertEqual(self.cookies("--cookies", "firefox"), "firefox")
         self.assertEqual(self.cookies("--cookies=chrome:Profile 5"), "chrome:Profile 5")
+
+
+class TestTranscribe(Vtd):
+    """Speech recognition for videos without captions, against a fake speech server."""
+
+    WORDS = [{"word": w, "start": i * 30, "end": i * 30 + 1} for i, w in enumerate(["Hallo", "Welt.", "Ende"])]
+
+    def setUp(self):
+        super().setUp()
+        self.videos({"aaaaaaaaaaa": {"fast": False, "vtt": "", "language": "de"}})
+        self.requests, self.answer = requests, answer = [], [200, {"language": "de", "words": self.WORDS}]
+
+        class Server(BaseHTTPRequestHandler):
+            def do_POST(self):
+                body = self.rfile.read(int(self.headers["Content-Length"]))
+                requests.append((self.path, self.headers["Authorization"], body))
+                self.send_response(answer[0])
+                self.end_headers()
+                self.wfile.write(b"  " + json.dumps(answer[1]).encode())
+
+            def log_message(self, *_):
+                pass
+
+        server = HTTPServer(("127.0.0.1", 0), Server)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        self.env = {"VTD_STT_URL": f"http://127.0.0.1:{server.server_port}/v1", "VTD_STT_KEY": "k3y"}
+
+    def go(self, *args, rc=0, **env):
+        return self.run_vtd("transcript", "--url", WATCH + "aaaaaaaaaaa", *args, rc=rc, **{**self.env, **env})
+
+    def test_only_on_request(self):
+        self.assertIn("--transcribe", self.go(rc=1).stderr)
+        self.assertEqual(self.requests, [])
+
+    def test_captions_come_first(self):
+        self.videos({})
+        self.go("--transcribe")
+        self.assertEqual(self.requests, [])
+
+    def test_refused_captions_are_no_missing_captions(self):
+        self.videos({"aaaaaaaaaaa": {"fast": False, "vtt": "x", "refuse": 9}})
+        self.assertIn("429", self.go("--transcribe", rc=1).stderr)
+        self.assertEqual(self.requests, [])
+
+    def test_sound_goes_to_the_server(self):
+        r = self.go("--transcribe")
+        path, auth, body = self.requests[0]
+        self.assertEqual((path, auth), ("/v1/audio/transcriptions", "Bearer k3y"))
+        self.assertIn(b"OggS", body)
+        self.assertRegex(body, rb'name="language"\r\n\r\nde\r\n')
+        self.assertIn("127.0.0.1", r.stderr)
+        text = (self.cwd / "transcripts" / self.files()[0]).read_text()
+        self.assertIn("source: speech recognition (tinyasr)\n", text)
+        self.assertTrue(text.endswith("---\nHallo Welt. Ende\n"), text)
+        self.assertIn("kept", self.go("--transcribe").stdout)
+
+    def test_timestamps(self):
+        self.assertEqual(self.go("--transcribe", "--timestamps", "--no-file").stdout, "[0:00] Hallo Welt.\n[1:00] Ende\n")
+
+    def test_unknown_language_is_detected(self):
+        self.videos({"aaaaaaaaaaa": {"fast": False, "vtt": "", "language": None}})
+        self.go("--transcribe")
+        self.assertRegex(self.requests[0][2], rb'name="language"\r\n\r\nauto\r\n')
+        self.assertIn("language: de\n", (self.cwd / "transcripts" / self.files()[0]).read_text())
+        self.assertIn("kept", self.go("--transcribe").stdout)
+
+    def test_list(self):
+        self.pick_list("b", f"- [A]({WATCH}aaaaaaaaaaa)")
+        self.assertIn("1 transcribed", self.run_vtd("transcript", "--list", "b", "--transcribe", **self.env).stderr)
+
+    def test_what_cannot_work_is_refused_before_the_upload(self):
+        self.assertIn("does not translate", self.go("--transcribe", "--lang", "en", rc=1).stderr)
+        self.assertIn("ubugrill-tts", self.go("--transcribe", rc=1, VTD_STT_KEY="", PATH=self.without_credgoo()).stderr)
+        self.videos({"aaaaaaaaaaa": {"fast": False, "vtt": "", "language": "ja"}})
+        self.assertIn("only de and en", self.go("--transcribe", rc=1).stderr)
+        self.assertEqual(self.requests, [])
+
+    def without_credgoo(self):
+        tools = self.t / "tools"
+        tools.mkdir()
+        for name in ("node", "ffmpeg", "python3"):
+            (tools / name).symlink_to(shutil.which(name))
+        return f"{tools}:/usr/bin:/bin"
+
+    def test_server_errors_are_shown(self):
+        for status in (422, 200):
+            self.answer[:] = [status, {"error": {"message": "no speech found"}}]
+            self.assertIn("speech server: no speech found", self.go("--transcribe", rc=1).stderr)
+        self.assertIn("not reachable", self.go("--transcribe", rc=1, VTD_STT_URL="http://127.0.0.1:9/v1").stderr)
+        self.assertEqual(self.files(), [])
 
 
 class TestMissingPackage(Vtd):

@@ -1,5 +1,12 @@
 ## Unreleased
 
+### vtd 1.5.0 — Transkripte auch ohne Untertitel
+- Neu: `--transcribe` erkennt die Sprache von Videos ohne Untertitel, auch mit `--list` und `search`.
+  Der Ton geht dafür an den eigenen Dienst auf ubugrill (TinyASR, Deutsch und Englisch), nichts läuft lokal.
+  Untertitel haben Vorrang, ohne die Option wird nichts hochgeladen. Dateikopf: `source: speech recognition`.
+- `--timestamps` und `--sections` gehen auch damit. Schlüssel: credgoo `ubugrill-tts`.
+- `download` und `audio` versuchen es nach YouTubes zufälligem Fehler 403 bis zu zweimal erneut.
+
 ### issues 1.12.0 — Reviews prüfen, `doctor` sagt die Wahrheit über den Abgleich
 - SKILL.md: neuer Abschnitt „Check a review“: jedes Kriterium selbst prüfen, mit Beleg abnehmen oder
   mit Kommentar zurückgeben (`triage <slug> active` behält die Zuweisung).

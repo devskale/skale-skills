@@ -13,6 +13,7 @@
 | Search | yt-dlp + `--proxy socks5://…` / Tor | ✅ | YouTube sees the exit node — slow, rate-limit prone (researched 2026-10) |
 | **Transcript** | vtd fast path (`youtube-transcript-plus`) | ⚠️ | YouTube sees your IP + *which video* — no account identity |
 | Transcript | vtd yt-dlp subtitles | ⚠️ | same — IP yes, identity no |
+| Transcript without captions | vtd `--transcribe` | ⚠️ | YouTube sees your IP; the sound goes to your own speech server |
 | **Transcript 🔒 age-restricted** | vtd `--cookies` | ❌❌ | Runs AS the cookie account — YouTube logs it on that account. The agent asks which profile BEFORE invoking (vtd SKILL.md hard rule) |
 | Lists, scores, fav/block channels | local files only | ✅ | `./lists/`, `~/.config/youtube-skill/`, caches — never leave the machine |
 

@@ -15,6 +15,7 @@
 | `--output-dir` | `~/Downloads` | Output directory for video/audio/subtitles |
 | `--limit` | `search`: 1, `--list`: all | Max videos |
 | `--force` | off | Replace a transcript that already exists |
+| `--transcribe` | off | No captions: send the sound to the speech server (German, English; up to about 4 h) |
 | `--cookies` | off | Browser cookies for age-restricted videos (`'chrome:Profile 2'` or `false`) |
 | `--query` | — | Search words (may stand without the flag) |
 | `--` | — | Pass remaining arguments verbatim to `yt-dlp` |
@@ -47,4 +48,7 @@ For non-English videos, original-language captions download reliably while trans
 | Missing `yt-dlp` | `bash install.sh` (or `brew install yt-dlp`) |
 | Missing `ffmpeg` | `brew install ffmpeg` / `sudo apt install ffmpeg` |
 | No subtitles found | Try another `--lang` or check `yt-dlp --list-subs` |
+| No captions at all | `--transcribe` |
+| `--transcribe` needs a key | `credgoo --add ubugrill-tts <key>` or `VTD_STT_KEY`; another server: `VTD_STT_URL` (OpenAI-compatible, `verbose_json` with `words`) |
+| HTTP 403 while downloading | YouTube refuses at random; `vtd` tries three times, then run it again |
 | JS challenge failure | Append `-- --remote-components ejs:github` |

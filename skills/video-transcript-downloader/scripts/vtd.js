@@ -97,7 +97,7 @@ function cookieArgs(opts) {
 // Flags per command. A flag that a command does not know is an error, never silently ignored.
 const VALUE_FLAGS = ["url", "list", "query", "lang", "limit", "transcript-dir", "output-dir"];
 const BROWSER_SPEC = /^(true|false|(brave|chrome|chromium|edge|firefox|opera|safari|vivaldi|whale)([+:].*)?)$/i;
-const TEXT_FLAGS = ["lang", "timestamps", "sections", "keep-brackets", "no-file", "no-to-file", "to-file", "transcript-dir", "limit", "force", "cookies"];
+const TEXT_FLAGS = ["lang", "timestamps", "sections", "keep-brackets", "no-file", "no-to-file", "to-file", "transcript-dir", "limit", "force", "cookies", "transcribe"];
 const COMMAND_FLAGS = {
   transcript: ["url", "list", ...TEXT_FLAGS],
   search: ["query", ...TEXT_FLAGS],
@@ -186,11 +186,16 @@ function run(cmd, args, { cwd } = {}) {
 }
 
 // Every yt-dlp call goes through here. A watch link copied out of a playlist (…&list=…) means
-// that one video; `-- --yes-playlist` still gets the whole list.
-async function ytDlp(args, { url, extra = [], cookieArgs = [] }) {
+// that one video; `-- --yes-playlist` still gets the whole list. `tries`: YouTube refuses about
+// every second media download at random, a new call gets a new address.
+async function ytDlp(args, { url, extra = [], cookieArgs = [], tries = 1 }) {
   const bin = resolveBin("yt-dlp", "/opt/homebrew/bin/yt-dlp");
   if (!bin) throw new Error("missing yt-dlp; install `yt-dlp` and ensure it is on PATH");
   const r = await run(bin, ["--no-playlist", ...args, ...cookieArgs, ...extra, "--", url]);
+  if (r.code !== 0 && tries > 1 && /HTTP Error 403/.test(r.err)) {
+    process.stderr.write("  download refused (403), trying again\n");
+    return ytDlp(args, { url, extra, cookieArgs, tries: tries - 1 });
+  }
   if (r.code !== 0) throw new Error(r.err.trim() || r.out.trim() || "yt-dlp failed");
   return r.out;
 }
@@ -429,6 +434,8 @@ function transcriptTarget(dir, base, { id, language }) {
   let name = base;
   let head = headOf(name);
   if (head && !mine(head)) head = headOf((name = `${base}_${id || "other"}`));
+  // language unknown: a transcript of this video is the one
+  if (head && mine(head) && !language) return { file: fileOf(name), existing: true };
   if (head && mine(head) && head.language !== lang) head = headOf((name = `${name}_${lang}`));
   if (head && !(mine(head) && head.language === lang)) throw new Error(`${fileOf(name)} holds another transcript; move it away first`);
   return { file: fileOf(name), existing: Boolean(head) };
@@ -471,7 +478,7 @@ function formatDurationHMS(totalSeconds) {
   return `${m}:${String(sec).padStart(2, "0")}`;
 }
 
-function writeTranscript({ file, text, meta, language, sections }) {
+function writeTranscript({ file, text, meta, language, sections, source }) {
   const q = (v) => JSON.stringify(String(v)); // a JSON string is valid YAML, whatever is in it
   const known = (key, v) => (v === undefined || v === null || v === "" ? [] : [`${key}: ${v}`]);
   const frontmatter = [
@@ -481,6 +488,7 @@ function writeTranscript({ file, text, meta, language, sections }) {
     ...known("id", meta.id),
     ...known("url", meta.webpageUrl),
     ...known("language", language),
+    ...known("source", source),
     ...(meta.uploader ? [`uploader: ${q(meta.uploader)}`] : []),
     ...known("likes", meta.likeCount),
     ...known("views", meta.viewCount),
@@ -529,7 +537,7 @@ async function ytDlpSubtitlesToTemp({ url, lang, extra = [], cookieArgs = [] }) 
       { url, extra, cookieArgs },
     );
     const files = fs.readdirSync(tmpDir).filter((f) => /\.(vtt|srt|ass|ttml)$/i.test(f));
-    if (files.length === 0) throw new Error(`no subtitles found (lang=${lang})`);
+    if (files.length === 0) throw new NoSubtitlesError(`no subtitles found (lang=${lang})`);
     return { tmpDir, subtitlePath: path.join(tmpDir, files[0]) };
   } catch (e) {
     fs.rmSync(tmpDir, { recursive: true, force: true });
@@ -537,9 +545,88 @@ async function ytDlpSubtitlesToTemp({ url, lang, extra = [], cookieArgs = [] }) 
   }
 }
 
+// ── Speech recognition (--transcribe): videos without captions ───────────────
+// TinyASR on the user's own server, see `server/stt-tiny` in the sttts repo. Only on request:
+// the sound of the video leaves this machine.
+
+const STT_URL = (process.env.VTD_STT_URL || "https://grill.kontext.one/audio/v1").replace(/\/+$/, "");
+const STT_LANGUAGES = ["de", "en"];
+const STT_MAX_MB = 30;
+
+class NoSubtitlesError extends Error {}
+
+async function sttKey() {
+  if (process.env.VTD_STT_KEY) return process.env.VTD_STT_KEY;
+  const credgoo = which("credgoo") || path.join(os.homedir(), ".local", "bin", "credgoo");
+  const r = await run(credgoo, ["ubugrill-tts"]);
+  const key = r.code === 0 ? r.out.trim().split("\n").pop() : "";
+  if (!key) throw new Error("--transcribe needs the key of the speech server: `credgoo --add ubugrill-tts <key>` or $VTD_STT_KEY");
+  return key;
+}
+
+// Words → one segment per sentence, or after 15 seconds without an end.
+function segmentsFromWords(words) {
+  const segments = [];
+  let open = null;
+  for (const { word, start, end } of words) {
+    if (open) open.text += ` ${word}`;
+    else segments.push((open = { offset: Math.round(start * 1000), text: word }));
+    if (/[.?!…]["»”]?$/.test(word) || end * 1000 - open.offset > 15000) open = null;
+  }
+  return segments;
+}
+
+async function recognizeSpeech({ url, meta, lang, extra, cookieArgs }) {
+  const base = (l) => l?.toLowerCase().split("-")[0];
+  const spoken = base(meta.language);
+  if (spoken && lang && base(lang) !== spoken) throw new Error(`no captions in ${lang}, and the video is spoken in ${spoken}: speech recognition does not translate`);
+  const language = spoken || base(lang) || "auto";
+  if (language !== "auto" && !STT_LANGUAGES.includes(language)) throw new Error(`no captions, and speech recognition knows only ${STT_LANGUAGES.join(" and ")}, not ${language}`);
+  const ffmpeg = resolveBin("ffmpeg", "/opt/homebrew/bin/ffmpeg");
+  if (!ffmpeg) throw new Error("missing ffmpeg; --transcribe needs it");
+  const key = await sttKey(); // before the download
+
+  note(`no captions: the sound goes to ${new URL(STT_URL).host} for speech recognition`);
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "vtd-audio-"));
+  try {
+    await ytDlp(["-f", "bestaudio/best", "-o", path.join(tmpDir, "in.%(ext)s")], { url, extra, cookieArgs, tries: 3 });
+    const source = fs.readdirSync(tmpDir).find((f) => f.startsWith("in."));
+    if (!source) throw new Error("no sound could be downloaded");
+    const sound = path.join(tmpDir, "sound.ogg");
+    const rate = Number(meta.duration) > 9000 ? "16k" : "24k"; // the server takes 30 MB
+    const r = await run(ffmpeg, ["-nostdin", "-v", "error", "-i", path.join(tmpDir, source), "-vn", "-ac", "1", "-ar", "16000", "-c:a", "libopus", "-b:a", rate, sound]);
+    if (r.code !== 0) throw new Error(`no usable sound: ${lastLine(r.err)}`);
+    if (fs.statSync(sound).size > STT_MAX_MB * 1e6) throw new Error(`too long for speech recognition (over ${STT_MAX_MB} MB)`);
+
+    const form = new FormData();
+    form.append("file", new Blob([fs.readFileSync(sound)]), "sound.ogg");
+    form.append("model", "tinyasr");
+    form.append("language", language);
+    form.append("response_format", "verbose_json");
+    let res;
+    let body;
+    try {
+      res = await fetch(`${STT_URL}/audio/transcriptions`, { method: "POST", headers: { Authorization: `Bearer ${key}` }, body: form });
+      body = await res.text();
+    } catch (e) {
+      throw new Error(`speech server not reachable: ${e.cause?.message || e.message}`);
+    }
+    let result = {};
+    try {
+      result = JSON.parse(body);
+    } catch {
+      debug(`speech server answered: ${body.slice(0, 200)}`);
+    }
+    if (!res.ok || !result.words) throw new Error(`speech server: ${result.error?.message || `HTTP ${res.status}`}`);
+    return { segments: segmentsFromWords(result.words), language: result.language };
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+}
+
 // Returns { file, kept } or, without toFile, { text }. `baseName(meta)` names the file.
 async function downloadTranscript({
-  url, lang, timestamps, sections, keepBrackets, extra, toFile, transcriptDir, meta, force,
+  url, lang, timestamps, sections, keepBrackets, extra, toFile, transcriptDir, meta, force, transcribe,
   baseName = transcriptBaseName, cookieArgs = [],
 }) {
   // Metadata first: it holds the languages, the chapters and what the file is called.
@@ -552,7 +639,7 @@ async function downloadTranscript({
       meta = { id: extractYouTubeId(url), webpageUrl: url };
     }
   }
-  const { code: language, ytdlp: track } = pickLanguage(meta, lang);
+  let { code: language, ytdlp: track } = pickLanguage(meta, lang);
   if (!lang && language && !/^en\b/i.test(language)) note(`language: ${language} (the video's own; --lang picks another)`);
 
   let target = null;
@@ -564,6 +651,7 @@ async function downloadTranscript({
   // Preferred: youtube-transcript-plus (fast, no files, but cannot send cookies).
   let segments = [];
   let overlap = {};
+  let source;
   const id = isYouTubeUrl(url) || extractYouTubeId(url) === url ? extractYouTubeId(url) : null;
   if (id && !cookieArgs.length) {
     try {
@@ -573,9 +661,17 @@ async function downloadTranscript({
     }
   }
   if (segments.length === 0) {
-    const fetched = await fetchYtDlpSegments(url, track, extra, cookieArgs);
-    segments = fetched.segments;
-    overlap = { overlapping: true, rolling: fetched.rolling };
+    try {
+      const fetched = await fetchYtDlpSegments(url, track, extra, cookieArgs);
+      segments = fetched.segments;
+      overlap = { overlapping: true, rolling: fetched.rolling };
+    } catch (e) {
+      // only when there are none: a refused request (429, login) is not a reason to recognize speech
+      if (!(e instanceof NoSubtitlesError)) throw e;
+      if (!transcribe) throw new Error(`${e.message}; --transcribe recognizes the speech (German, English)`);
+      ({ segments, language } = await recognizeSpeech({ url, meta, lang, extra, cookieArgs }));
+      source = "speech recognition (tinyasr)";
+    }
   }
   const cleaned = cleanSegmentsWithOffset(segments, { keepBrackets, ...overlap });
   if (cleaned.length === 0) throw new Error("empty transcript");
@@ -584,7 +680,7 @@ async function downloadTranscript({
   if (sections && !timestamps && !meta.chapters?.length) note("--sections: this video has no chapters");
   const text = bodyFromCleaned(cleaned, { timestamps, sections, chapters: meta.chapters });
   if (!toFile) return { text };
-  writeTranscript({ file: target.file, text, meta, language, sections });
+  writeTranscript({ file: target.file, text, meta, language, sections, source });
   return { file: target.file, kept: false };
 }
 
@@ -658,7 +754,7 @@ async function retryWhenRateLimited(task) {
   }
 }
 
-async function cmdTranscriptList({ list, lang, timestamps, sections, keepBrackets, extra, force, limit, invokedPwd, transcriptDir, cookieArgs = [] }) {
+async function cmdTranscriptList({ list, lang, timestamps, sections, keepBrackets, extra, force, limit, invokedPwd, transcriptDir, transcribe, cookieArgs = [] }) {
   const listPath = resolveListPath(list, invokedPwd);
   if (!listPath) die(`list not found: ${list} (looked for ${/[\\/]/.test(list) ? list : `./lists/${list}.md`})`);
   const picks = parseListSection(fs.readFileSync(listPath, "utf8"), "Picks");
@@ -702,6 +798,7 @@ async function cmdTranscriptList({ list, lang, timestamps, sections, keepBracket
         transcriptDir: dir,
         baseName: (meta) => `${p.id || slugifyForFile(meta.id) || "noid"}__${slugifyForFile(p.title, 60) || "video"}`,
         force,
+        transcribe,
         cookieArgs,
       }));
       refused = 0;
@@ -802,7 +899,7 @@ async function downloadFiles(args, { url, outputDir, extra, cookieArgs }) {
   // `--print after_move:filepath` gives the final path after merges/remux.
   const out = await ytDlp(
     ["-P", outputDir, "-o", "%(title).200B (%(id)s).%(ext)s", ...args, "--print", "after_move:filepath"],
-    { url, extra, cookieArgs },
+    { url, extra, cookieArgs, tries: 3 },
   );
   const files = out.split("\n").map((l) => l.trim()).filter((l) => path.isAbsolute(l) && fs.existsSync(l));
   if (!files.length) die(out.trim() || "could not determine downloaded file path");
@@ -824,8 +921,8 @@ async function cmdFormats({ url, extra, cookieArgs }) {
 
 function usage() {
   return `usage:
-  vtd transcript --url 'https://…' [--lang de] [--timestamps] [--sections] [--keep-brackets] [--no-file] [--transcript-dir ./transcripts] [--force] [--cookies] [-- <yt-dlp extra…>]
-  vtd transcript --list <name|file> [--limit N] [--lang de] [--force] [--sections] [--cookies]   # transcribe a youtube list's ## Picks
+  vtd transcript --url 'https://…' [--lang de] [--timestamps] [--sections] [--keep-brackets] [--no-file] [--transcript-dir ./transcripts] [--force] [--transcribe] [--cookies] [-- <yt-dlp extra…>]
+  vtd transcript --list <name|file> [--limit N] [--lang de] [--force] [--sections] [--transcribe] [--cookies]   # transcribe a youtube list's ## Picks
   vtd search     'query' [--limit 3] [same flags as transcript --url]
   vtd download   --url 'https://…' [--output-dir ~/Downloads] [--cookies] [-- <yt-dlp extra…>]
   vtd audio      --url 'https://…' [--output-dir ~/Downloads] [--cookies] [-- <yt-dlp extra…>]
@@ -837,6 +934,7 @@ function usage() {
 
   --lang:    default is the language the video is spoken in
   --force:   replace a transcript that exists already
+  --transcribe: no captions? Send the sound to the own speech server (German, English)
   --cookies: read browser profile from config (~/.config/vtd-skill/config.json)
              or pass a browser spec directly: --cookies 'chrome:Profile 1'
              use --cookies false to disable (overrides config)`;
@@ -895,6 +993,7 @@ async function main() {
     sections: Boolean(opts.sections),
     keepBrackets: Boolean(opts["keep-brackets"]),
     force: Boolean(opts.force),
+    transcribe: Boolean(opts.transcribe),
     limit: opts.limit && Number(opts.limit),
     extra: opts.extra || [],
     toFile,

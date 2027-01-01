@@ -5,7 +5,7 @@ description: Bash skill — download videos, audio, subtitles, or clean transcri
 license: MIT
 compatibility: "Node 18+ (youtube-transcript-plus) or yt-dlp on PATH; network for downloads"
 metadata:
-  version: "1.4.1"
+  version: "1.5.0"
 ---
 
 # Video Transcript Downloader
@@ -37,6 +37,14 @@ vtd transcript --url 'https://...' --transcript-dir ./t/  # custom output dir (f
 ```
 
 YouTube tries `youtube-transcript-plus` first, then `yt-dlp` subtitles; non-YouTube uses `yt-dlp`.
+
+## Videos without captions (`--transcribe`)
+
+```bash
+vtd transcript --url 'https://...' --transcribe           # also with --list and search
+```
+
+Captions come first. Only if there are none, the **sound is uploaded** to the own speech server (TinyASR, German and English, about 20 s per 10 min); the file then says `source: speech recognition`. Without the flag nothing is uploaded; names and technical terms may be misheard. Key: credgoo `ubugrill-tts`.
 
 ## Batch from a `youtube` list
 
