@@ -171,10 +171,7 @@
     <circle cx="255" cy="415" r="15" fill="#FDF0D0" stroke="#F5A623" stroke-width="2.4" stroke-dasharray="5 4" stroke-linecap="round"/>
     <text text-anchor="middle" dominant-baseline="central" font-family="'Patrick Hand', cursive" font-size="18" font-weight="400" fill="#3A3A3A"><tspan x="255" y="415.0">1</tspan></text>
   </g>
-<g>
-    <rect x="469.8" y="372.0" width="70.4" height="25.9" rx="7" fill="#FCFDFF" opacity="0.9"/>
-    <text text-anchor="middle" dominant-baseline="central" font-family="'Patrick Hand', cursive" font-size="19" font-weight="400" fill="#3A3A3A"><tspan x="505" y="385.0">one pass</tspan></text>
-  </g>
+<text text-anchor="middle" dominant-baseline="central" font-family="'Patrick Hand', cursive" font-size="19" font-weight="400" fill="#3A3A3A"><tspan x="505" y="385.0">one pass</tspan></text>
 <g>
     <circle cx="505" cy="415" r="15" fill="#FDF0D0" stroke="#F5A623" stroke-width="2.4" stroke-dasharray="5 4" stroke-linecap="round"/>
     <text text-anchor="middle" dominant-baseline="central" font-family="'Patrick Hand', cursive" font-size="18" font-weight="400" fill="#3A3A3A"><tspan x="505" y="415.0">2</tspan></text>
@@ -183,42 +180,24 @@
     <circle cx="770" cy="415" r="15" fill="#FDF0D0" stroke="#F5A623" stroke-width="2.4" stroke-dasharray="5 4" stroke-linecap="round"/>
     <text text-anchor="middle" dominant-baseline="central" font-family="'Patrick Hand', cursive" font-size="18" font-weight="400" fill="#3A3A3A"><tspan x="770" y="415.0">3</tspan></text>
   </g>
-<g>
-    <rect x="825.5" y="287.0" width="36.9" height="25.9" rx="7" fill="#FCFDFF" opacity="0.9"/>
-    <text text-anchor="middle" dominant-baseline="central" font-family="'Patrick Hand', cursive" font-size="19" font-weight="400" fill="#3A3A3A"><tspan x="844" y="300.0">call</tspan></text>
-  </g>
+<text text-anchor="middle" dominant-baseline="central" font-family="'Patrick Hand', cursive" font-size="19" font-weight="400" fill="#3A3A3A"><tspan x="844" y="300.0">call</tspan></text>
 <g>
     <circle cx="890" cy="300" r="15" fill="#FDF0D0" stroke="#F5A623" stroke-width="2.4" stroke-dasharray="5 4" stroke-linecap="round"/>
     <text text-anchor="middle" dominant-baseline="central" font-family="'Patrick Hand', cursive" font-size="18" font-weight="400" fill="#3A3A3A"><tspan x="890" y="300.0">4</tspan></text>
   </g>
-<g>
-    <rect x="941.5" y="287.0" width="73.0" height="25.9" rx="7" fill="#FCFDFF" opacity="0.9"/>
-    <text text-anchor="middle" dominant-baseline="central" font-family="'Patrick Hand', cursive" font-size="19" font-weight="400" fill="#3A3A3A"><tspan x="978" y="300.0">passages</tspan></text>
-  </g>
-<g>
-    <rect x="796.8" y="527.0" width="91.2" height="25.9" rx="7" fill="#FCFDFF" opacity="0.9"/>
-    <text text-anchor="middle" dominant-baseline="central" font-family="'Patrick Hand', cursive" font-size="19" font-weight="400" fill="#3A3A3A"><tspan x="842.404" y="540.0">resolve #E*</tspan></text>
-  </g>
+<text text-anchor="middle" dominant-baseline="central" font-family="'Patrick Hand', cursive" font-size="19" font-weight="400" fill="#3A3A3A"><tspan x="978" y="300.0">passages</tspan></text>
+<text text-anchor="middle" dominant-baseline="central" font-family="'Patrick Hand', cursive" font-size="19" font-weight="400" fill="#3A3A3A"><tspan x="842.404" y="540.0">resolve #E*</tspan></text>
 <g>
     <circle cx="905" cy="540" r="15" fill="#FDF0D0" stroke="#F5A623" stroke-width="2.4" stroke-dasharray="5 4" stroke-linecap="round"/>
     <text text-anchor="middle" dominant-baseline="central" font-family="'Patrick Hand', cursive" font-size="18" font-weight="400" fill="#3A3A3A"><tspan x="905" y="540.0">5</tspan></text>
   </g>
-<g>
-    <rect x="735.0" y="622.0" width="69.9" height="25.9" rx="7" fill="#FCFDFF" opacity="0.9"/>
-    <text text-anchor="middle" dominant-baseline="central" font-family="'Patrick Hand', cursive" font-size="19" font-weight="400" fill="#3A3A3A"><tspan x="770" y="635.0">evidence</tspan></text>
-  </g>
+<text text-anchor="middle" dominant-baseline="central" font-family="'Patrick Hand', cursive" font-size="19" font-weight="400" fill="#3A3A3A"><tspan x="770" y="635.0">evidence</tspan></text>
 <g>
     <circle cx="770" cy="665" r="15" fill="#FDF0D0" stroke="#F5A623" stroke-width="2.4" stroke-dasharray="5 4" stroke-linecap="round"/>
     <text text-anchor="middle" dominant-baseline="central" font-family="'Patrick Hand', cursive" font-size="18" font-weight="400" fill="#3A3A3A"><tspan x="770" y="665.0">6</tspan></text>
   </g>
-<g>
-    <rect x="587.8" y="527.0" width="41.2" height="25.9" rx="7" fill="#FCFDFF" opacity="0.9"/>
-    <text text-anchor="middle" dominant-baseline="central" font-family="'Patrick Hand', cursive" font-size="19" font-weight="400" fill="#3A3A3A"><tspan x="608.389" y="540.0">plan</tspan></text>
-  </g>
-<g>
-    <rect x="349.7" y="622.0" width="70.6" height="25.9" rx="7" fill="#FCFDFF" opacity="0.9"/>
-    <text text-anchor="middle" dominant-baseline="central" font-family="'Patrick Hand', cursive" font-size="19" font-weight="400" fill="#3A3A3A"><tspan x="385" y="635.0">compose</tspan></text>
-  </g>
+<text text-anchor="middle" dominant-baseline="central" font-family="'Patrick Hand', cursive" font-size="19" font-weight="400" fill="#3A3A3A"><tspan x="608.389" y="540.0">plan</tspan></text>
+<text text-anchor="middle" dominant-baseline="central" font-family="'Patrick Hand', cursive" font-size="19" font-weight="400" fill="#3A3A3A"><tspan x="385" y="635.0">compose</tspan></text>
 <g>
     <circle cx="385" cy="665" r="15" fill="#FDF0D0" stroke="#F5A623" stroke-width="2.4" stroke-dasharray="5 4" stroke-linecap="round"/>
     <text text-anchor="middle" dominant-baseline="central" font-family="'Patrick Hand', cursive" font-size="18" font-weight="400" fill="#3A3A3A"><tspan x="385" y="665.0">7</tspan></text>

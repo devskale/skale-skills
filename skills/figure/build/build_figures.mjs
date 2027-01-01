@@ -1,7 +1,9 @@
 #!/usr/bin/env node
 // Build every figure spec into a matching SVG + PNG, consistently.
 //
-//   node build/build_figures.mjs [spec.fig.mjs ...]      (specs may live in any project)
+//   node build/build_figures.mjs [--outline] [spec.fig.mjs ...]   (specs may live in any project)
+//
+// --outline also writes <name>.outlined.svg: text as shapes, so no font is needed to view it.
 //
 // With no args it builds every *.fig.mjs under diagrams/, RECURSIVELY — specs are
 // organised in per-topic subfolders (e.g. diagrams/architectures/). Each spec module
@@ -44,7 +46,8 @@ function findSpecs(dir) {
   return out;
 }
 
-const args = process.argv.slice(2).map((a) => resolve(a));
+const outline = process.argv.includes('--outline');
+const args = process.argv.slice(2).filter((a) => a !== '--outline').map((a) => resolve(a));
 const specs = args.length ? args : (existsSync(DIAGRAMS) ? findSpecs(DIAGRAMS) : []);
 
 if (!specs.length) { console.log('no *.fig.mjs specs found under diagrams/'); process.exit(0); }
@@ -52,6 +55,8 @@ if (!specs.length) { console.log('no *.fig.mjs specs found under diagrams/'); pr
 // Only a missing rasterizer makes the PNG optional; a render that fails is a build failure.
 const canRaster = findRsvg() !== null;
 if (!canRaster) process.stderr.write('⚠ rsvg-convert not found — building SVG only (brew install librsvg / apt install librsvg2-bin)\n');
+
+if (!canRaster && outline) { process.stderr.write('✗ --outline needs rsvg-convert\n'); process.exit(1); }
 
 let failed = 0;
 for (const specPath of specs) {
@@ -83,8 +88,9 @@ for (const specPath of specs) {
   if (!canRaster) { console.log('built', name, '->', svgPath); continue; }
   try {
     writeFileSync(pngPath, renderSVG(svg, SCALE));
+    if (outline) writeFileSync(join(outDir, `${name}.outlined.svg`), renderSVG(svg, 1, 'svg'));
   } catch (e) {
-    process.stderr.write(`✗ ${name} — PNG render failed (SVG: ${svgPath}): ${e.message}\n`);
+    process.stderr.write(`✗ ${name} — render failed (SVG: ${svgPath}): ${e.message}\n`);
     failed++;
     continue;
   }

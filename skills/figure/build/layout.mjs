@@ -11,6 +11,8 @@
 // Text extents come from textBox: real Patrick Hand glyph widths, one home for both consumers.
 
 import { textWidth } from './font-metrics.mjs';
+import { placeNodes, usesGrid } from './grid.mjs';
+import { routeEdges, segmentHitsBox, segments } from './route.mjs';
 
 // resolved box: { x, y, w, h, cx, cy }
 function boxOf(n) {
@@ -18,31 +20,8 @@ function boxOf(n) {
   return { x: n.x, y: n.y, w, h, cx: n.x + w / 2, cy: n.y + h / 2 };
 }
 
-// anchor point of a box on a given side (or its center if side unknown)
-function anchor(b, side) {
-  switch (side) {
-    case 'top':    return [b.cx, b.y];
-    case 'bottom': return [b.cx, b.y + b.h];
-    case 'left':   return [b.x, b.cy];
-    case 'right':  return [b.x + b.w, b.cy];
-    default:       return [b.cx, b.cy];
-  }
-}
-
-// auto-pick source/target sides from the two boxes' relative position
-function autoSides(a, b) {
-  const dx = b.cx - a.cx, dy = b.cy - a.cy;
-  if (Math.abs(dx) >= Math.abs(dy)) return dx >= 0 ? ['right', 'left'] : ['left', 'right'];
-  return dy >= 0 ? ['bottom', 'top'] : ['top', 'bottom'];
-}
-
-// resolve one edge's polyline (explicit path wins; else anchors by given/auto sides)
-function edgePts(e, boxes) {
-  if (e.path) return e.path.slice();
-  const A = boxes[e.from], B = boxes[e.to];
-  const [autoFrom, autoTo] = autoSides(A, B);      // each side falls back on its own
-  return [anchor(A, e.fromSide ?? autoFrom), anchor(B, e.toSide ?? autoTo)];
-}
+// A grouping frame drawn around other nodes: no content of its own, or explicitly unfilled.
+export const isContainer = (n) => n.fill === 'none' || (!n.icon && !n.label);
 
 // cumulative segment lengths of a polyline: { segs:[], total } — shared by pointAlong
 // and segDirAt so the length walk lives in one place.
@@ -117,76 +96,52 @@ function clearGap([nx, ny], { halfW, halfH }, hasBadge, min) {
   return Math.max(min, reach + obstacle);
 }
 
-// resolve a label overlay: { pos, halfW, halfH, text, size } (pos from path geometry)
-function resolveLabel(e, pts) {
-  const size = 19;
-  const t = e.labelT ?? 0.5;
-  const dims = textBox(e.label, size);
-  const base = e.labelAt ?? pointAlong(pts, t);
-  let pos;
-  if (e.labelOffset) {
-    pos = [base[0] + e.labelOffset[0], base[1] + e.labelOffset[1]];
-  } else {
-    const [nx, ny] = normalAt(pts, t);
-    const hasBadge = e.badge != null;
-    const gap = clearGap([nx, ny], dims, hasBadge, hasBadge ? 30 : 22);
-    pos = [base[0] + nx * gap, base[1] + ny * gap];
+// Best spot for a text rect beside a line (or on it, for badges: gap 0). Starts at t0 on the
+// upper side and moves only as far as needed to clear boxes, other text, lines and bends.
+function findSpot(pts, t0, dims, gapFor, clear) {
+  const { total } = segLengths(pts);
+  let best = null;
+  for (const t of [t0, ...Array.from({ length: 81 }, (_, i) => i / 80)]) {
+    const [x, y] = pointAlong(pts, t), n = normalAt(pts, t), gap = gapFor(n);
+    const atBend = pts.slice(1, -1).some(([bx, by]) => Math.hypot(bx - x, by - y) < 28) ? 60 : 0;
+    for (const flip of gap ? [1, -1] : [1]) {
+      const pos = [x + n[0] * gap * flip, y + n[1] * gap * flip];
+      const cost = Math.abs(t - t0) * total + (flip < 0 ? 14 : 0) + atBend + clear({ pos, ...dims });
+      if (!best || cost < best.cost) best = { cost, pos };
+    }
   }
-  return { pos, text: e.label, size, ...dims };
+  return best.pos;
 }
 
-// resolve a branch (YES/NO) overlay: { pos, text } (near source, offset off the line)
-function resolveBranch(e, pts, rects) {
-  const t = e.branchT ?? 0.2;
-  const text = String(e.branch).toUpperCase();
-  const dims = textBox(text, 20);
-  const base = e.branchAt ?? clearPointOnPath(pts, rects, t);
-  let pos;
-  if (e.branchOffset) {
-    pos = [base[0] + e.branchOffset[0], base[1] + e.branchOffset[1]];
-  } else {
-    const [nx, ny] = normalAt(pts, t);
-    const gap = clearGap([nx, ny], dims, e.badge != null, 24);
-    pos = [base[0] + nx * gap, base[1] + ny * gap];
-  }
-  return { pos, text, ...dims };
+// Position of an edge's text: explicit overrides win, otherwise the best free spot.
+function besideLine(pts, dims, { at, offset, t, t0, min, hasBadge }, clear) {
+  const gapFor = (n) => clearGap(n, dims, hasBadge, min);
+  if (at == null && offset == null && t == null) return findSpot(pts, t0, dims, gapFor, clear);
+  const base = at ?? pointAlong(pts, t ?? t0);
+  if (offset) return [base[0] + offset[0], base[1] + offset[1]];
+  const n = normalAt(pts, t ?? t0), gap = gapFor(n);
+  return [base[0] + n[0] * gap, base[1] + n[1] * gap];
 }
 
-// is point p within margin m of any node rect?
-function inAnyRect(p, rects, m) {
-  return rects.some((r) => p[0] >= r.x - m && p[0] <= r.x + r.w + m &&
-                           p[1] >= r.y - m && p[1] <= r.y + r.h + m);
+const GROUP_PAD = 16, GROUP_HEAD = 34, GROUP_TEXT = 18;
+
+// Outline of a group: its members plus padding, and headroom for the label.
+function groupBox(g, boxes) {
+  const m = g.nodes.map((id) => boxes[id]);
+  const x = Math.min(...m.map((b) => b.x)) - GROUP_PAD;
+  const y = Math.min(...m.map((b) => b.y)) - (g.label ? GROUP_HEAD : GROUP_PAD);
+  const dims = g.label ? textBox(g.label, GROUP_TEXT) : null;
+  const w = Math.max(Math.max(...m.map((b) => b.x + b.w)) + GROUP_PAD - x, dims ? 2 * dims.halfW + 16 : 0);
+  const h = Math.max(...m.map((b) => b.y + b.h)) + GROUP_PAD - y;
+  const box = { x, y, w, h, cx: x + w / 2, cy: y + h / 2 };
+  if (dims) box.label = { pos: [x + 8 + dims.halfW, y + GROUP_HEAD / 2 + 1], text: g.label, size: GROUP_TEXT, ...dims };
+  return box;
 }
 
-// point on the path nearest preferredT that is NOT inside/near any node box, so a
-// badge/branch always lands in clear whitespace (never clipped by or overlapping a box).
-function clearPointOnPath(pts, rects, preferredT, m = 14) {
-  let best = null, bestD = Infinity;
-  for (let i = 0; i <= 240; i++) {
-    const t = i / 240;
-    const p = pointAlong(pts, t);
-    if (inAnyRect(p, rects, m)) continue;
-    const d = Math.abs(t - preferredT);
-    if (d < bestD) { bestD = d; best = p; }
-  }
-  return best ?? pointAlong(pts, preferredT);
-}
+const rectOf = ({ pos, halfW, halfH }) => ({ x: pos[0] - halfW, y: pos[1] - halfH, w: 2 * halfW, h: 2 * halfH });
+const touches = (a, b, m) => a.x < b.x + b.w - m && a.x + a.w > b.x + m && a.y < b.y + b.h - m && a.y + a.h > b.y + m;
 
 export function layout(spec) {
-  const width = spec.width ?? 1200;
-  const height = spec.height ?? 800;
-  const nodes = spec.nodes ?? [];
-  const boxes = Object.fromEntries(nodes.map((n) => {
-    const b = boxOf(n);
-    // resolve the node's own label onto the box (pos + dims) — single source for both
-    // compose's emission and review's collision check.
-    if (n.label != null && n.label !== '') {
-      const size = n.labelSize ?? 20;
-      const ly = n.icon ? b.y + b.h * 0.78 : b.cy;
-      b.label = { pos: [b.cx, ly], text: n.label, size, ...textBox(n.label, size) };
-    }
-    return [n.id, b];
-  }));
   const title = (() => {
     if (spec.title == null) return undefined;
     const x = spec.titleX ?? 46, y = spec.titleY ?? 62, size = spec.titleSize ?? 40;
@@ -196,16 +151,90 @@ export function layout(spec) {
     // approximate center — titles sit top-left with headroom, so this is plenty for bounds.)
     return { x, y, size, text: spec.title, ...dims, pos: [x + dims.halfW, y] };
   })();
-  const edges = (spec.edges ?? []).map((e) => {
-    const pts = edgePts(e, boxes);
-    const out = { from: e.from, to: e.to, pts, dashed: e.dashed === false ? false : true };
-    if (e.label != null) out.label = resolveLabel(e, pts);
-    if (e.badge != null || e.branch != null) {
-      const rects = Object.values(boxes);          // hoisted: computed once per edge
-      if (e.badge != null) out.badge = { pos: e.badgeAt ?? clearPointOnPath(pts, rects, e.badgeT ?? 0.5), n: e.badge, halfW: BADGE_HALF, halfH: BADGE_HALF };
-      if (e.branch != null) out.branch = resolveBranch(e, pts, rects);
-    }
-    return out;
+
+  // boxes + groups; grid figures are pushed right/down until group outlines fit as well
+  const resolve = (origin) => {
+    const nodes = usesGrid(spec) ? placeNodes(spec, origin) : spec.nodes ?? [];
+    const boxes = Object.fromEntries(nodes.map((n) => {
+      const b = boxOf(n);
+      // resolve the node's own label onto the box (pos + dims) — single source for both
+      // compose's emission and review's collision check.
+      if (n.label != null && n.label !== '') {
+        const size = n.labelSize ?? 20;
+        const ly = n.icon ? b.y + b.h * 0.78 : b.cy;
+        b.label = { pos: [b.cx, ly], text: n.label, size, ...textBox(n.label, size) };
+      }
+      return [n.id, b];
+    }));
+    return { boxes, groups: (spec.groups ?? []).map((g) => groupBox(g, boxes)) };
+  };
+  const margin = 60, top = title ? title.y + 48 : margin;
+  let { boxes, groups } = resolve([margin, top]);
+  if (usesGrid(spec) && groups.length) {
+    const push = (least, k) => Math.max(0, least - Math.min(...groups.map((g) => g[k])));
+    ({ boxes, groups } = resolve([margin + push(44, 'x'), top + push(title ? title.y + 34 : 40, 'y')]));
+  }
+
+  // routes
+  const nodeList = spec.nodes ?? [], specEdges = spec.edges ?? [];
+  const ends = { ...boxes };
+  (spec.groups ?? []).forEach((g, i) => { if (g.id != null) ends[g.id] = groups[i]; });
+  const membersOf = (id) => (spec.groups ?? []).find((g) => g.id === id)?.nodes ?? [];
+  const solid = nodeList.filter((n) => !isContainer(n)).map((n) => n.id);
+  const texts = [title, ...groups.map((g) => g.label)].filter(Boolean);
+  const obstacles = (e) => {
+    const inside = new Set([...membersOf(e.from), ...membersOf(e.to)]);
+    const own = [ends[e.from], ends[e.to]].filter((b) => groups.includes(b));
+    return [...solid.filter((id) => !inside.has(id)).map((id) => boxes[id]), ...own,
+      ...texts.filter((t) => !own.some((b) => b.label === t)).map(rectOf)];
+  };
+  const borders = groups.flatMap(({ x, y, w, h }) => segments([[x, y], [x + w, y], [x + w, y + h], [x, y + h], [x, y]]));
+  const routes = routeEdges(specEdges, ends, obstacles, borders);
+
+  // text on edges: badges first (they sit on the line), then branches, then labels
+  const edges = specEdges.map((e, i) => ({ from: e.from, to: e.to, pts: routes[i], dashed: e.dashed !== false }));
+  const lines = routes.map(segments);
+  const taken = texts.map(rectOf);
+  const nodeBoxes = solid.map((id) => boxes[id]);
+  const penalty = (own) => (r) => {
+    const box = rectOf(r);
+    return 1000 * (nodeBoxes.filter((b) => touches(box, b, -1)).length + taken.filter((b) => touches(box, b, 0)).length
+        + (box.x < 10 || box.y < 10 ? 1 : 0))
+      + 600 * lines.filter((l, i) => i !== own && l.some(([p, q]) => segmentHitsBox(p, q, box, 1))).length
+      + 100 * groups.filter((g) => touches(box, g, 0) && !(box.x > g.x && box.y > g.y && box.x + box.w < g.x + g.w && box.y + box.h < g.y + g.h)).length;
+  };
+  const put = (i, kind, value) => {
+    const box = rectOf(value);
+    // a halo is only needed where the text lies over something
+    value.halo = lines.some((l) => l.some(([p, q]) => segmentHitsBox(p, q, box, 0))) || nodeBoxes.some((b) => touches(box, b, 0));
+    edges[i][kind] = value; taken.push(box);
+  };
+  specEdges.forEach((e, i) => {
+    if (e.badge == null) return;
+    const dims = { halfW: BADGE_HALF, halfH: BADGE_HALF };
+    put(i, 'badge', { pos: e.badgeAt ?? findSpot(routes[i], e.badgeT ?? 0.5, dims, () => 0, penalty(i)), n: e.badge, ...dims });
   });
-  return { width, height, boxes, title, edges };
+  specEdges.forEach((e, i) => {
+    if (e.branch == null) return;
+    const text = String(e.branch).toUpperCase(), dims = textBox(text, 20);
+    const how = { at: e.branchAt, offset: e.branchOffset, t: e.branchT, t0: 0.2, min: 24, hasBadge: e.badge != null };
+    put(i, 'branch', { pos: besideLine(routes[i], dims, how, penalty(-1)), text, ...dims });
+  });
+  specEdges.forEach((e, i) => {
+    if (e.label == null) return;
+    const size = 19, dims = textBox(e.label, size), hasBadge = e.badge != null;
+    const how = { at: e.labelAt, offset: e.labelOffset, t: e.labelT, t0: 0.5, min: hasBadge ? 30 : 22, hasBadge };
+    put(i, 'label', { pos: besideLine(routes[i], dims, how, penalty(-1)), text: e.label, size, ...dims });
+  });
+
+  // canvas: grid figures size themselves around everything drawn
+  const reach = (k, size, i) => Math.ceil(Math.max(
+    ...Object.values(boxes).map((b) => b[k] + b[size] + margin), ...groups.map((g) => g[k] + g[size] + 44),
+    ...routes.flat().map((p) => p[i] + 30), ...taken.map((r) => r[k] + r[size] + 24)));
+  const auto = usesGrid(spec);
+  return {
+    width: spec.width ?? (auto ? reach('x', 'w', 0) : 1200),
+    height: spec.height ?? (auto ? reach('y', 'h', 1) : 800),
+    boxes, groups, title, edges,
+  };
 }

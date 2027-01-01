@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="120" height="120" role="img" aria-label="Email — envelope">
+  <!-- Self-made, CC0. Role: email / notification. Colour: lilac #B9A7D6 -->
+  <g fill="none" stroke="#B9A7D6" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M20 38 q0 -6 6 -6 h68.5 q6 0 6 6 v45 q0 6 -6 6 h-69 q-6 0 -6 -6 z" fill="#EBE3F3"/>
+    <path d="M22 36 l33 28 q5 4 10 0 l33 -28"/>
+    <path d="M23 86 l24 -25 M97 86 l-24 -25" stroke-width="2.6"/>
+  </g>
+</svg>

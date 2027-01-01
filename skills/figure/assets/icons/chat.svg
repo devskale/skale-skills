@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="120" height="120" role="img" aria-label="Chat — speech bubbles">
+  <!-- Self-made, CC0. Role: chat / conversation / message. Colour: green #7FB77E + blue -->
+  <g fill="none" stroke="#6E9BD1" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M56 47 h37 q9 0 9 9 v20 q0 9 -9 9 h-3 v12 l-14 -12 h-20 q-9 0 -9 -9 v-20 q0 -9 9 -9 z" fill="#E3EDF7"/>
+    <path d="M67 75 h22" stroke-width="2.8"/>
+  </g>
+  <g fill="none" stroke="#7FB77E" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M26 24 h46 q9 0 9 9 v21 q0 9 -9 9 h-27 l-13 12 v-12 h-6 q-9 0 -9 -9 v-21 q0 -9 9 -9 z" fill="#E7F2E4"/>
+    <path d="M31 38 h36 M31 49 h23" stroke-width="2.8"/>
+  </g>
+</svg>

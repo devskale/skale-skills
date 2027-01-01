@@ -188,9 +188,11 @@ test('branchOffset overrides the normal offset', () => {
 });
 
 // ── regressions ──
-test('a single given side is honoured; the other falls back to auto', () => {
-  const e = edgeModel({ from: 'a', to: 'b', fromSide: 'bottom' });
-  assert.deepEqual(e.pts, [[50, 100], [200, 50]]);   // a.bottom, b.left
+test('a single given side is honoured; the other is chosen automatically', () => {
+  const { pts } = edgeModel({ from: 'a', to: 'b', fromSide: 'bottom' });
+  assert.deepEqual(pts[0], [50, 100]);               // a.bottom
+  const [x, y] = pts.at(-1);                          // somewhere on b's border
+  assert.ok(x >= 200 && x <= 300 && y >= 0 && y <= 100 && (x === 200 || x === 300 || y === 0 || y === 100));
 });
 
 test('a wide label on a vertical edge clears the badge', () => {

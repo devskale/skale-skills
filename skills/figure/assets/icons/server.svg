@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="120" height="120" role="img" aria-label="Server — rack">
+  <!-- Self-made, CC0. Role: server / backend / host. Colour: blue #6E9BD1 -->
+  <g fill="none" stroke="#6E9BD1" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M27 28 q0 -6 6 -6 h54.5 q6 0 6 6 v12 q0 6 -6 6 h-55 q-6 0 -6 -6 z" fill="#E3EDF7"/>
+    <path d="M27 57 q0 -6 6 -6 h54.5 q6 0 6 6 v12 q0 6 -6 6 h-55 q-6 0 -6 -6 z" fill="#E3EDF7"/>
+    <path d="M27 86 q0 -6 6 -6 h54.5 q6 0 6 6 v12 q0 6 -6 6 h-55 q-6 0 -6 -6 z" fill="#E3EDF7"/>
+    <path d="M60 34 h21"/>
+    <path d="M60 63 h21"/>
+    <path d="M60 92 h21"/>
+  </g>
+  <circle cx="40" cy="34" r="3.4" fill="#7FB77E"/>
+  <circle cx="40" cy="63" r="3.4" fill="#7FB77E"/>
+  <circle cx="40" cy="92" r="3.4" fill="#F5A623"/>
+</svg>

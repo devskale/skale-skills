@@ -5,6 +5,17 @@
   ein zweiter Versuch; nach drei abgelehnten Videos hintereinander stoppt der Lauf, der nächste macht dort weiter.
 - `INDEX.md` zeigt immer die ganze Liste, auch mit `--limit`; offene Videos stehen als `open` drin.
 
+### figure 1.4.0 — Raster statt Koordinaten, Pfeile finden ihren Weg
+- Knoten stehen mit `col` / `row` auf einem Raster; Spalten, Abstände und Bildgröße ergeben sich. `x` / `y` geht weiter.
+- Pfeile laufen gerade oder rechtwinklig um Kästen herum, mit wenig Knicken und Kreuzungen. Nummern und
+  Texte suchen sich eine freie Stelle. `path` und die Feinjustierung gelten wie bisher.
+- **Ändert alte Specs:** Schräge Pfeile ohne `path` werden rechtwinklig; `route: 'straight'` hält sie schräg.
+- Gruppen: beschrifteter Rahmen um zusammengehörige Knoten, auch als Ziel von Pfeilen.
+- Neun Icons: server, browser, queue, database, folder, clock, mail, chat, phone.
+- `--outline` schreibt zusätzlich eine SVG, die ohne installierte Schrift richtig aussieht.
+- Lint meldet Text auf Pfeilen und Gruppen, die fremde Knoten einschließen.
+- Fünf Beispiele auf das Raster umgestellt; `web-search` zeigt jetzt die heutige Backend-Reihenfolge.
+
 ### figure 1.3.0 — wirklich handgezeichnet, Text bleibt lesbar, Lint findet mehr
 - Kästen und Pfeile haben jetzt einen leichten Handstrich. Gleiche Spec ergibt weiter dieselbe Datei.
 - PNGs nutzen die mitgelieferte Patrick Hand, ohne dass sie installiert ist. Die SVG bettet sie nicht ein;

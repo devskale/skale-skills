@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Figure skill test suite.
-# Gate 1 — unit tests (node:test): geometry, lint rules, escaping, repeatable strokes.
+# Gate 1 — unit tests (node:test): geometry, grid, routing, groups, lint rules, strokes.
 # Gate 2 — review_figure --strict on every example spec: no errors, no warnings.
 # Gate 3 — composeSVG produces a non-empty, well-formed SVG for every example.
 # Gate 4 — the build CLI: output, exit codes, bundled font in the PNG.
@@ -30,7 +30,7 @@ echo ""
 
 # ── 1. layout() unit tests ──────────────────────────────────────────────
 echo "[1] unit tests (node:test)..."
-assert "unit tests pass" "node --test build/layout.test.mjs build/review.test.mjs >'$FIG_TMP/unit.log' 2>&1 || { cat '$FIG_TMP/unit.log'; false; }"
+assert "unit tests pass" "node --test build/layout.test.mjs build/review.test.mjs build/route.test.mjs >'$FIG_TMP/unit.log' 2>&1 || { cat '$FIG_TMP/unit.log'; false; }"
 echo ""
 
 # ── 2. every example spec lints clean (bounds + collisions) ─────────────
@@ -67,6 +67,7 @@ assert "bad spec fails the build" "! build '$FIG_TMP/badicon.fig.mjs'"
 assert "a bad spec does not stop later ones" "! build '$FIG_TMP/badicon.fig.mjs' '$FIG_TMP/quoted.fig.mjs' && [ -s '$FIG_TMP/out/quoted/quoted.svg' ]"
 if node -e "import('./build/raster.mjs').then(m => process.exit(m.findRsvg() ? 0 : 1))"; then
     assert "quoted title renders to PNG" "build '$FIG_TMP/quoted.fig.mjs' && [ -s '$FIG_TMP/out/quoted/quoted.png' ]"
+    assert "--outline turns text into shapes" "build --outline '$FIG_TMP/quoted.fig.mjs' && [ -s '$FIG_TMP/out/quoted/quoted.outlined.svg' ] && ! grep -q '<text' '$FIG_TMP/out/quoted/quoted.outlined.svg'"
     assert "failed PNG render fails the build" "! build '$FIG_TMP/norender.fig.mjs'"
     # An empty HOME hides fonts installed for the user, so only the bundled file can supply it.
     mkdir "$FIG_TMP/home"

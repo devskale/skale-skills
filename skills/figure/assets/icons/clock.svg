@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="120" height="120" role="img" aria-label="Clock — schedule">
+  <!-- Self-made, CC0. Role: schedule / timer / waiting. Colour: ink #3A3A3A + cream -->
+  <g fill="none" stroke="#3A3A3A" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M60 22 a38 38 0 1 0 0.5 0 z" fill="#FDF0D0"/>
+    <path d="M60 38 v22.5 l15 9.5"/>
+    <path d="M60 28 v3 M60 89 v3 M28 60 h3 M89 60 h3" stroke-width="2.6"/>
+  </g>
+</svg>

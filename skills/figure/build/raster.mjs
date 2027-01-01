@@ -60,11 +60,12 @@ export function svgSize(svg) {
   return { w, h };
 }
 
-// Render one SVG string to a transparent PNG buffer at `scale`x.
+// Render one SVG string: `png` (transparent, at `scale`x) or `svg` with all text turned into
+// shapes, which looks the same everywhere without the font but can't be edited as text.
 // Returns a Buffer. rsvg-convert does not write PNG to stdout (-o - yields an empty
 // file), so we round-trip through a temp dir. Throws if rsvg-convert is unavailable
 // or the render fails.
-export function renderSVG(svg, scale = 4) {
+export function renderSVG(svg, scale = 4, format = 'png') {
   const rsvg = findRsvg();
   if (!rsvg) {
     throw new Error(
@@ -75,17 +76,17 @@ export function renderSVG(svg, scale = 4) {
   }
   const dir = mkdtempSync(join(tmpdir(), 'figure-rsvg-'));
   const inSvg = join(dir, 'in.svg');
-  const outPng = join(dir, 'out.png');
+  const outFile = join(dir, `out.${format}`);
   const fontConf = join(dir, 'fonts.conf');
   try {
     writeFileSync(inSvg, svg);
     writeFileSync(fontConf, fontconfigXml());
-    execFileSync(rsvg, ['-z', String(scale), '-f', 'png', '-o', outPng, inSvg], {
+    execFileSync(rsvg, ['-z', String(scale), '-f', format, '-o', outFile, inSvg], {
       stdio: 'pipe',
       // macOS pango defaults to CoreText, which only sees installed fonts.
       env: { ...process.env, FONTCONFIG_FILE: fontConf, PANGOCAIRO_BACKEND: 'fc' },
     });
-    return readFileSync(outPng);
+    return readFileSync(outFile);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

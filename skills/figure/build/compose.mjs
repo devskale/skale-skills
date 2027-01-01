@@ -65,7 +65,8 @@ function badgeEl(x, y, n) {
 }
 // Text with a soft paper-coloured halo behind it. Dims come FROM THE MODEL (pos ± half) —
 // compose never computes width; textBox is layout.mjs's single source of truth.
-function labelHalo(cx, cy, halfW, halfH, text, { size = 19, fill = PALETTE.ink, weight = 400 } = {}) {
+function labelHalo(cx, cy, halfW, halfH, text, { size = 19, fill = PALETTE.ink, weight = 400, halo = true } = {}) {
+  if (!halo) return textEl(cx, cy, text, { size, fill, weight });
   return `<g>
     <rect x="${(cx - halfW).toFixed(1)}" y="${(cy - halfH).toFixed(1)}" width="${(2 * halfW).toFixed(1)}" height="${(2 * halfH).toFixed(1)}" rx="7" fill="${PALETTE.paper}" opacity="0.9"/>
     ${textEl(cx, cy, text, { size, fill, weight })}
@@ -140,6 +141,14 @@ export function composeSVG(spec) {
     parts.push(sketchBox({ x: 6, y: 6, w: W - 12, h: H - 12 }, 26, PALETTE.paper, stroke, 2.4, 'frame'));
   }
 
+  // groups: a light panel behind everything else
+  for (const [i, g] of model.groups.entries()) {
+    const color = spec.groups[i].color;
+    parts.push(`<g opacity="0.45">${sketchBox(g, 20, SOFT[color] ?? '#F4F6F8', 'none', 0, `group:${i}`)}</g>`);
+    parts.push(sketchBox(g, 20, 'none', color ? col(color) : PALETTE.muted, 1.6, `group:${i}`));
+    if (g.label) parts.push(textEl(g.label.pos[0], g.label.pos[1], g.label.text, { size: g.label.size, fill: PALETTE.muted }));
+  }
+
   // title — plain ink, no background swipe (removed house-wide 2026-07-25)
   if (model.title) {
     parts.push(`<text x="${model.title.x}" y="${model.title.y}" font-family="${FONT}" font-size="${model.title.size}" font-weight="700" fill="${PALETTE.ink}">${esc(model.title.text)}</text>`);
@@ -154,11 +163,11 @@ export function composeSVG(spec) {
     parts.push(`<path d="${d}" fill="none" stroke="${PALETTE.ink}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"${dash} marker-end="url(#arrow)"/>`);
 
     if (me.label) {
-      overlays.push(labelHalo(me.label.pos[0], me.label.pos[1], me.label.halfW, me.label.halfH, me.label.text, { size: me.label.size }));
+      overlays.push(labelHalo(me.label.pos[0], me.label.pos[1], me.label.halfW, me.label.halfH, me.label.text, { size: me.label.size, halo: me.label.halo }));
     }
     if (me.branch) {
       const c = /^Y/i.test(me.branch.text) ? PALETTE.green : PALETTE.red;
-      overlays.push(labelHalo(me.branch.pos[0], me.branch.pos[1], me.branch.halfW, me.branch.halfH, me.branch.text, { size: 20, fill: c, weight: 700 }));
+      overlays.push(labelHalo(me.branch.pos[0], me.branch.pos[1], me.branch.halfW, me.branch.halfH, me.branch.text, { size: 20, fill: c, weight: 700, halo: me.branch.halo }));
     }
     if (me.badge != null) {
       overlays.push(badgeEl(me.badge.pos[0], me.badge.pos[1], me.badge.n));

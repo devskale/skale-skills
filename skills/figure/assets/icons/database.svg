@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="120" height="120" role="img" aria-label="Database — cylinder">
+  <!-- Self-made, CC0. Role: database / storage (no vectors). Colour: tan #C79A54 -->
+  <g fill="none" stroke="#C79A54" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M28 32 v56 c0 7 14 12 32 12 s32 -5 32 -12 v-56" fill="#F3E2C7"/>
+    <ellipse cx="60" cy="32" rx="32" ry="12" fill="#FBF4E8"/>
+    <path d="M28 51 c0 7 14 12 32 12 s32 -5 32 -12 M28 70 c0 7 14 12 32 12 s32 -5 32 -12"/>
+  </g>
+</svg>

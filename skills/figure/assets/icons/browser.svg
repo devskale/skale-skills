@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="120" height="120" role="img" aria-label="Browser window">
+  <!-- Self-made, CC0. Role: web app / frontend / user interface. Colour: blue #6E9BD1 -->
+  <g fill="none" stroke="#6E9BD1" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M20 34 q0 -8 8 -8 h64.5 q8 0 8 8 v53 q0 8 -8 8 h-65 q-8 0 -8 -8 z" fill="#E3EDF7"/>
+    <path d="M20 45 h80"/>
+    <path d="M34 60 h30 M34 71 h44 M34 82 h22"/>
+  </g>
+  <circle cx="31" cy="35.5" r="2.8" fill="#E8443A"/>
+  <circle cx="41" cy="35.5" r="2.8" fill="#F5A623"/>
+  <circle cx="51" cy="35.5" r="2.8" fill="#7FB77E"/>
+</svg>

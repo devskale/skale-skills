@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="120" height="120" role="img" aria-label="Queue — messages in line">
+  <!-- Self-made, CC0. Role: queue / stream / buffer. Colour: amber #F5A623 -->
+  <g fill="none" stroke="#F5A623" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M18 42 h84 M18 80 h84"/>
+    <path d="M27 50 h17.5 v22 h-18 z" fill="#FDEFD6"/>
+    <path d="M51 50 h17.5 v22 h-18 z" fill="#FDEFD6"/>
+    <path d="M75 50 h17.5 v22 h-18 z" fill="#FDEFD6"/>
+    <path d="M84 96 h-46 M46 89 l-9 7 l9 7"/>
+  </g>
+</svg>

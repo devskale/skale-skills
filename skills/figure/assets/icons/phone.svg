@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="120" height="120" role="img" aria-label="Phone — mobile app">
+  <!-- Self-made, CC0. Role: mobile app / smartphone. Colour: maroon #B4685F -->
+  <g fill="none" stroke="#B4685F" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M38 26 q0 -8 8 -8 h28.5 q8 0 8 8 v68 q0 8 -8 8 h-29 q-8 0 -8 -8 z" fill="#F3E0DC"/>
+    <path d="M38 32 h44.5 M38 87 h44.5" stroke-width="2.6"/>
+    <path d="M55 25 h10" stroke-width="2.6"/>
+  </g>
+  <circle cx="60" cy="94.5" r="3" fill="#B4685F"/>
+</svg>

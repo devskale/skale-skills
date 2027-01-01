@@ -1,21 +1,21 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1150 820" width="1150" height="820" role="img" aria-label="ReAct Agent">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1020 780" width="1020" height="780" role="img" aria-label="ReAct Agent">
 <defs>
     <marker id="arrow" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
       <path d="M1 1 L9 5 L1 9" fill="none" stroke="#3A3A3A" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
     </marker>
   </defs>
-<path d="M31.5 6.8 C393.8 5.4 756.1 6.2 1118.5 5.8 Q1144.0 6.0 1145.1 32.0 C1142.9 283.9 1145.0 535.9 1142.8 787.8 Q1144.0 814.0 1116.8 813.4 C755.0 812.1 393.2 813.1 31.3 813.1 Q6.0 814.0 5.4 788.1 C4.2 535.9 3.5 283.7 5.0 31.4 Q6.0 6.0 31.5 6.8 Z" fill="#FCFDFF" stroke="#AFC7E8" stroke-width="2.4" stroke-linejoin="round"/>
-<path d="M32.5 5.5 C394.5 4.8 756.6 7.5 1118.6 7.1 Q1144.0 6.0 1143.2 32.9 C1145.1 284.3 1144.4 535.7 1145.1 787.1 Q1144.0 814.0 1117.9 814.5 C756.1 816.2 394.2 813.8 32.3 814.6 Q6.0 814.0 5.1 787.1 C5.5 535.2 6.1 283.2 6.3 31.2 Q6.0 6.0 32.5 5.5 Z" fill="none" stroke="#AFC7E8" stroke-width="1.2" stroke-linejoin="round"/>
+<path d="M31.5 6.8 C350.5 5.4 669.5 6.2 988.5 5.8 Q1014.0 6.0 1015.1 32.0 C1012.9 270.6 1015.0 509.2 1012.8 747.8 Q1014.0 774.0 986.8 773.4 C668.3 772.1 349.8 773.1 31.3 773.1 Q6.0 774.0 5.4 748.1 C4.2 509.2 3.5 270.3 5.0 31.4 Q6.0 6.0 31.5 6.8 Z" fill="#FCFDFF" stroke="#AFC7E8" stroke-width="2.4" stroke-linejoin="round"/>
+<path d="M32.5 5.5 C351.2 4.8 669.9 7.5 988.6 7.1 Q1014.0 6.0 1013.2 32.9 C1015.1 270.9 1014.4 509.0 1015.1 747.1 Q1014.0 774.0 987.9 774.5 C669.4 776.2 350.9 773.8 32.3 774.6 Q6.0 774.0 5.1 747.1 C5.5 508.5 6.1 269.9 6.3 31.2 Q6.0 6.0 32.5 5.5 Z" fill="none" stroke="#AFC7E8" stroke-width="1.2" stroke-linejoin="round"/>
 <text x="46" y="62" font-family="'Patrick Hand', cursive" font-size="40" font-weight="700" fill="#3A3A3A">ReAct Agent</text>
-<path d="M210.0 455.0 C253.3 455.4 296.7 454.9 340.0 455.0" fill="none" stroke="#3A3A3A" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="7 6" marker-end="url(#arrow)"/>
-<path d="M490.0 455.0 C533.3 455.8 576.7 454.6 620.0 455.0" fill="none" stroke="#3A3A3A" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="7 6" marker-end="url(#arrow)"/>
-<path d="M415.0 380.0 C416.1 343.3 412.8 306.7 415.0 270.0" fill="none" stroke="#3A3A3A" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="7 6" marker-end="url(#arrow)"/>
-<path d="M770.0 455.0 C813.3 452.4 856.7 456.7 900.0 455.0" fill="none" stroke="#3A3A3A" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="7 6" marker-end="url(#arrow)"/>
-<path d="M975.0 530.0 C975.1 540.0 974.4 550.0 975.0 560.0 C881.7 559.9 788.3 557.6 695.0 560.0 C694.4 573.3 694.7 586.7 695.0 600.0" fill="none" stroke="#3A3A3A" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="7 6" marker-end="url(#arrow)"/>
-<path d="M620.0 675.0 C551.7 677.1 483.3 674.7 415.0 675.0 C415.9 626.7 415.6 578.3 415.0 530.0" fill="none" stroke="#3A3A3A" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="7 6" marker-end="url(#arrow)"/>
-<path d="M355.0 119.0 C395.1 117.6 435.0 121.8 475.0 120.9 Q490.0 120.0 489.3 137.2 C492.4 176.3 491.8 215.4 489.8 254.6 Q490.0 270.0 473.2 270.8 C434.0 269.0 394.8 270.0 355.6 270.5 Q340.0 270.0 339.3 253.3 C341.5 214.4 339.1 175.6 339.2 136.8 Q340.0 120.0 355.0 119.0 Z" fill="#E7F2E4" stroke="#7FB77E" stroke-width="2.6" stroke-linejoin="round"/>
-<path d="M355.2 119.4 C394.7 121.7 434.2 118.5 473.7 119.9 Q490.0 120.0 490.3 135.5 C488.5 174.8 487.1 214.1 489.4 253.5 Q490.0 270.0 474.2 270.8 C434.5 267.8 394.8 271.1 355.2 270.5 Q340.0 270.0 340.4 253.4 C340.8 214.1 342.0 174.8 339.9 135.5 Q340.0 120.0 355.2 119.4 Z" fill="none" stroke="#7FB77E" stroke-width="1.3" stroke-linejoin="round"/>
-<svg x="377.5" y="136.5" width="75" height="75" viewBox="0 0 120 120" overflow="visible">
+<path d="M210.0 415.0 C243.3 415.3 276.7 414.9 310.0 415.0" fill="none" stroke="#3A3A3A" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="7 6" marker-end="url(#arrow)"/>
+<path d="M460.0 415.0 C493.3 415.7 526.7 414.7 560.0 415.0" fill="none" stroke="#3A3A3A" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="7 6" marker-end="url(#arrow)"/>
+<path d="M385.0 340.0 C385.8 313.3 383.4 286.7 385.0 260.0" fill="none" stroke="#3A3A3A" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="7 6" marker-end="url(#arrow)"/>
+<path d="M710.0 415.0 C743.3 412.8 776.7 416.4 810.0 415.0" fill="none" stroke="#3A3A3A" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="7 6" marker-end="url(#arrow)"/>
+<path d="M885.0 490.0 C885.2 541.7 882.6 593.3 885.0 645.0 C826.7 644.9 768.3 642.6 710.0 645.0" fill="none" stroke="#3A3A3A" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="7 6" marker-end="url(#arrow)"/>
+<path d="M560.0 645.0 C501.7 647.1 443.3 644.7 385.0 645.0 C385.9 593.3 385.6 541.7 385.0 490.0" fill="none" stroke="#3A3A3A" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="7 6" marker-end="url(#arrow)"/>
+<path d="M325.0 109.0 C365.1 107.6 405.0 111.8 445.0 110.9 Q460.0 110.0 459.3 127.2 C462.4 166.3 461.8 205.4 459.8 244.6 Q460.0 260.0 443.2 260.8 C404.0 259.0 364.8 260.0 325.6 260.5 Q310.0 260.0 309.3 243.3 C311.5 204.4 309.1 165.6 309.2 126.8 Q310.0 110.0 325.0 109.0 Z" fill="#E7F2E4" stroke="#7FB77E" stroke-width="2.6" stroke-linejoin="round"/>
+<path d="M325.2 109.4 C364.7 111.7 404.2 108.5 443.7 109.9 Q460.0 110.0 460.3 125.5 C458.5 164.8 457.1 204.1 459.4 243.5 Q460.0 260.0 444.2 260.8 C404.5 257.8 364.8 261.1 325.2 260.5 Q310.0 260.0 310.4 243.4 C310.8 204.1 312.0 164.8 309.9 125.5 Q310.0 110.0 325.2 109.4 Z" fill="none" stroke="#7FB77E" stroke-width="1.3" stroke-linejoin="round"/>
+<svg x="347.5" y="126.5" width="75" height="75" viewBox="0 0 120 120" overflow="visible">
   <!-- Self-made, CC0. Role: Final response / relevant context. Colour: green #7FB77E on #CDEAC0 -->
   <g stroke-linecap="round" stroke-linejoin="round">
     <path d="M36 18 h34 l18 18 v66 a2 2 0 0 1 -2 2 h-50 a2 2 0 0 1 -2 -2 z" fill="#CDEAC0" stroke="#7FB77E" stroke-width="3.2"/>
@@ -23,10 +23,10 @@
     <path d="M44 52 h32 M44 64 h32 M44 76 h32 M44 88 h20" fill="none" stroke="#7FB77E" stroke-width="2.8"/>
   </g>
 </svg>
-<text text-anchor="middle" dominant-baseline="central" font-family="'Patrick Hand', cursive" font-size="20" font-weight="400" fill="#3A3A3A"><tspan x="415" y="226.5">Answer</tspan><tspan x="415" y="247.5">+ citations</tspan></text>
-<path d="M74.8 380.8 C114.4 380.6 154.0 378.4 193.7 379.9 Q210.0 380.0 211.2 396.3 C208.0 435.6 210.7 475.0 209.5 514.3 Q210.0 530.0 193.8 529.8 C154.5 530.0 115.3 527.0 76.1 529.2 Q60.0 530.0 60.6 514.9 C58.7 475.1 60.6 435.3 61.1 395.5 Q60.0 380.0 74.8 380.8 Z" fill="#F3E2C7" stroke="#C79A54" stroke-width="2.6" stroke-linejoin="round"/>
-<path d="M75.7 380.8 C114.9 382.4 154.0 380.8 193.2 378.9 Q210.0 380.0 210.1 396.5 C209.2 435.9 208.1 475.3 210.9 514.8 Q210.0 530.0 194.9 530.3 C155.0 532.2 115.2 528.8 75.4 530.1 Q60.0 530.0 59.3 513.4 C60.8 474.3 60.1 435.1 60.4 396.0 Q60.0 380.0 75.7 380.8 Z" fill="none" stroke="#C79A54" stroke-width="1.3" stroke-linejoin="round"/>
-<svg x="97.5" y="396.5" width="75" height="75" viewBox="0 0 120 120" overflow="visible">
+<text text-anchor="middle" dominant-baseline="central" font-family="'Patrick Hand', cursive" font-size="20" font-weight="400" fill="#3A3A3A"><tspan x="385" y="216.5">Answer</tspan><tspan x="385" y="237.5">+ citations</tspan></text>
+<path d="M74.8 340.8 C114.4 340.6 154.0 338.4 193.7 339.9 Q210.0 340.0 211.2 356.3 C208.0 395.6 210.7 435.0 209.5 474.3 Q210.0 490.0 193.8 489.8 C154.5 490.0 115.3 487.0 76.1 489.2 Q60.0 490.0 60.6 474.9 C58.7 435.1 60.6 395.3 61.1 355.5 Q60.0 340.0 74.8 340.8 Z" fill="#F3E2C7" stroke="#C79A54" stroke-width="2.6" stroke-linejoin="round"/>
+<path d="M75.7 340.8 C114.9 342.4 154.0 340.8 193.2 338.9 Q210.0 340.0 210.1 356.5 C209.2 395.9 208.1 435.3 210.9 474.8 Q210.0 490.0 194.9 490.3 C155.0 492.2 115.2 488.8 75.4 490.1 Q60.0 490.0 59.3 473.4 C60.8 434.3 60.1 395.1 60.4 356.0 Q60.0 340.0 75.7 340.8 Z" fill="none" stroke="#C79A54" stroke-width="1.3" stroke-linejoin="round"/>
+<svg x="97.5" y="356.5" width="75" height="75" viewBox="0 0 120 120" overflow="visible">
   <!-- Self-made, CC0. Role: Query / prompt. Colour: tan outline #C79A54, lilac doc #B9A7D6 -->
   <!-- document peeking out the top -->
   <g stroke-linecap="round" stroke-linejoin="round">
@@ -39,10 +39,10 @@
     <path d="M26 52 l34 24 l34 -24" fill="none" stroke="#C79A54" stroke-width="3.2"/>
   </g>
 </svg>
-<text text-anchor="middle" dominant-baseline="central" font-family="'Patrick Hand', cursive" font-size="20" font-weight="400" fill="#3A3A3A"><tspan x="135" y="486.5">Query</tspan><tspan x="135" y="507.5">(criterion)</tspan></text>
-<path d="M356.3 378.9 C395.3 381.9 434.5 378.4 473.6 380.0 Q490.0 380.0 488.9 396.8 C489.3 435.6 492.4 474.5 489.9 513.4 Q490.0 530.0 474.1 529.5 C435.1 531.1 396.1 532.3 357.1 529.3 Q340.0 530.0 340.6 512.8 C343.1 473.9 342.2 434.9 340.2 396.0 Q340.0 380.0 356.3 378.9 Z" fill="#FFFFFF" stroke="#3A3A3A" stroke-width="2.6" stroke-linejoin="round"/>
-<path d="M355.1 380.5 C394.5 380.6 433.9 379.1 473.4 380.6 Q490.0 380.0 489.4 397.2 C491.0 436.2 487.7 475.3 489.8 514.4 Q490.0 530.0 473.4 528.8 C434.1 531.0 394.8 531.1 355.5 531.1 Q340.0 530.0 340.2 514.6 C342.1 475.1 338.1 435.6 339.2 396.1 Q340.0 380.0 355.1 380.5 Z" fill="none" stroke="#3A3A3A" stroke-width="1.3" stroke-linejoin="round"/>
-<svg x="377.5" y="396.5" width="75" height="75" viewBox="0 0 120 120" overflow="visible">
+<text text-anchor="middle" dominant-baseline="central" font-family="'Patrick Hand', cursive" font-size="20" font-weight="400" fill="#3A3A3A"><tspan x="135" y="446.5">Query</tspan><tspan x="135" y="467.5">(criterion)</tspan></text>
+<path d="M326.3 338.9 C365.3 341.9 404.5 338.4 443.6 340.0 Q460.0 340.0 458.9 356.8 C459.3 395.6 462.4 434.5 459.9 473.4 Q460.0 490.0 444.1 489.5 C405.1 491.1 366.1 492.3 327.1 489.3 Q310.0 490.0 310.6 472.8 C313.1 433.9 312.2 394.9 310.2 356.0 Q310.0 340.0 326.3 338.9 Z" fill="#FFFFFF" stroke="#3A3A3A" stroke-width="2.6" stroke-linejoin="round"/>
+<path d="M325.1 340.5 C364.5 340.6 403.9 339.1 443.4 340.6 Q460.0 340.0 459.4 357.2 C461.0 396.2 457.7 435.3 459.8 474.4 Q460.0 490.0 443.4 488.8 C404.1 491.0 364.8 491.1 325.5 491.1 Q310.0 490.0 310.2 474.6 C312.1 435.1 308.1 395.6 309.2 356.1 Q310.0 340.0 325.1 340.5 Z" fill="none" stroke="#3A3A3A" stroke-width="1.3" stroke-linejoin="round"/>
+<svg x="347.5" y="356.5" width="75" height="75" viewBox="0 0 120 120" overflow="visible">
   <!-- Self-made, CC0. House-style circuit-brain. Role: LLM Agent (decides). Colour: red #E8443A -->
   <g fill="none" stroke="#E8443A" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round">
     <!-- brain silhouette -->
@@ -74,10 +74,10 @@
     <circle cx="60" cy="32" r="3.6"/>
   </g>
 </svg>
-<text text-anchor="middle" dominant-baseline="central" font-family="'Patrick Hand', cursive" font-size="17" font-weight="400" fill="#3A3A3A"><tspan x="415" y="479.1">Thought:</tspan><tspan x="415" y="497.0">enough</tspan><tspan x="415" y="514.9">evidence?</tspan></text>
-<path d="M635.9 380.4 C675.5 378.9 715.2 378.8 754.8 380.9 Q770.0 380.0 770.8 395.1 C770.7 434.7 772.1 474.4 768.8 514.0 Q770.0 530.0 754.7 529.6 C715.2 528.4 675.7 532.6 636.2 529.7 Q620.0 530.0 621.0 515.0 C622.5 475.5 620.0 436.0 621.1 396.5 Q620.0 380.0 635.9 380.4 Z" fill="#FFFFFF" stroke="#3A3A3A" stroke-width="2.6" stroke-linejoin="round"/>
-<path d="M636.4 381.2 C675.5 383.4 714.5 379.3 753.6 380.3 Q770.0 380.0 769.1 395.5 C767.0 435.2 773.5 474.7 771.2 514.4 Q770.0 530.0 753.1 530.3 C713.7 527.4 674.3 529.6 634.9 530.0 Q620.0 530.0 620.1 515.0 C620.4 475.4 623.1 435.8 620.6 396.1 Q620.0 380.0 636.4 381.2 Z" fill="none" stroke="#3A3A3A" stroke-width="1.3" stroke-linejoin="round"/>
-<svg x="657.5" y="396.5" width="75" height="75" viewBox="0 0 120 120" overflow="visible">
+<text text-anchor="middle" dominant-baseline="central" font-family="'Patrick Hand', cursive" font-size="17" font-weight="400" fill="#3A3A3A"><tspan x="385" y="439.1">Thought:</tspan><tspan x="385" y="457.0">enough</tspan><tspan x="385" y="474.8">evidence?</tspan></text>
+<path d="M575.9 340.4 C615.5 338.9 655.2 338.8 694.8 340.9 Q710.0 340.0 710.8 355.1 C710.7 394.7 712.1 434.4 708.8 474.0 Q710.0 490.0 694.7 489.6 C655.2 488.4 615.7 492.6 576.2 489.7 Q560.0 490.0 561.0 475.0 C562.5 435.5 560.0 396.0 561.1 356.5 Q560.0 340.0 575.9 340.4 Z" fill="#FFFFFF" stroke="#3A3A3A" stroke-width="2.6" stroke-linejoin="round"/>
+<path d="M576.4 341.2 C615.5 343.4 654.5 339.3 693.6 340.3 Q710.0 340.0 709.1 355.5 C707.0 395.2 713.5 434.7 711.2 474.4 Q710.0 490.0 693.1 490.3 C653.7 487.4 614.3 489.6 574.9 490.0 Q560.0 490.0 560.1 475.0 C560.4 435.4 563.1 395.8 560.6 356.1 Q560.0 340.0 576.4 341.2 Z" fill="none" stroke="#3A3A3A" stroke-width="1.3" stroke-linejoin="round"/>
+<svg x="597.5" y="356.5" width="75" height="75" viewBox="0 0 120 120" overflow="visible">
   <!-- Self-made, CC0. House-style circuit-brain. Role: LLM Agent (decides). Colour: red #E8443A -->
   <g fill="none" stroke="#E8443A" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round">
     <!-- brain silhouette -->
@@ -109,10 +109,10 @@
     <circle cx="60" cy="32" r="3.6"/>
   </g>
 </svg>
-<text text-anchor="middle" dominant-baseline="central" font-family="'Patrick Hand', cursive" font-size="17" font-weight="400" fill="#3A3A3A"><tspan x="695" y="479.1">Action:</tspan><tspan x="695" y="497.0">call retrieval</tspan><tspan x="695" y="514.9">tool</tspan></text>
-<path d="M915.5 378.9 C954.6 381.4 993.9 380.7 1033.0 381.0 Q1050.0 380.0 1049.4 396.0 C1048.5 435.2 1048.4 474.4 1050.2 513.6 Q1050.0 530.0 1033.3 529.9 C994.5 528.2 955.7 531.3 916.9 530.9 Q900.0 530.0 900.5 513.3 C902.0 473.8 899.1 434.3 900.5 394.8 Q900.0 380.0 915.5 378.9 Z" fill="#E7F2E4" stroke="#7FB77E" stroke-width="2.6" stroke-linejoin="round"/>
-<path d="M916.8 380.2 C956.1 377.6 995.3 381.7 1034.6 378.8 Q1050.0 380.0 1050.7 396.9 C1052.3 435.7 1052.3 474.5 1049.5 513.3 Q1050.0 530.0 1035.0 530.0 C995.5 532.7 956.0 527.8 916.5 530.5 Q900.0 530.0 900.4 514.2 C897.9 474.6 898.9 435.0 899.0 395.3 Q900.0 380.0 916.8 380.2 Z" fill="none" stroke="#7FB77E" stroke-width="1.3" stroke-linejoin="round"/>
-<svg x="937.5" y="396.5" width="75" height="75" viewBox="0 0 120 120" overflow="visible">
+<text text-anchor="middle" dominant-baseline="central" font-family="'Patrick Hand', cursive" font-size="17" font-weight="400" fill="#3A3A3A"><tspan x="635" y="439.1">Action:</tspan><tspan x="635" y="457.0">call retrieval</tspan><tspan x="635" y="474.8">tool</tspan></text>
+<path d="M825.5 338.9 C864.6 341.4 903.9 340.7 943.0 341.0 Q960.0 340.0 959.4 356.0 C958.5 395.2 958.4 434.4 960.2 473.6 Q960.0 490.0 943.3 489.9 C904.5 488.2 865.7 491.3 826.9 490.9 Q810.0 490.0 810.5 473.3 C812.0 433.8 809.1 394.3 810.5 354.8 Q810.0 340.0 825.5 338.9 Z" fill="#E7F2E4" stroke="#7FB77E" stroke-width="2.6" stroke-linejoin="round"/>
+<path d="M826.8 340.2 C866.1 337.6 905.3 341.7 944.6 338.8 Q960.0 340.0 960.7 356.9 C962.3 395.7 962.3 434.5 959.5 473.3 Q960.0 490.0 945.0 490.0 C905.5 492.7 866.0 487.8 826.5 490.5 Q810.0 490.0 810.4 474.2 C807.9 434.6 808.9 395.0 809.0 355.3 Q810.0 340.0 826.8 340.2 Z" fill="none" stroke="#7FB77E" stroke-width="1.3" stroke-linejoin="round"/>
+<svg x="847.5" y="356.5" width="75" height="75" viewBox="0 0 120 120" overflow="visible">
   <!-- Self-made, CC0. Role: Tools & APIs. Colour: green #7FB77E -->
   <circle cx="60" cy="60" r="40" fill="#E7F2E4" stroke="#7FB77E" stroke-width="3.4"/>
   <g fill="none" stroke="#7FB77E" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
@@ -124,10 +124,10 @@
     <path d="M66 44 L54 76"/>
   </g>
 </svg>
-<text text-anchor="middle" dominant-baseline="central" font-family="'Patrick Hand', cursive" font-size="20" font-weight="400" fill="#3A3A3A"><tspan x="975" y="486.5">Retrieval</tspan><tspan x="975" y="507.5">tool</tspan></text>
-<path d="M636.8 600.9 C675.9 597.9 715.2 598.2 754.4 599.9 Q770.0 600.0 770.1 617.2 C767.6 656.2 772.4 695.3 769.3 734.4 Q770.0 750.0 753.6 749.7 C714.6 751.6 675.7 746.6 636.7 748.9 Q620.0 750.0 620.0 734.5 C620.9 695.4 621.8 656.3 620.1 617.1 Q620.0 600.0 636.8 600.9 Z" fill="#EBE3F3" stroke="#B9A7D6" stroke-width="2.6" stroke-linejoin="round"/>
-<path d="M635.2 599.7 C674.9 600.8 714.6 601.6 754.3 599.1 Q770.0 600.0 771.0 616.2 C771.5 655.2 773.1 694.2 770.4 733.1 Q770.0 750.0 754.5 749.2 C715.1 748.8 675.7 749.8 636.4 749.0 Q620.0 750.0 619.5 734.1 C619.4 695.0 620.6 655.9 620.7 616.8 Q620.0 600.0 635.2 599.7 Z" fill="none" stroke="#B9A7D6" stroke-width="1.3" stroke-linejoin="round"/>
-<svg x="657.5" y="616.5" width="75" height="75" viewBox="0 0 120 120" overflow="visible">
+<text text-anchor="middle" dominant-baseline="central" font-family="'Patrick Hand', cursive" font-size="20" font-weight="400" fill="#3A3A3A"><tspan x="885" y="446.5">Retrieval</tspan><tspan x="885" y="467.5">tool</tspan></text>
+<path d="M576.8 570.9 C615.9 567.9 655.2 568.2 694.4 569.9 Q710.0 570.0 710.1 587.2 C707.6 626.2 712.4 665.3 709.3 704.4 Q710.0 720.0 693.6 719.7 C654.6 721.6 615.7 716.6 576.7 718.9 Q560.0 720.0 560.0 704.5 C560.9 665.4 561.8 626.3 560.1 587.1 Q560.0 570.0 576.8 570.9 Z" fill="#EBE3F3" stroke="#B9A7D6" stroke-width="2.6" stroke-linejoin="round"/>
+<path d="M575.2 569.7 C614.9 570.8 654.6 571.6 694.3 569.1 Q710.0 570.0 711.0 586.2 C711.5 625.2 713.1 664.2 710.4 703.1 Q710.0 720.0 694.5 719.2 C655.1 718.8 615.7 719.8 576.4 719.0 Q560.0 720.0 559.5 704.1 C559.4 665.0 560.6 625.9 560.7 586.8 Q560.0 570.0 575.2 569.7 Z" fill="none" stroke="#B9A7D6" stroke-width="1.3" stroke-linejoin="round"/>
+<svg x="597.5" y="586.5" width="75" height="75" viewBox="0 0 120 120" overflow="visible">
   <!-- Self-made, CC0. Role: Retrieved context / generic document. Colour: lilac #B9A7D6 -->
   <!-- Recolour stroke/fill for variants: green #7FB77E (relevant/final), maroon #B4685F (irrelevant). -->
   <g stroke-linecap="round" stroke-linejoin="round">
@@ -136,45 +136,30 @@
     <path d="M44 52 h32 M44 64 h32 M44 76 h32 M44 88 h20" fill="none" stroke="#B9A7D6" stroke-width="2.8"/>
   </g>
 </svg>
-<text text-anchor="middle" dominant-baseline="central" font-family="'Patrick Hand', cursive" font-size="17" font-weight="400" fill="#3A3A3A"><tspan x="695" y="699.1">Observation:</tspan><tspan x="695" y="717.0">retrieved</tspan><tspan x="695" y="734.9">passages</tspan></text>
+<text text-anchor="middle" dominant-baseline="central" font-family="'Patrick Hand', cursive" font-size="17" font-weight="400" fill="#3A3A3A"><tspan x="635" y="669.1">Observation:</tspan><tspan x="635" y="687.0">retrieved</tspan><tspan x="635" y="704.9">passages</tspan></text>
 <g>
-    <circle cx="275" cy="455" r="15" fill="#FDF0D0" stroke="#F5A623" stroke-width="2.4" stroke-dasharray="5 4" stroke-linecap="round"/>
-    <text text-anchor="middle" dominant-baseline="central" font-family="'Patrick Hand', cursive" font-size="18" font-weight="400" fill="#3A3A3A"><tspan x="275" y="455.0">1</tspan></text>
+    <circle cx="260" cy="415" r="15" fill="#FDF0D0" stroke="#F5A623" stroke-width="2.4" stroke-dasharray="5 4" stroke-linecap="round"/>
+    <text text-anchor="middle" dominant-baseline="central" font-family="'Patrick Hand', cursive" font-size="18" font-weight="400" fill="#3A3A3A"><tspan x="260" y="415.0">1</tspan></text>
   </g>
+<text text-anchor="middle" dominant-baseline="central" font-family="'Patrick Hand', cursive" font-size="20" font-weight="700" fill="#E8443A"><tspan x="480" y="384.5">NO</tspan></text>
 <g>
-    <rect x="499.1" y="411.0" width="33.8" height="27.0" rx="7" fill="#FCFDFF" opacity="0.9"/>
-    <text text-anchor="middle" dominant-baseline="central" font-family="'Patrick Hand', cursive" font-size="20" font-weight="700" fill="#E8443A"><tspan x="516" y="424.5">NO</tspan></text>
+    <circle cx="510" cy="415" r="15" fill="#FDF0D0" stroke="#F5A623" stroke-width="2.4" stroke-dasharray="5 4" stroke-linecap="round"/>
+    <text text-anchor="middle" dominant-baseline="central" font-family="'Patrick Hand', cursive" font-size="18" font-weight="400" fill="#3A3A3A"><tspan x="510" y="415.0">2</tspan></text>
   </g>
+<text text-anchor="middle" dominant-baseline="central" font-family="'Patrick Hand', cursive" font-size="20" font-weight="700" fill="#7FB77E"><tspan x="410.43" y="324.0">YES</tspan></text>
+<text text-anchor="middle" dominant-baseline="central" font-family="'Patrick Hand', cursive" font-size="19" font-weight="400" fill="#3A3A3A"><tspan x="760" y="385.0">call</tspan></text>
 <g>
-    <circle cx="555" cy="455" r="15" fill="#FDF0D0" stroke="#F5A623" stroke-width="2.4" stroke-dasharray="5 4" stroke-linecap="round"/>
-    <text text-anchor="middle" dominant-baseline="central" font-family="'Patrick Hand', cursive" font-size="18" font-weight="400" fill="#3A3A3A"><tspan x="555" y="455.0">2</tspan></text>
+    <circle cx="760" cy="415" r="15" fill="#FDF0D0" stroke="#F5A623" stroke-width="2.4" stroke-dasharray="5 4" stroke-linecap="round"/>
+    <text text-anchor="middle" dominant-baseline="central" font-family="'Patrick Hand', cursive" font-size="18" font-weight="400" fill="#3A3A3A"><tspan x="760" y="415.0">3</tspan></text>
   </g>
+<text text-anchor="middle" dominant-baseline="central" font-family="'Patrick Hand', cursive" font-size="19" font-weight="400" fill="#3A3A3A"><tspan x="846.125" y="615.0">passages</tspan></text>
 <g>
-    <rect x="421.0" y="344.5" width="38.9" height="27.0" rx="7" fill="#FCFDFF" opacity="0.9"/>
-    <text text-anchor="middle" dominant-baseline="central" font-family="'Patrick Hand', cursive" font-size="20" font-weight="700" fill="#7FB77E"><tspan x="440.43" y="358.0">YES</tspan></text>
+    <circle cx="854.375" cy="645" r="15" fill="#FDF0D0" stroke="#F5A623" stroke-width="2.4" stroke-dasharray="5 4" stroke-linecap="round"/>
+    <text text-anchor="middle" dominant-baseline="central" font-family="'Patrick Hand', cursive" font-size="18" font-weight="400" fill="#3A3A3A"><tspan x="854.375" y="645.0">4</tspan></text>
   </g>
+<text text-anchor="middle" dominant-baseline="central" font-family="'Patrick Hand', cursive" font-size="19" font-weight="400" fill="#3A3A3A"><tspan x="419.75" y="615.0">observe</tspan></text>
 <g>
-    <rect x="816.5" y="412.0" width="36.9" height="25.9" rx="7" fill="#FCFDFF" opacity="0.9"/>
-    <text text-anchor="middle" dominant-baseline="central" font-family="'Patrick Hand', cursive" font-size="19" font-weight="400" fill="#3A3A3A"><tspan x="835" y="425.0">call</tspan></text>
-  </g>
-<g>
-    <circle cx="835" cy="455" r="15" fill="#FDF0D0" stroke="#F5A623" stroke-width="2.4" stroke-dasharray="5 4" stroke-linecap="round"/>
-    <text text-anchor="middle" dominant-baseline="central" font-family="'Patrick Hand', cursive" font-size="18" font-weight="400" fill="#3A3A3A"><tspan x="835" y="455.0">3</tspan></text>
-  </g>
-<g>
-    <rect x="793.5" y="517.0" width="73.0" height="25.9" rx="7" fill="#FCFDFF" opacity="0.9"/>
-    <text text-anchor="middle" dominant-baseline="central" font-family="'Patrick Hand', cursive" font-size="19" font-weight="400" fill="#3A3A3A"><tspan x="830" y="530.0">passages</tspan></text>
-  </g>
-<g>
-    <circle cx="830" cy="560" r="15" fill="#FDF0D0" stroke="#F5A623" stroke-width="2.4" stroke-dasharray="5 4" stroke-linecap="round"/>
-    <text text-anchor="middle" dominant-baseline="central" font-family="'Patrick Hand', cursive" font-size="18" font-weight="400" fill="#3A3A3A"><tspan x="830" y="560.0">4</tspan></text>
-  </g>
-<g>
-    <rect x="465.1" y="632.0" width="64.8" height="25.9" rx="7" fill="#FCFDFF" opacity="0.9"/>
-    <text text-anchor="middle" dominant-baseline="central" font-family="'Patrick Hand', cursive" font-size="19" font-weight="400" fill="#3A3A3A"><tspan x="497.5" y="645.0">observe</tspan></text>
-  </g>
-<g>
-    <circle cx="445" cy="675" r="15" fill="#FDF0D0" stroke="#F5A623" stroke-width="2.4" stroke-dasharray="5 4" stroke-linecap="round"/>
-    <text text-anchor="middle" dominant-baseline="central" font-family="'Patrick Hand', cursive" font-size="18" font-weight="400" fill="#3A3A3A"><tspan x="445" y="675.0">5</tspan></text>
+    <circle cx="415.625" cy="645" r="15" fill="#FDF0D0" stroke="#F5A623" stroke-width="2.4" stroke-dasharray="5 4" stroke-linecap="round"/>
+    <text text-anchor="middle" dominant-baseline="central" font-family="'Patrick Hand', cursive" font-size="18" font-weight="400" fill="#3A3A3A"><tspan x="415.625" y="645.0">5</tspan></text>
   </g>
 </svg>

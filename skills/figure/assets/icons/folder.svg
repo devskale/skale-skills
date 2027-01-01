@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="120" height="120" role="img" aria-label="Folder — files">
+  <!-- Self-made, CC0. Role: files / directory / repository. Colour: tan #C79A54 -->
+  <g fill="none" stroke="#C79A54" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M20 90 v-55 q0 -6 6 -6 h22 l9 11 h37 q6 0 6 6 v8" fill="#F3E2C7"/>
+    <path d="M20 91 l11 -33 q1.5 -4 6 -4 h66 q5 0 3.5 5 l-10 29 q-1.5 5 -7 5 h-66 q-4 0 -3.5 -2 z" fill="#FBF4E8"/>
+  </g>
+</svg>

@@ -5,23 +5,20 @@ license: MIT
 compatibility: "Node 18+ (build scripts use ESM .mjs)"
 metadata:
   author: skale-dev
-  version: "1.3.0"
+  version: "1.4.0"
 disable-model-invocation: true
 ---
 
 # figure — hand-drawn architecture figures from a spec
 
-> **Manual only** — invoke explicitly with `/skill:figure`; the agent won't reach for it
-> on its own.
-
-Write a small spec (nodes + edges + badges) → a consistent hand-drawn SVG **and** PNG,
-assembled from CC0 icons + the Patrick Hand font. Same spec → identical figure every
-time; a palette change in the library re-styles every figure on rebuild.
+Write a small spec (nodes + edges + badges) → a consistent hand-drawn SVG **and** PNG from
+CC0 icons + the Patrick Hand font. Same spec → identical figure every time. Runs only when
+invoked with `/skill:figure`.
 
 > **Ecosystem:** auto-laid-out technical diagrams (sequence/ER/class, many nodes) → the
 > **`d2`** skill · shareable page/report (cards, timelines, one HTML + URL) → the
-> **`visualize`** skill · `figure` = hand-drawn, durable presentation figures where you
-> place every node yourself.
+> **`visualize`** skill · `figure` = hand-drawn, durable presentation figures, at its
+> best with 5–12 boxes.
 
 > **Provenance:** vendored from the [`figure/` toolchain](https://github.com/skale-dev/rag-eval/tree/main/figure)
 > in skale-dev/rag-eval (commit `d9fd6424`, 2026-07-28). Compositor, icons, font, house
@@ -39,30 +36,35 @@ FIGURE_OUT_DIR=docs/figures node <skill>/build/build_figures.mjs my-fig.fig.mjs
 - **Output:** `$XDG_CACHE_HOME/generated` (default `~/.cache/generated/`); override with `FIGURE_OUT_DIR`.
 - **Needs:** Node ≥18. PNG uses `rsvg-convert` (`brew install librsvg`) — no
   Playwright/Chromium; if missing, the build emits only the SVG and says so.
-- **Share the PNG:** the SVG does not embed Patrick Hand, so it needs the font installed.
-- **Always-on lint:** specs that can't be drawn (unknown icon or node, missing coordinates,
+- **Share the PNG:** the SVG needs Patrick Hand installed. `--outline` adds `<name>.outlined.svg`,
+  which needs no font but has no editable text.
+- **Always-on lint:** specs that can't be drawn (unknown icon or node, missing position,
   duplicate ids) exit 1. Warnings don't block: text collisions, labels too big for their
-  box, arrows through nodes or ending in space, anything out of bounds. Fix them, then look
+  box, arrows through nodes, text on arrows, anything out of bounds. Fix them, then look
   at the PNG. Lint only: `node <skill>/build/review_figure.mjs --strict x.fig.mjs`.
 
 ## Authoring
 
 Keep `<name>.fig.mjs` (a default-exported spec) in the project the figure belongs to, not in
-this skill's folder: a package update can replace it. Coordinates are absolute; `(x,y)` is a node's top-left; author on a loose grid.
-Full node/edge field reference: `build/README.md`. Worked example:
-`diagrams/architectures/rewoo-agent/rewoo-agent.fig.mjs`.
+this skill's folder: a package update can replace it. Place nodes by `col` / `row` (from 1;
+`1.5` = in between). Arrows, labels and canvas size are automatic, so add `path` or `labelT`
+only if the result needs it. All fields: `build/README.md`. Worked example:
+`diagrams/examples/web-search/web-search.fig.mjs`.
 
 ```js
 export default {
-  name: 'my-figure', title: 'My Pipeline', width: 1200, height: 760,
+  name: 'my-figure', title: 'My Pipeline',
   nodes: [
-    { id: 'q',   x: 60,  y: 110, icon: 'doc-envelope',      color: 'tan',   label: 'Query' },
-    { id: 'agt', x: 300, y: 110, icon: 'llm-agent-brain',   agent: true,    label: 'Decide' },
-    { id: 'out', x: 540, y: 110, icon: 'doc-lines-success', color: 'green', label: 'Answer' },
+    { id: 'q',   col: 1, row: 1, icon: 'doc-envelope',      color: 'tan',   label: 'Query' },
+    { id: 'agt', col: 2, row: 1, icon: 'llm-agent-brain',   agent: true,    label: 'Decide' },
+    { id: 'db',  col: 3, row: 1, icon: 'database',          color: 'tan',   label: 'Orders' },
+    { id: 'out', col: 2, row: 2, icon: 'doc-lines-success', color: 'green', label: 'Answer' },
   ],
+  groups: [{ id: 'src', label: 'Data sources', nodes: ['db'], color: 'tan' }],   // optional
   edges: [
     { from: 'q',   to: 'agt', badge: 1 },
-    { from: 'agt', to: 'out', badge: 2, branch: 'yes' },
+    { from: 'agt', to: 'src', badge: 2, label: 'look up' },   // arrows may end at groups
+    { from: 'agt', to: 'out', badge: 3 },
   ],
 };
 ```

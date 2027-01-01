@@ -6,9 +6,10 @@
 //
 // Three severities:
 //   ERROR   — a spec that cannot be drawn: missing/duplicate ids, non-numeric coordinates,
-//             unknown icons, bad edge endpoints or sides. Fails the build.
+//             unknown icons, bad edge endpoints, sides or groups. Fails the build.
 //   WARNING — out-of-bounds (node box or text rect past the frame), text-rect collisions,
-//             node-box overlaps (with tolerance), edges running through nodes. Non-blocking:
+//             node-box overlaps (with tolerance), edges running through nodes, text on
+//             lines, strangers inside a group. Non-blocking:
 //             the figure still renders; the agent reads these and iterates.
 //   NOTE    — wide aspect ratio. A judgement call, never fails.
 //
@@ -23,27 +24,13 @@ import { existsSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { argv, exit } from 'node:process';
 import { iconFile } from './compose.mjs';
-import { layout } from './layout.mjs';
+import { isContainer, layout } from './layout.mjs';
+import { segmentHitsBox, segments, SIDES } from './route.mjs';
 
 const FRAME = 6;          // frame inset (matches the drawn frame)
 const BLOAT_RATIO = 2.2;  // width:height above which a figure renders compressed
 const OVERLAP_TOL = 8;    // px shrunk from each node box before overlap is flagged (touching ≠ overlap)
-const SIDES = ['top', 'right', 'bottom', 'left'];
-
-// A grouping frame drawn around other nodes: no content of its own, or explicitly unfilled.
-const isContainer = (n) => n.fill === 'none' || (!n.icon && !n.label);
 const contains = (a, b) => a.x <= b.x && a.y <= b.y && a.x + a.w >= b.x + b.w && a.y + a.h >= b.y + b.h;
-
-// Does segment p→q pass through the interior of box b, shrunk by m? (Liang–Barsky clipping)
-function segmentHitsBox([px, py], [qx, qy], b, m) {
-  let t0 = 0, t1 = 1;
-  for (const [p, d, lo, hi] of [[px, qx - px, b.x + m, b.x + b.w - m], [py, qy - py, b.y + m, b.y + b.h - m]]) {
-    if (d === 0) { if (p <= lo || p >= hi) return false; continue; }
-    const a = (lo - p) / d, c = (hi - p) / d;
-    t0 = Math.max(t0, Math.min(a, c)); t1 = Math.min(t1, Math.max(a, c));
-  }
-  return t0 < t1;
-}
 
 // Review a spec → { issues: [{type, severity, id, detail, fix}], width, height }.
 // errors abort; warnings are informational. Bad endpoints short-circuit (layout() would crash).
@@ -54,6 +41,8 @@ export function reviewSpec(spec) {
   const nodes = spec.nodes ?? [];
   const nodeById = Object.fromEntries(nodes.map((n) => [n.id, n]));
   const nodeIds = new Set(nodes.map((n) => n.id));
+  const groups = spec.groups ?? [];
+  const endIds = new Set([...nodeIds, ...groups.map((g) => g.id).filter((id) => id != null)]);
 
   const error = (type, id, detail, fix) => issues.push({ type, severity: 'error', id, detail, fix });
 
@@ -64,12 +53,22 @@ export function reviewSpec(spec) {
     if (n.id == null) error('BAD-NODE', who, 'has no id', 'give the node a unique id');
     else if (seen.has(n.id)) error('BAD-NODE', who, 'id is used by more than one node', 'give each node a unique id');
     seen.add(n.id);
-    for (const k of ['x', 'y', 'w', 'h']) {
-      if ((n[k] == null && (k === 'w' || k === 'h')) || Number.isFinite(n[k])) continue;
-      error('BAD-NODE', who, `"${k}" must be a number, got ${JSON.stringify(n[k])}`, `set a numeric ${k}`);
+    for (const k of ['x', 'y', 'w', 'h', 'col', 'row'])
+      if (n[k] != null && !Number.isFinite(n[k])) error('BAD-NODE', who, `"${k}" must be a number, got ${JSON.stringify(n[k])}`, `set a numeric ${k}`);
+    for (const [k, cell] of [['x', 'col'], ['y', 'row']]) {
+      if (n[k] == null && n[cell] == null) error('BAD-NODE', who, `has neither "${cell}" nor "${k}"`, `set ${cell} (grid) or ${k} (pixels)`);
+      if (n[cell] < 1) error('BAD-NODE', who, `${cell} ${n[cell]} is below 1`, 'grid positions start at 1');
     }
     if (n.icon && !existsSync(iconFile(n.icon)))
       error('BAD-ICON', who, `icon "${n.icon}" does not exist`, 'pick a name from assets/icons/ (see assets/README.md)');
+  });
+
+  // ── ERRORS: groups without valid members ──
+  groups.forEach((g, i) => {
+    const who = `group "${g.id ?? g.label ?? `#${i + 1}`}"`;
+    if (!g.nodes?.length) error('BAD-GROUP', who, 'has no nodes', 'list member ids in "nodes"');
+    for (const id of g.nodes ?? []) if (!nodeIds.has(id)) error('BAD-GROUP', who, `"${id}" is not a node id`, 'fix the id, or add the node');
+    if (g.id != null && (nodeIds.has(g.id) || groups.findIndex((o) => o.id === g.id) !== i)) error('BAD-GROUP', who, 'id is already taken', 'give the group a unique id');
   });
 
   // ── ERRORS: edges that cannot be routed ── (an explicit path needs no endpoints)
@@ -78,8 +77,8 @@ export function reviewSpec(spec) {
       const who = `edge #${i + 1} ${k} "${e[k]}"`;
       if (e[k] == null) {
         if (!e.path) error('BAD-EDGE', `edge #${i + 1}`, `has no "${k}" and no path`, `set "${k}" to a node id`);
-      } else if (!nodeIds.has(e[k])) {
-        error('BAD-EDGE', who, `"${e[k]}" is not a node id in spec.nodes`, `fix the edge "${k}", or add the node`);
+      } else if (!endIds.has(e[k])) {
+        error('BAD-EDGE', who, `"${e[k]}" is not a node or group id`, `fix the edge "${k}", or add the node`);
       }
       const side = e[`${k}Side`];
       if (side != null && !SIDES.includes(side))
@@ -105,6 +104,7 @@ export function reviewSpec(spec) {
   for (const [id, b] of Object.entries(model.boxes)) {
     if (b.label) rects.push({ kind: 'node-label', text: b.label.text, pos: b.label.pos, halfW: b.label.halfW, halfH: b.label.halfH, source: `node "${id}"` });
   }
+  for (const g of model.groups) if (g.label) rects.push({ kind: 'group-label', ...g.label, source: 'group' });
   for (const me of model.edges) {
     const src = `edge ${me.from}→${me.to}`;
     if (me.label) rects.push({ kind: 'label', text: me.label.text, pos: me.label.pos, halfW: me.label.halfW, halfH: me.label.halfH, source: src });
@@ -174,7 +174,7 @@ export function reviewSpec(spec) {
   for (const me of model.edges) {
     for (const [id, b] of boxList) {
       if (isContainer(nodeById[id])) continue;
-      if (me.pts.slice(1).some((q, i) => segmentHitsBox(me.pts[i], q, b, OVERLAP_TOL)))
+      if (segments(me.pts).some(([p, q]) => segmentHitsBox(p, q, b, OVERLAP_TOL)))
         issues.push({ type: 'CROSSING', severity: 'warning', id: `edge ${me.from}→${me.to}`,
           detail: `runs through node "${id}", which hides that part of the line`,
           fix: 'route around it with path, or change fromSide/toSide' });
@@ -195,11 +195,41 @@ export function reviewSpec(spec) {
     }
   }
 
+  // ── WARNINGS: text on a line ── (its halo would interrupt the arrow)
+  for (const r of rects) {
+    if (r.kind === 'badge' || r.kind === 'node-label') continue;
+    const { l, r: right, t, b } = bounds(r);
+    const box = { x: l, y: t, w: right - l, h: b - t };
+    for (const me of model.edges) {
+      if (segments(me.pts).some(([p, q]) => segmentHitsBox(p, q, box, 3)))
+        issues.push({ type: 'ON-LINE', severity: 'warning', id: `${r.kind} "${r.text}"`,
+          detail: `sits on the line of edge ${me.from}→${me.to}`,
+          fix: 'drop manual label positions so it finds a free spot, or widen the gap' });
+    }
+  }
+
+  // ── WARNINGS: groups that catch strangers or cut into each other ──
+  model.groups.forEach((g, i) => {
+    const name = groups[i].label ?? groups[i].id ?? `#${i + 1}`;
+    for (const [id, b] of boxList) {
+      if (groups[i].nodes.includes(id) || isContainer(nodeById[id])) continue;
+      if (b.x < g.x + g.w && b.x + b.w > g.x && b.y < g.y + g.h && b.y + b.h > g.y)
+        issues.push({ type: 'GROUP', severity: 'warning', id: `group "${name}"`, detail: `also covers node "${id}", which is not a member`,
+          fix: `add "${id}" to the group or move it` });
+    }
+    model.groups.slice(i + 1).forEach((o, j) => {
+      const apart = o.x >= g.x + g.w || o.x + o.w <= g.x || o.y >= g.y + g.h || o.y + o.h <= g.y;
+      if (!apart && !contains(g, o) && !contains(o, g))
+        issues.push({ type: 'GROUP', severity: 'warning', id: `group "${name}"`, detail: `overlaps group "${groups[i + 1 + j].label ?? groups[i + 1 + j].id}"`,
+          fix: 'move the members apart' });
+    });
+  });
+
   // ── WARNINGS: an explicit path that stops short of its node ──
   for (const me of model.edges) {
     for (const [id, [px, py]] of [[me.from, me.pts[0]], [me.to, me.pts.at(-1)]]) {
       const b = model.boxes[id];
-      if (!b || nodeById[id].plain) continue;
+      if (!b || nodeById[id].plain) continue;            // groups are routed, never stop short
       const gap = Math.hypot(Math.max(b.x - px, 0, px - b.x - b.w), Math.max(b.y - py, 0, py - b.y - b.h));
       if (gap > OVERLAP_TOL)
         issues.push({ type: 'DETACHED', severity: 'warning', id: `edge ${me.from}→${me.to}`,

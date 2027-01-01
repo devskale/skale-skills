@@ -9,7 +9,8 @@ matching SVG **and** PNG. Same spec → identical figure, every time.
 
 - `compose.mjs` — the library. `composeSVG(spec)` → house-style SVG string. Owns the
   palette, boxes, arrows, badges, frame and the seeded hand-drawn wobble.
-- `layout.mjs` — resolves where everything goes; `font-metrics.mjs` holds the glyph widths.
+- `layout.mjs` — resolves where everything goes, using `grid.mjs` (columns and rows) and
+  `route.mjs` (arrows); `font-metrics.mjs` holds the glyph widths.
 - `review_figure.mjs` — the lint. `--strict` also fails on warnings.
 - `raster.mjs` — shared SVG→PNG renderer (`rsvg-convert` / librsvg). Uses the bundled Patrick Hand; no font
   install needed.
@@ -49,22 +50,28 @@ Without arguments the builder scans `diagrams/` **recursively**.
 Keep `<name>.fig.mjs` **in the project the figure belongs to** and pass its path to the
 builder; a package update can replace this skill's folder. `diagrams/` is for the skill's own
 examples. The file default-exports a spec.
-Coordinates are absolute; `(x,y)` is a node's top-left; author on a loose grid. See
-`../diagrams/architectures/rewoo-agent/rewoo-agent.fig.mjs` for a worked example.
+Nodes go on a grid (`col`, `row`); columns and rows size themselves, and so does the canvas.
+Worked example: `../diagrams/examples/web-search/web-search.fig.mjs`. Pixel coordinates
+(`x`, `y` = top-left, plus `width`/`height` of the figure) still work, also mixed with the grid:
+`../diagrams/architectures/rewoo-agent/rewoo-agent.fig.mjs`.
+
+Figure fields: `name`, `title`, `nodes`, `edges`, `groups`, and optionally `gapX` (100), `gapY`
+(80), `width`, `height`, `frame: false`, `frameColor`.
 
 ```js
 export default {
-  name: 'my-figure',
-  title: 'My Pipeline',
-  width: 1200, height: 760,
+  name: 'my-figure', title: 'My Pipeline',
   nodes: [
-    { id: 'q',   x: 60,  y: 110, icon: 'doc-envelope',    color: 'tan',   label: 'Query' },
-    { id: 'agt', x: 300, y: 110, icon: 'llm-agent-brain', agent: true,    label: 'Decide' },
-    { id: 'out', x: 540, y: 110, icon: 'doc-lines-success', color: 'green', label: 'Answer' },
+    { id: 'q',   col: 1, row: 1, icon: 'doc-envelope',      color: 'tan',   label: 'Query' },
+    { id: 'agt', col: 2, row: 1, icon: 'llm-agent-brain',   agent: true,    label: 'Decide' },
+    { id: 'db',  col: 3, row: 1, icon: 'database',          color: 'tan',   label: 'Orders' },
+    { id: 'out', col: 2, row: 2, icon: 'doc-lines-success', color: 'green', label: 'Answer' },
   ],
+  groups: [{ id: 'src', label: 'Data sources', nodes: ['db'], color: 'tan' }],   // optional
   edges: [
     { from: 'q',   to: 'agt', badge: 1 },
-    { from: 'agt', to: 'out', badge: 2, branch: 'yes' },
+    { from: 'agt', to: 'src', badge: 2, label: 'look up' },   // arrows may end at groups
+    { from: 'agt', to: 'out', badge: 3 },
   ],
 };
 ```
@@ -74,7 +81,8 @@ export default {
 | field | meaning |
 |-------|---------|
 | `id` | unique handle used by edges |
-| `x, y` | top-left position (absolute) |
+| `col, row` | grid position, from 1; fractions sit between cells (`1.5`) |
+| `x, y` | top-left in pixels; overrides `col` / `row` for that axis |
 | `w, h` | size (default 150×150) |
 | `icon` | icon basename from `../assets/icons/` (e.g. `llm-brain`) |
 | `label` | text under the icon (`\n` for line breaks) |
@@ -84,13 +92,24 @@ export default {
 | `plain` | `true` → draw icon/label with no box |
 | `iconSize`, `labelSize` | fine-tuning |
 
+### Group fields
+
+A labelled panel behind related nodes, e.g. "Data sources".
+
+| field | meaning |
+|-------|---------|
+| `nodes` | member ids; the outline fits itself around them |
+| `label`, `color` | heading and tint |
+| `id` | only needed if an edge should start or end at the group |
+
 ### Edge fields
 
 | field | meaning |
 |-------|---------|
-| `from, to` | node ids |
+| `from, to` | node or group ids |
 | `fromSide, toSide` | anchor sides `top/right/bottom/left`; each one omitted is chosen automatically |
-| `path` | explicit polyline `[[x,y],…]` for L-shaped routes (overrides auto) |
+| `route` | `'straight'` → direct line, diagonal if need be |
+| `path` | explicit polyline `[[x,y],…]` (overrides routing) |
 | `dashed` | default `true`; set `false` for a solid arrow |
 | `badge` | step number in the cream/orange-dashed badge |
 | `badgeT` / `badgeAt` | override badge position: fraction along the path, or absolute `[x,y]` |
@@ -99,21 +118,19 @@ export default {
 
 **You normally don't set any of the `*T` / `*At` / `*Offset` overrides.** By default the
 compositor:
-- snaps each **badge** to the nearest clear whitespace on its path, so it never lands on a
-  box, another badge, or off the visible span (fixes badges getting clipped/cut off);
-- offsets each **edge label** *perpendicular* to the line with a paper halo behind it, so it
-  clears the badge and stays readable (fixes hidden/overlapping text);
+- routes each **arrow** straight where possible, otherwise at right angles around boxes, with
+  few bends and crossings (`route.mjs`);
+- puts each **badge** in clear space on its line, as close to the middle as it can;
+- puts each **label** beside the line where it covers no box, text or other arrow;
 - draws **all badges and labels on top of the nodes**, so nothing can hide them.
 
-Author only the routing (`path`, `fromSide`/`toSide`); reach for the overrides just to
-fine-tune a specific label. In the example, the only override is one `labelT` to pull a
-"Prompt" onto the final drop into the LLM.
+If a route is not what you want, set `fromSide` / `toSide` first, `path` last.
 
 ## Design notes
 
 - **Icons are embedded, not linked** (nested `<svg>`), so the SVG needs no sidecar files.
 - **The font is not embedded in the SVG.** A viewer without Patrick Hand installed shows its
-  own cursive font; share the PNG when the exact look matters.
+  own cursive font; share the PNG, or build with `--outline` for an SVG with text as shapes.
 - **Strokes wobble, but repeatably** — each element's wobble is seeded by its id.
 - **Consistency comes from the library**, not the spec: palette, font, badge/arrow/box
   styling live in `compose.mjs`. Change them there and every figure updates on rebuild.

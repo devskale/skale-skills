@@ -60,6 +60,15 @@ with no attribution. They are **generic** (no vendor logos/trademarks). Source v
 | `icons/step-badge.svg` | Numbered step badge (replace `N`) | cream+orange | CC0 (self-made) | this repo |
 | `icons/person-expert.svg` | Human in the loop (domain expert / thesis author — node colour carries the role) | ink `#3A3A3A` + cream | CC0 (self-made) | this repo |
 | `icons/doc-lock.svg` | Private / kept-out-of-repo artifact (e.g. pseudonymisation mapping) | maroon `#B4685F` + ink lock | CC0 (self-made) | this repo |
+| `icons/server.svg` | Server / backend / host | blue `#6E9BD1` | CC0 (self-made) | this repo |
+| `icons/browser.svg` | Web app / frontend | blue `#6E9BD1` | CC0 (self-made) | this repo |
+| `icons/queue.svg` | Queue / stream / buffer | amber `#F5A623` | CC0 (self-made) | this repo |
+| `icons/database.svg` | Database / storage (for vectors: `vector-db-cylinder`) | tan `#C79A54` | CC0 (self-made) | this repo |
+| `icons/folder.svg` | Files / directory / repository | tan `#C79A54` | CC0 (self-made) | this repo |
+| `icons/clock.svg` | Schedule / timer / waiting | ink `#3A3A3A` + cream | CC0 (self-made) | this repo |
+| `icons/mail.svg` | Email / notification (for a query: `doc-envelope`) | lilac `#B9A7D6` | CC0 (self-made) | this repo |
+| `icons/chat.svg` | Chat / conversation | green `#7FB77E` + blue | CC0 (self-made) | this repo |
+| `icons/phone.svg` | Mobile app | maroon `#B4685F` | CC0 (self-made) | this repo |
 
 ## Adding a new icon
 
