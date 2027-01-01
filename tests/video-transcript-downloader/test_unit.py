@@ -37,6 +37,8 @@ if "--dump-json" in a:
 elif "--write-sub" in a:
     text = info(vid).get("vtt")
     if text is None: sys.exit("ERROR: no subtitles")
+    tries = open(d + "/log").read().count("--write-sub")
+    if tries <= info(vid).get("refuse", 0): sys.exit("ERROR: HTTP Error 429: Too Many Requests")
     lang = a[a.index("--sub-lang") + 1]
     open(a[a.index("-o") + 1].replace("%(id)s", vid).replace("%(ext)s", lang + ".vtt"), "w").write(text)
 elif "--print" in a:
@@ -77,7 +79,7 @@ class Vtd(unittest.TestCase):
 
     def run_vtd(self, *args, rc=0):
         env = {"PATH": os.environ["PATH"], "HOME": str(self.t / "home"), "FAKE": str(self.t),
-               "VTD_ENV_DIR": str(self.t / "env"), "VTD_INVOKED_PWD": str(self.cwd)}
+               "VTD_ENV_DIR": str(self.t / "env"), "VTD_INVOKED_PWD": str(self.cwd), "VTD_PAUSE": "0.01"}
         r = subprocess.run(["node", "scripts/vtd.js", *args], cwd=self.t / "skill", env=env,
                            capture_output=True, text=True, timeout=30)
         self.assertEqual(r.returncode, rc, r.stdout + r.stderr)
@@ -235,6 +237,36 @@ class TestList(Vtd):
         r = self.run_vtd("transcript", "--list", "b", rc=1)
         self.assertIn("1 transcribed · 0 skipped · 1 failed", r.stderr)
         self.assertIn("| 1 | A \\| x | failed: ERROR: no subtitles | - |", (self.cwd / "transcripts/b/INDEX.md").read_text())
+
+
+    def refuse(self, times, videos):
+        """yt-dlp refuses the first `times` requests for captions with 429."""
+        vtt = "WEBVTT\n\n00:01.000 --> 00:02.000\nsubs\n"
+        ids = [f"aaaaaaaaaa{i}" for i in range(videos)]
+        self.videos({i: {"fast": False, "vtt": vtt, "refuse": times} for i in ids})
+        self.pick_list("b", *(f"- [V{i}]({WATCH}{i})" for i in ids))
+
+    def test_refused_video_is_tried_again(self):
+        self.refuse(1, 2)
+        r = self.run_vtd("transcript", "--list", "b")
+        self.assertIn("429", r.stderr)
+        self.assertIn("2 transcribed · 0 skipped · 0 failed", r.stderr)
+
+    def test_batch_stops_when_youtube_keeps_refusing(self):
+        self.refuse(6, 5)
+        r = self.run_vtd("transcript", "--list", "b", rc=1)
+        self.assertIn("Stopped", r.stderr)
+        self.assertIn("3 failed · 2 open", r.stderr)
+        self.assertIn("5 transcribed", self.run_vtd("transcript", "--list", "b").stderr)
+
+    def test_index_shows_the_whole_list(self):
+        self.pick_list("b", *(f"- [V{i}]({WATCH}aaaaaaaaaa{i})" for i in range(3)))
+        index = self.cwd / "transcripts/b/INDEX.md"
+        self.run_vtd("transcript", "--list", "b", "--limit", "2")
+        self.assertIn("| 3 | V2 | open | - |", index.read_text())
+        self.run_vtd("transcript", "--list", "b")
+        self.run_vtd("transcript", "--list", "b", "--limit", "1")
+        self.assertIn("| 3 | V2 | exists | aaaaaaaaaa2__v2.md |", index.read_text())
 
 
 class TestSearch(Vtd):

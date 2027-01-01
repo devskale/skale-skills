@@ -1,5 +1,10 @@
 ## Unreleased
 
+### vtd 1.4.1 — große Listen ohne Sperre
+- `--list` macht 2 Sekunden Pause zwischen den Videos (`VTD_PAUSE`). Bei Fehler 429 folgt nach 30 Sekunden
+  ein zweiter Versuch; nach drei abgelehnten Videos hintereinander stoppt der Lauf, der nächste macht dort weiter.
+- `INDEX.md` zeigt immer die ganze Liste, auch mit `--limit`; offene Videos stehen als `open` drin.
+
 ### figure 1.3.0 — wirklich handgezeichnet, Text bleibt lesbar, Lint findet mehr
 - Kästen und Pfeile haben jetzt einen leichten Handstrich. Gleiche Spec ergibt weiter dieselbe Datei.
 - PNGs nutzen die mitgelieferte Patrick Hand, ohne dass sie installiert ist. Die SVG bettet sie nicht ein;

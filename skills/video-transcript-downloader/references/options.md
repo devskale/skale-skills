@@ -22,6 +22,8 @@
 `--flag=value` works too. A flag the command does not know, a missing value or a bad `--limit` is an error (exit 2).
 Exit 1: nothing found, or at least one transcript of a batch or search failed.
 
+`VTD_PAUSE` (seconds, default 2) sets the pause between the videos of a `--list`; the wait after a 429 is 15 times that.
+
 ## Age-Restricted Profile Selection
 
 Not every signed-in Chrome profile passes YouTube's age gate — age verification is attached to the Google account, not the browser install. Probe profiles:

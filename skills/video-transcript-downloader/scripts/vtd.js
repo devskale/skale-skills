@@ -639,6 +639,25 @@ function findExistingTranscript(dir, videoId, lang) {
   return hit ? path.join(dir, hit) : null;
 }
 
+// YouTube answers too many requests with 429. A batch therefore pauses between videos, tries a
+// refused one once more after a longer wait, and stops when three in a row stay refused: going
+// on would only prolong the block, and the next run resumes where this one ended.
+const PAUSE = Number(process.env.VTD_PAUSE ?? 2); // seconds
+const RETRY_WAIT = PAUSE * 15;
+const sleep = (seconds) => new Promise((resolve) => setTimeout(resolve, seconds * 1000));
+const isRateLimited = (e) => /\b429\b|too many requests/i.test(e.message || "");
+
+async function retryWhenRateLimited(task) {
+  try {
+    return await task();
+  } catch (e) {
+    if (!isRateLimited(e)) throw e;
+    process.stderr.write(`  too many requests (429), next try in ${RETRY_WAIT} s\n`);
+    await sleep(RETRY_WAIT);
+    return task();
+  }
+}
+
 async function cmdTranscriptList({ list, lang, timestamps, sections, keepBrackets, extra, force, limit, invokedPwd, transcriptDir, cookieArgs = [] }) {
   const listPath = resolveListPath(list, invokedPwd);
   if (!listPath) die(`list not found: ${list} (looked for ${/[\\/]/.test(list) ? list : `./lists/${list}.md`})`);
@@ -655,6 +674,8 @@ async function cmdTranscriptList({ list, lang, timestamps, sections, keepBracket
     skipped = 0;
   const failed = [];
   const rows = [];
+  let refused = 0; // 429 in a row
+  let fetched = false;
 
   for (let i = 0; i < total; i++) {
     const p = targets[i];
@@ -666,9 +687,11 @@ async function cmdTranscriptList({ list, lang, timestamps, sections, keepBracket
       rows.push({ ...p, status: "skipped", file: path.basename(existing) });
       continue;
     }
+    if (fetched) await sleep(PAUSE);
+    fetched = true;
     process.stderr.write(`${label} …\n`);
     try {
-      const { file: saved, kept } = await downloadTranscript({
+      const { file: saved, kept } = await retryWhenRateLimited(() => downloadTranscript({
         url: p.url,
         lang,
         timestamps,
@@ -680,7 +703,8 @@ async function cmdTranscriptList({ list, lang, timestamps, sections, keepBracket
         baseName: (meta) => `${p.id || slugifyForFile(meta.id) || "noid"}__${slugifyForFile(p.title, 60) || "video"}`,
         force,
         cookieArgs,
-      });
+      }));
+      refused = 0;
       if (kept) skipped++;
       else done++;
       process.stderr.write(`  ✓ ${path.basename(saved)}${kept ? " (exists, kept)" : ""}\n`);
@@ -690,12 +714,24 @@ async function cmdTranscriptList({ list, lang, timestamps, sections, keepBracket
       failed.push({ ...p, error: shortErr });
       process.stderr.write(`  ✗ ${shortErr}\n`);
       rows.push({ ...p, status: `failed: ${shortErr}`, file: "" });
+      refused = isRateLimited(e) ? refused + 1 : 0;
+      if (refused === 3) {
+        process.stderr.write("\nStopped: YouTube refuses more requests for now. Run the same command later, it goes on from here.\n");
+        break;
+      }
     }
   }
 
+  // The index always shows the whole list, also what this run did not get to.
+  for (const p of picks.slice(rows.length)) {
+    const existing = findExistingTranscript(dir, p.id, lang);
+    rows.push({ ...p, status: existing ? "exists" : "open", file: existing ? path.basename(existing) : "" });
+  }
+  const open = rows.filter((r) => r.status === "open").length;
+
   const idx = [
     `# ${slug} — transcripts`,
-    `_Generated ${today()} · ${done} done · ${skipped} skipped · ${failed.length} failed_`,
+    `_Generated ${today()} · ${done} done · ${skipped} skipped · ${failed.length} failed · ${open} open_`,
     "",
     "| # | Title | Status | File |",
     "|---|---|---|---|",
@@ -703,7 +739,7 @@ async function cmdTranscriptList({ list, lang, timestamps, sections, keepBracket
   ];
   fs.writeFileSync(path.join(dir, "INDEX.md"), idx.join("\n") + "\n", "utf8");
 
-  process.stderr.write(`\nDone: ${done} transcribed · ${skipped} skipped · ${failed.length} failed.\n`);
+  process.stderr.write(`\nDone: ${done} transcribed · ${skipped} skipped · ${failed.length} failed · ${open} open.\n`);
   if (failed.length) {
     process.stderr.write("Failures:\n");
     failed.forEach((f) => process.stderr.write(`  - ${f.title || f.url}: ${f.error}\n`));

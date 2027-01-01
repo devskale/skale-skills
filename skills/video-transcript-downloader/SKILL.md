@@ -5,7 +5,7 @@ description: Bash skill — download videos, audio, subtitles, or clean transcri
 license: MIT
 compatibility: "Node 18+ (youtube-transcript-plus) or yt-dlp on PATH; network for downloads"
 metadata:
-  version: "1.4.0"
+  version: "1.4.1"
 ---
 
 # Video Transcript Downloader
@@ -45,8 +45,9 @@ vtd transcript --list rust-async [--limit 5] [--force]    # ./lists/<name>.md, o
 ```
 
 - Transcribes **`## Picks` only** (`## Excluded` never; `## Candidates`/`## Maybe` ignored).
-- Writes `./transcripts/<list-name>/<videoID>__<title>.md` + `INDEX.md`.
+- Writes `./transcripts/<list-name>/<videoID>__<title>.md` + `INDEX.md` (always the whole list).
 - Resumable: skips already-downloaded transcripts (with `--lang` only those in that language); one failure doesn't abort the batch (non-zero exit if any failed).
+- Pauses 2 s between videos; on 429 one more try after 30 s, after three refused videos in a row it stops. Run it again later to go on.
 
 ## Age-restricted videos (`--cookies`)
 
