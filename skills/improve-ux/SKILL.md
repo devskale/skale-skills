@@ -5,7 +5,7 @@ description: Improve UI/UX grounded in curated reference sites, with a ratings l
 license: MIT
 compatibility: "Network for reference-site study; browser for screenshots"
 metadata:
-  version: "0.4.0"
+  version: "0.5.0"
 ---
 
 # improve-ux
@@ -27,7 +27,7 @@ cite is an opinion; cut it or find support for it. Where a standard exists
 | Colors, tokens, theming | [references/sota/tokens.md](references/sota/tokens.md) |
 | Empty / loading states | [references/sota/states.md](references/sota/states.md) |
 | Choosing a11y tooling | [references/sota/tooling.md](references/sota/tooling.md) |
-| Any visual grounding | [references/SITES.md](references/SITES.md) — pick 1–3 sites by focus + `helped` ratio |
+| Any visual grounding | `improve-ux sites [<word>]` — pick 1–3, best rated first |
 | Whole-review / deep dive | [references/deep-review.md](references/deep-review.md) — external skill bundle |
 
 Never load every topic file "to be safe" — route, then read.
@@ -36,12 +36,12 @@ Never load every topic file "to be safe" — route, then read.
 
 ### 1. Understand the target
 Component(s), page(s), flow? Stack, goal? **Check for an existing findings
-ledger first** ([references/ledger.md](references/ledger.md)) — continue the
-last pass instead of restarting from zero. Ask only if genuinely ambiguous.
+ledger first** (`improve-ux ledger show`) — continue the last pass instead of
+restarting from zero. Ask only if genuinely ambiguous.
 
 ### 2. Route & pick references
-Topic router above → read that one file. Then pick 1–3 sites from SITES.md,
-preferring high `helped` ratio (ratings protocol lives there).
+Topic router above → read that one file. Then pick 1–3 sites from
+`improve-ux sites <word>` (shipped list: [references/SITES.md](references/SITES.md)).
 
 ### 3. Ground in real patterns
 Fetch the chosen sites (`fetch-url` / curl); extract concrete, applicable
@@ -57,34 +57,33 @@ deferred items go to the ledger. Every change cites its source in one clause:
 
 ### 5. Verify
 [references/verify.md](references/verify.md) — before/after screenshots via
-`rodney`, plus axe-core for a11y. Not done until verified.
+`rodney`, plus `improve-ux axe` for a11y. Not done until verified.
 
 ### 6. Record
-- **Sites:** `improve-ux rate <site> --helped` per site used — `--helped` only when a
-  change was kept (protocol: [references/SITES.md](references/SITES.md)).
-  `improve-ux rate --top` ranks by helped-ratio → pick order for the next run.
-- **Target:** `improve-ux ledger add "<issue>" --severity blocker|major|minor
-  --citation "WCAG 2.5.5" [--fix …] [--status fixed]` — ids F<n> stay monotonic;
-  `improve-ux ledger show` starts the next pass at the open items
-  ([references/ledger.md](references/ledger.md)). The command warns when a pass
-  exceeds the ~7-changes cap.
+- **Sites:** `improve-ux rate <site>` for **every** site you opened, with `--helped`
+  only when a change was kept. Rating only the hits makes the order useless.
+- **Target:** new findings with `ledger add`, closed ones with `ledger set F3 fixed`.
+  Everything deferred stays open; the next pass starts there
+  ([references/ledger.md](references/ledger.md)).
 
-## Keep the list fresh (update feature)
+## Commands
 
 ```bash
-improve-ux discover [--x]     # web-search (and X via peep) for new UX reference sites
-improve-ux add <url> "<focus>" --group <heading>   # verify + append to SITES.md
-improve-ux rate <site> [--helped] [--note "…"]    # ratings loop (SITES.md protocol)
-improve-ux rate --top                             # sites by helped-ratio → pick order
-improve-ux ledger init <name> [--stack "…"]       # findings ledger per target
-improve-ux ledger add "<issue>" [--severity S] [--citation C] [--fix F] [--status fixed]
-improve-ux ledger show [target]                    # open items = next pass's start
+improve-ux sites [<word>]                         # reference sites with ratings, best first
+improve-ux rate <site> [--helped] [--note "…"]    # record a use; rate --top lists rated ones
+improve-ux ledger init <name> [--stack "…"]       # findings ledger for this project
+improve-ux ledger add "<issue>" [--severity blocker|major|minor] [--citation C] [--fix F]
+improve-ux ledger set F1 F2 fixed|open            # close or reopen
+improve-ux ledger show [<name>]                   # open items first
+improve-ux axe                                    # a11y check of the page open in rodney
+improve-ux discover [--x] [--all]                 # search for new sites (--x: X via peep)
+improve-ux add <url> "<focus>" --group <heading>  # add one to your own list
 ```
 
-`discover` prints candidate rows (deduped against SITES.md and the discovery
-cache, reachability-checked). Curate: pick sites that fill a gap, fetch once,
-write a one-line focus, `add` them under the fitting group. Queries are
-editable: [references/discovery-queries.txt](references/discovery-queries.txt).
+`discover` shows each candidate once (`--all` repeats them). Open the ones that fill
+a gap, write the focus from what you saw, then `add`. Its queries:
+[references/discovery-queries.txt](references/discovery-queries.txt). Ratings, ledgers
+and own sites live in `~/.local/share/skale-skills/improve-ux`.
 
 ## Rules
 

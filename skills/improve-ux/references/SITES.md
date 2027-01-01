@@ -1,14 +1,9 @@
 # Curated UI/UX reference sites
 
-The living list of example sites this skill grounds improvements in.
-Add new sites via `improve-ux add <url> "<focus>" --group <heading>` (verifies
-the URL, dedupes, appends). Bulk discovery: `improve-ux discover` — see
-[SKILL.md](../SKILL.md) → *Keep the list fresh*.
-Remove the `(unverified)` marker by fetching the site once (`fetch-url`) and
-confirming the description.
-
-Ratings (which sites actually helped) live OUTSIDE this file, in
-`~/.cache/skale-skills/improve-ux/ratings.json`.
+The shipped list of example sites this skill grounds improvements in.
+`improve-ux sites [<word>]` prints it together with your own sites and their
+ratings, best first. Your own additions go to
+`~/.local/share/skale-skills/improve-ux/sites.md`, so an update never touches them.
 
 ## Component galleries & libraries
 
@@ -47,6 +42,9 @@ Ratings (which sites actually helped) live OUTSIDE this file, in
 
 | Site | Focus |
 |------|-------|
+| [nngroup.com](https://www.nngroup.com/articles/) | Nielsen Norman Group: research-based articles on usability — charts, forms, navigation, bulk actions (verified 2027-01-02) |
+| [clig.dev](https://clig.dev) | Command Line Interface Guidelines — output, help, errors, empty states for CLIs (verified 2027-01-02) |
+| [lucide.dev](https://lucide.dev) | Consistent open-source icon set (verified 2027-01-02) |
 | [pageflows.com](https://pageflows.com/) | User-flow recordings from top apps — onboarding, upgrade, empty states (added 2026-09-12, web+X validated) |
 | [refero.design](https://refero.design/) | Searchable UI flows & patterns from real apps — strong mobbin alternative (added 2026-09-12, web+X validated) |
 | [carbondesignsystem.com](https://carbondesignsystem.com/patterns/empty-states-pattern/) | IBM Carbon empty-states pattern — anatomy, types, in-depth alternatives (added 2026-09-12) |
@@ -73,34 +71,19 @@ Ratings (which sites actually helped) live OUTSIDE this file, in
 
 ## Ratings protocol
 
-After each run, update `~/.cache/skale-skills/improve-ux/ratings.json`
-(create if missing):
+`improve-ux rate <site>` after every run, for **every** site you opened:
 
-```json
-{
-  "sites": {
-    "emilkowal.ski": { "uses": 3, "helped": 3, "note": "best for motion decisions", "verified": true },
-    "ui.shadcn.com": { "uses": 2, "helped": 1, "note": "shadcn stacks only", "verified": true }
-  }
-}
-```
-
-- Per site used this run: `uses += 1`; `helped += 1` **only if it produced a
-  change you kept**. Set `verified: true` once you've fetched it and confirmed
-  the SITES.md description.
-- High `helped`-ratio sites get picked first next time.
-- If a site keeps failing to help, say so and suggest dropping it from this
-  file.
+- Add `--helped` **only if it produced a change you kept**. A site that gave
+  nothing is rated without it. Rating only the hits makes the ranking useless.
+- `--verified` once you have opened the site and the focus text is right;
+  `--note "…"` for what it was good for.
+- Order: the share of helpful uses, where many uses count for more than a
+  single lucky one (9/9 before 1/1).
+- A site that keeps failing to help: say so and suggest dropping it.
 
 ## Adding sites
 
-When the user names a new site: `improve-ux add <url> "<one-line focus>"
---group <heading>` (or append manually), then let it enter the normal rating
-loop. Manual additions: fetch once with `fetch-url` to verify it loads and
-matches the description before removing `(unverified)`.
-
-| [muz.li](https://muz.li/) | Design trend & pattern roundups (websites, landing pages, motion) (added 2026-09-12, web+X validated) |
-| [onepagelove.com](https://onepagelove.com/) | One-page website gallery — examples + templates (added 2026-09-12, web+X validated) |
-| [land-book.com](https://land-book.com/) | Landing-page gallery with category filters (added 2026-09-12, web+X validated) |
-| [www.siteinspire.com](https://www.siteinspire.com/) | Curated web-design gallery, filterable by style, type, industry (added 2026-09-12, web+X validated) |
-| [www.awwwards.com](https://www.awwwards.com/) | Award-winning web design — the reference for polished, top-tier sites (added 2026-09-12, web+X validated) |
+`improve-ux add <url> "<one-line focus>" --group <heading>`. Open the site first
+and write the focus from what you saw. `--group` takes a heading from this file
+(part of it is enough) or a new one. To extend this shipped list, work in a
+checkout of the repo and pass `--file skills/improve-ux/references/SITES.md`.

@@ -15,7 +15,7 @@ echo ✓ Installation complete!
 echo.
 echo Usage:
 echo   improve-ux discover             discover new UX reference sites
-echo   improve-ux add ^<url^> "^<focus^>"  append a site to SITES.md
+echo   improve-ux add ^<url^> "^<focus^>"  add a site to your own list
 echo.
 echo Requires: web-search (sibling skill), python3, curl. Optional: peep (--x).
 endlocal

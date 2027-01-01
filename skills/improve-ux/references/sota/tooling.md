@@ -8,6 +8,6 @@ Pair manual review with automation to catch concrete failures:
   <https://github.com/dequelabs/axe-core>
 - **Lighthouse** — holistic score, but a 100 a11y score does NOT prove WCAG
   conformance (it's a weighted subset of axe rules). Don't gate on it alone.
-  <https://www.wcag-audit.org/automated-accessibility-dynamic-content-ingestion/scanner-tool-selection-and-benchmarking/axe-core-vs-lighthouse-for-ci-accessibility/>
+  <https://developer.chrome.com/docs/lighthouse/accessibility/scoring>
 
-Ready-to-run commands (rodney + axe-core): [../verify.md](../verify.md).
+Ready to run: `improve-ux axe`: [../verify.md](../verify.md).

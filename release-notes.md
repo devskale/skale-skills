@@ -1,5 +1,18 @@
 ## Unreleased
 
+### improve-ux 0.5.0 — nichts geht mehr still verloren, Befunde lassen sich abschließen
+- Neu: `ledger set F1 F2 fixed|open`, `sites [<wort>]` (alle Seiten mit Bewertung, beste zuerst) und `axe`
+  (Barrierefreiheit der in rodney offenen Seite, auch wenn sie fremde Skripte sperrt; Exit 1 bei schweren Fehlern).
+- Ledger, Bewertungen und eigene Seiten liegen in `~/.local/share/skale-skills/improve-ux` statt im Cache.
+  Vorhandenes wird beim ersten Aufruf kopiert, die alten Dateien bleiben liegen.
+- `ledger add` schreibt nur noch ins Ledger des eigenen Projekts, auch aus Unterordnern. Vertippte Optionen brechen
+  ab, statt den Befund zu überschreiben. Kaputte Dateien werden gemeldet, nicht ersetzt.
+- `add` schreibt in die eigene Liste statt in den Paketklon (`--file` für die mitgelieferte) und trifft die Gruppe
+  auch mit einem Teil des Namens.
+- `discover` nennt den Grund, wenn eine Suche scheitert, und zeigt mit `--all` auch frühere Treffer.
+- Die Reihenfolge der Seiten zählt viele Treffer höher als einen einzelnen; die Grenze von 7 zählt nur behaltene Änderungen.
+- Läuft auch mit Python 3.9 von macOS; Ledger-Namen behalten Umlaute.
+
 ### vtd 1.5.0 — Transkripte auch ohne Untertitel
 - Neu: `--transcribe` erkennt die Sprache von Videos ohne Untertitel, auch mit `--list` und `search`.
   Der Ton geht dafür an den eigenen Dienst auf ubugrill (TinyASR, Deutsch und Englisch), nichts läuft lokal.

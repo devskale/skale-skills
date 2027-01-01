@@ -32,8 +32,8 @@ grep -q 'GIT_ROOT/.git' scripts/lib/launcher.sh && ok || bad "auto-update guard 
 
 # every command: listed in --help AND exercised in this suite (explicit list —
 # a new command fails here until both are true)
-for c in discover add rate ledger; do
-    if "$SCRIPT" --help 2>&1 | grep -q "improve-ux $c " && grep -qw "$c" "$0"; then ok
+for c in sites discover add rate ledger axe; do
+    if "$SCRIPT" --help 2>&1 | grep -q "improve-ux $c " && grep -q "ux(\"$c\"" tests/improve-ux/test_unit.py; then ok
     else bad "command '$c' must be in --help AND exercised in this suite"; fi
 done
 [ -f "$SKILL/install.sh" ] && ok || bad "install.sh missing"
@@ -79,89 +79,48 @@ check "--update → exit 0" 0 "$SCRIPT" --update
 grep -q "Updated" "$UX_OUT" && ok || bad "--update reports Updated"
 [ -f "$SKILL/.last-update" ] && ok || bad "stamp file created"
 
-# add — offline behavior via temp copy + --force
-TMP=$(mktemp -d)
-cp "$SKILL/references/SITES.md" "$TMP/s.md"
-check "add without args → exit 2" 2 "$SCRIPT" add
-check "add bad url → exit 2" 2 "$SCRIPT" add "notaurl" "focus" --file "$TMP/s.md" --force
-check "add unreachable (no --force) → exit 1" 1 "$SCRIPT" add "http://127.0.0.1:1/x" "focus" --file "$TMP/s.md"
-check "add to temp file → exit 0" 0 "$SCRIPT" add "https://newsite.example.org/" "test focus" --group "Craft, motion & taste" --file "$TMP/s.md" --force
-grep -q 'newsite.example.org' "$TMP/s.md" && ok || bad "added row not found in temp SITES.md"
-# row must come AFTER the group's table separator, not before it
-awk '/^## Craft, motion & taste/{sec=1} sec && /newsite\.example\.org/{print NR; exit}' "$TMP/s.md" | grep -q . && ok || bad "row not inside group section"
-sep_line=$(grep -n '^|------|-------|$' "$TMP/s.md" | head -2 | tail -1 | cut -d: -f1)
-row_line=$(grep -n 'newsite.example.org' "$TMP/s.md" | cut -d: -f1)
-[ "${row_line:-0}" -gt "${sep_line:-0}" ] && ok || bad "row inserted before table separator"
-check "add duplicate domain → exit 1" 1 "$SCRIPT" add "https://newsite.example.org/other" "dup" --file "$TMP/s.md" --force
-check "add new group creates heading → exit 0" 0 "$SCRIPT" add "https://other.example.net/" "another" --group "Brand new group" --file "$TMP/s.md" --force
-grep -q '^## Brand new group$' "$TMP/s.md" && ok || bad "new group heading missing"
-grep -q 'other.example.net' "$TMP/s.md" && ok || bad "row missing in new group"
+# behaviour: whole runs against throwaway folders and fake tools — also with the python3 macOS
+# ships (3.9), since the launcher takes whatever python3 is first on PATH
+pys=(); pids=()
+for py in python3 /usr/bin/python3; do
+    command -v "$py" >/dev/null || { warn "$py missing — skipped unit tests with it"; continue; }
+    "$py" -B tests/improve-ux/test_unit.py >"$UX_OUT-unit${#pys[@]}" 2>&1 &
+    pids+=($!); pys+=("$py")
+done
+for i in "${!pys[@]}"; do
+    if wait "${pids[$i]}"; then ok; else bad "unit tests ($("${pys[$i]}" --version 2>&1))"; cat "$UX_OUT-unit$i" >&2; fi
+done
 
 # discovery queries file is usable
 [ -s "$SKILL/references/discovery-queries.txt" ] && ok || bad "discovery-queries.txt empty"
 grep -cvE '^[[:space:]]*(#|$)' "$SKILL/references/discovery-queries.txt" | grep -q '[1-9]' && ok || bad "no queries in discovery-queries.txt"
 
-# live: discover (needs web-search + python3 + network) — honest skip otherwise
-if command -v web-search >/dev/null 2>&1 && command -v python3 >/dev/null 2>&1; then
+# live: discover in its own cache (the real one must not remember test candidates)
+if command -v web-search >/dev/null 2>&1; then
     if curl -sf --max-time 10 -o /dev/null -I "https://cdn.jsdelivr.net/npm/axe-core@4/axe.min.js"; then
-        check "discover live → exit 0" 0 "$SCRIPT" discover -n 3
-        grep -q "Discovered" "$UX_OUT" && ok || bad "discover prints candidate table"
-        check "discover unknown flag → exit 2" 2 "$SCRIPT" discover --bogus
+        check "discover live → exit 0" 0 env XDG_CACHE_HOME="$UX_OUTDIR/cache" XDG_DATA_HOME="$UX_OUTDIR/data" "$SCRIPT" discover -n 3
+        grep -q "candidate(s)" "$UX_OUT" && ok || bad "discover prints candidates"
     else
-        warn "network unreachable — skipped live discover (structure checks still ran)"
+        warn "network unreachable — skipped live discover"
     fi
 else
-    warn "web-search/python3 missing — skipped live discover"
+    warn "web-search missing — skipped live discover"
 fi
 
-rm -rf "$TMP"
-
-# rate command (isolated cache — never touches the real ratings.json)
-TMPR=$(mktemp -d)
-check "rate: no args → exit 2" 2 env XDG_CACHE_HOME="$TMPR" "$SCRIPT" rate
-check "rate: records use+helped" 0 env XDG_CACHE_HOME="$TMPR" "$SCRIPT" rate ui.shadcn.com --helped --note "shadcn stacks"
-RATINGS="$TMPR/skale-skills/improve-ux/ratings.json"
-[ -f "$RATINGS" ] && ok || bad "rate: ratings.json created"
-grep -q '"uses": 1' "$RATINGS" && ok || bad "rate: uses=1"
-grep -q '"helped": 1' "$RATINGS" && ok || bad "rate: helped=1 (kept)"
-grep -q '"note": "shadcn stacks"' "$RATINGS" && ok || bad "rate: note stored"
-check "rate: second use without --helped" 0 env XDG_CACHE_HOME="$TMPR" "$SCRIPT" rate ui.shadcn.com
-grep -q '"uses": 2' "$RATINGS" && ok || bad "rate: uses=2 after second call"
-grep -q '"helped": 1' "$RATINGS" && ok || bad "rate: helped stays 1 without --helped"
-check "rate: URL input normalized to domain" 0 env XDG_CACHE_HOME="$TMPR" "$SCRIPT" rate "https://emilkowal.ski/sect" --helped
-grep -q '"emilkowal.ski"' "$RATINGS" && ok || bad "rate: domain normalization"
-check "rate: --top lists rated sites" 0 env XDG_CACHE_HOME="$TMPR" "$SCRIPT" rate --top
-grep -q "ui.shadcn.com" "$UX_OUT" && ok || bad "rate: --top prints site"
-check "rate: unknown flag → exit 2" 2 env XDG_CACHE_HOME="$TMPR" "$SCRIPT" rate example.com --bogus
-rm -rf "$TMPR"
-
-# ledger command (isolated cache)
-TMPL=$(mktemp -d)
-LED="env XDG_CACHE_HOME=$TMPL $SCRIPT ledger"
-check "ledger: unknown sub → exit 2" 2 env XDG_CACHE_HOME="$TMPL" "$SCRIPT" ledger bogus
-check "ledger: init" 0 env XDG_CACHE_HOME="$TMPL" "$SCRIPT" ledger init "Demo target" --stack "React + Tailwind"
-LEDGER="$TMPL/skale-skills/improve-ux/targets/demo-target.json"
-[ -f "$LEDGER" ] && ok || bad "ledger: slugified file created"
-check "ledger: init twice → exit 1" 1 env XDG_CACHE_HOME="$TMPL" "$SCRIPT" ledger init "Demo target"
-check "ledger: add finding" 0 env XDG_CACHE_HOME="$TMPL" "$SCRIPT" ledger add "submit button 32×20px" --severity blocker --citation "WCAG 2.5.5" --fix "padded to 44×44" --status fixed
-grep -q '"id": "F1"' "$LEDGER" && ok || bad "ledger: F1 assigned"
-grep -q '"severity": "blocker"' "$LEDGER" && ok || bad "ledger: severity stored"
-grep -q '"status": "fixed"' "$LEDGER" && ok || bad "ledger: status stored"
-check "ledger: add second finding" 0 env XDG_CACHE_HOME="$TMPL" "$SCRIPT" ledger add "drawer 400ms linear" --topic motion
-grep -q '"id": "F2"' "$LEDGER" && ok || bad "ledger: F2 monotonic"
-grep -q '"status": "open"' "$LEDGER" && ok || bad "ledger: default status open"
-check "ledger: bad severity → exit 2" 2 env XDG_CACHE_HOME="$TMPL" "$SCRIPT" ledger add "x" --severity huge
-check "ledger: show prints findings" 0 env XDG_CACHE_HOME="$TMPL" "$SCRIPT" ledger show "Demo target"
-grep -q "F1" "$UX_OUT" && grep -q "open item" "$UX_OUT" && ok || bad "ledger: show lists findings + open count"
-check "ledger: show missing target → exit 1" 1 env XDG_CACHE_HOME="$TMPL" "$SCRIPT" ledger show "does-not-exist"
-# cap warning: push the current pass over the ~7-changes cap (F2..F10 → 10 findings)
-for i in 3 4 5 6 7 8 9 10; do
-    env XDG_CACHE_HOME="$TMPL" "$SCRIPT" ledger add "filler finding $i" >/dev/null 2>&1
-done
-grep -q "~7 kept-changes cap" "$LEDGER" 2>/dev/null && bad "ledger: cap text must not be written into JSON" || ok
-env XDG_CACHE_HOME="$TMPL" "$SCRIPT" ledger show "Demo target" >"$UX_OUT-cap" 2>&1
-grep -q "~7 kept-changes cap" "$UX_OUT-cap" && ok || bad "ledger: cap warning printed on show"
-rm -rf "$TMPL"
+# live: axe on a real page (own browser session)
+if command -v rodney >/dev/null 2>&1; then
+    export RODNEY_SESSION="improve-ux-test-$$"
+    printf '<!doctype html><html lang="en"><title>t</title><main><h1>t</h1><img src="x"></main></html>' >"$UX_OUTDIR/p.html"
+    if rodney start >"$UX_OUT-r" 2>&1 && rodney open "file://$UX_OUTDIR/p.html" >"$UX_OUT-r" 2>&1; then
+        check "axe finds the missing alt text → exit 1" 1 env XDG_CACHE_HOME="$UX_OUTDIR/cache" XDG_DATA_HOME="$UX_OUTDIR/data" "$SCRIPT" axe
+        grep -q "image-alt" "$UX_OUT" && ok || bad "axe reports image-alt: $(cat "$UX_OUT")"
+    else
+        warn "rodney did not start — skipped live axe: $(tail -1 "$UX_OUT-r")"
+    fi
+    rodney stop >"$UX_OUT-r" 2>&1 || warn "rodney stop: $(tail -1 "$UX_OUT-r")"
+else
+    warn "rodney missing — skipped live axe"
+fi
 
 echo "---------------"
 echo "PASS: $PASS  FAIL: $FAIL  WARN: $WARN"

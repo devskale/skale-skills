@@ -1,5 +1,5 @@
 # improve-ux discovery queries — one per line, '#' starts a comment.
-# `improve-ux discover` rotates through these; edit freely.
+# `improve-ux discover` runs the first six.
 # 2026-11-01: geschärft für klark0-UX-Vereinheitlichung (gewachsene B2B-App,
 # data-dense Auswertungs-UI: Tabellen, Dashboards, Formulare, Bidder-Views).
 b2b enterprise dashboard design system examples
