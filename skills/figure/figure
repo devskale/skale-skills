@@ -25,6 +25,9 @@ Usage:
     --outline                    also an SVG that needs no font (text as shapes)
     --watch                      rebuild whenever the spec is saved
     --out DIR                    output folder (default ~/.cache/generated, or FIGURE_OUT_DIR)
+  figure share <spec.fig.mjs> …  build, upload to skale.dev/throway, print the link last
+    --steps                      viewers click through the steps
+                                 same spec = same link; anyone with it can view and comment
   figure lint <spec.fig.mjs>     check only; exit 1 on errors or warnings
   figure icons                   list the icon names
   figure --update | --selfcheck  update the skill / show version
@@ -60,12 +63,15 @@ case "$1" in
         exit "$status"
         ;;
     *)
+        share=()
+        if [ "$1" = "share" ]; then share=(--share); shift; fi
         specs=0
         previous=""
         for arg in "$@"; do
             if [ "$previous" != "--out" ]; then
                 case "$arg" in
-                    --steps|--outline|--watch|--out|--out=*) ;;
+                    --watch) [ "${#share[@]}" -eq 0 ] || { echo "figure share: --watch does not work here" >&2; exit 2; } ;;
+                    --steps|--outline|--out|--out=*) ;;
                     -*) echo "figure: unknown option: $arg (see figure --help)" >&2; exit 2 ;;
                     *)
                         [ -f "$arg" ] || { echo "figure: no such file: $arg" >&2; exit 2; }
@@ -77,6 +83,6 @@ case "$1" in
         done
         [ "$previous" != "--out" ] || { echo "figure: --out needs a folder" >&2; exit 2; }
         [ "$specs" -gt 0 ] || { echo "figure: which spec?" >&2; exit 2; }
-        exec node "$SKILL_DIR/build/build_figures.mjs" "$@"
+        exec node "$SKILL_DIR/build/build_figures.mjs" ${share[@]+"${share[@]}"} "$@"
         ;;
 esac

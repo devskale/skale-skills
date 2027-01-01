@@ -42,7 +42,7 @@ image-slim, image-normalize, xmodel, skillbert, ladybird, stale-deps, model-upda
 | visualize | `visualize open/share/gate` | One self-contained HTML + share URL |
 | model-sync | `/model-sync plan\|apply` (pi extension) | pi-native model catalog, modelupdater parity — opt-in via `~/.pi/agent/model-updater.json`; plan + log: [extensions/model-updater.md](extensions/model-updater.md) |
 | d2 | `d2 validate/render` | Diagrams as code — knowledge skill |
-| figure | `figure <spec.fig.mjs> [--steps]` | Hand-drawn architecture figures |
+| figure | `figure [share] <spec.fig.mjs> [--steps]` | Hand-drawn architecture figures |
 | peep | `peep <command>` | Read X/Twitter via peep CLI |
 | issues | `issues board/new/todo/…` | Cross-machine issue kanban (`.work/<project>/issues/`) |
 | pdf2mark | `pdf2mark <file.pdf>` | PDF → Markdown (pdfplumber, llamaparse fallback) |

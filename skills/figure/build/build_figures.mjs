@@ -5,6 +5,7 @@
 //
 // --outline also writes <name>.outlined.svg: text as shapes, so no font is needed to view it.
 // --steps   also writes <name>.step-01.png, -02, …: the figure building up badge by badge.
+// --share   also uploads the figures as one page and prints its link last.
 // --watch   keeps running and rebuilds a spec whenever it is saved.
 // --out DIR output folder (default: see below).
 //
@@ -23,6 +24,7 @@ import { parseArgs } from 'node:util';
 import { composeSVG } from './compose.mjs';
 import { findRsvg, renderSVG } from './raster.mjs';
 import { reviewSpec } from './review_figure.mjs';
+import { share } from './share.mjs';
 import { stepsOf } from './steps.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));            // figure/build
@@ -52,7 +54,7 @@ function findSpecs(dir) {
 
 const { values: opt, positionals } = parseArgs({
   allowPositionals: true,
-  options: { outline: { type: 'boolean' }, steps: { type: 'boolean' }, watch: { type: 'boolean' }, out: { type: 'string' } },
+  options: { share: { type: 'boolean' }, outline: { type: 'boolean' }, steps: { type: 'boolean' }, watch: { type: 'boolean' }, out: { type: 'string' } },
 });
 const OUT_DIR = opt.out ? resolve(opt.out) : resolveOutDir();
 const args = positionals.map((a) => resolve(a));
@@ -63,7 +65,9 @@ if (!specs.length) { console.log('no *.fig.mjs specs found under diagrams/'); pr
 // Only a missing rasterizer makes the PNG optional; a render that fails is a build failure.
 const canRaster = findRsvg() !== null;
 if (!canRaster) process.stderr.write('⚠ rsvg-convert not found — building SVG only (brew install librsvg / apt install librsvg2-bin)\n');
-if (!canRaster && (opt.outline || opt.steps)) { process.stderr.write('✗ --outline and --steps need rsvg-convert\n'); process.exit(1); }
+if (!canRaster && (opt.outline || opt.steps || opt.share)) { process.stderr.write('✗ --outline, --steps and sharing need rsvg-convert\n'); process.exit(1); }
+
+const built = [];   // for --share: { name, title, images }
 
 // Build one spec; returns false if it failed. `version` makes a changed file load afresh.
 async function build(specPath, version = '') {
@@ -95,7 +99,8 @@ async function build(specPath, version = '') {
   try {
     writeFileSync(pngPath, renderSVG(svg, SCALE));
     if (opt.outline) writeFileSync(join(outDir, `${name}.outlined.svg`), renderSVG(svg, 1, 'svg'));
-    if (opt.steps) buildSteps(spec, name, outDir);
+    const steps = opt.steps ? buildSteps(spec, name, outDir) : [];
+    built.push({ name, title: spec.title ?? name, images: steps.length ? steps : [pngPath] });
   } catch (e) {
     process.stderr.write(`✗ ${name} — render failed (SVG: ${svgPath}): ${e.message}\n`);
     return false;
@@ -107,16 +112,19 @@ async function build(specPath, version = '') {
 // One PNG per step, all the same size, the last one equal to the full figure.
 function buildSteps(spec, name, outDir) {
   const steps = stepsOf(spec);
-  if (!steps.length) { process.stderr.write(`⚠ ${name} — --steps: no badges, nothing to split\n`); return; }
-  const file = (i) => `${name}.step-${String(i).padStart(2, '0')}.png`;
+  if (!steps.length) { process.stderr.write(`⚠ ${name} — --steps: no badges, nothing to split\n`); return []; }
+  const file = (i) => join(outDir, `${name}.step-${String(i).padStart(2, '0')}.png`);
   // a shorter figure must not leave images of an earlier build behind
-  for (let i = steps.length + 1; existsSync(join(outDir, file(i))); i++) rmSync(join(outDir, file(i)));
-  steps.forEach((show, i) => writeFileSync(join(outDir, file(i + 1)), renderSVG(composeSVG(spec, show), SCALE)));
-  console.log(`      ${steps.length} steps -> ${join(outDir, file(1))} …`);
+  for (let i = steps.length + 1; existsSync(file(i)); i++) rmSync(file(i));
+  steps.forEach((show, i) => writeFileSync(file(i + 1), renderSVG(composeSVG(spec, show), SCALE)));
+  console.log(`      ${steps.length} steps -> ${file(1)} …`);
+  return steps.map((_, i) => file(i + 1));
 }
 
 let failed = 0;
 for (const specPath of specs) if (!(await build(specPath))) failed++;
+// a page with a figure missing would be shared as if it were complete
+if (opt.share && (failed || !share(built, specs))) { if (failed) process.stderr.write('✗ not shared\n'); process.exit(1); }
 if (!opt.watch) process.exit(failed ? 1 : 0);
 
 // --watch: rebuild a spec when it is saved. Watches folders, because editors replace files.

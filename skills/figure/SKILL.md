@@ -1,19 +1,18 @@
 ---
 name: figure
-description: Draw hand-drawn-style architecture or workflow figures (sketchy Excalidraw look) as SVG + PNG from a small .fig.mjs spec. Use when the user wants a presentation-style diagram figure.
+description: Draw hand-drawn-style architecture or workflow figures (sketchy Excalidraw look) as SVG + PNG from a small .fig.mjs spec, and share them as a link. Use when the user wants a presentation-style diagram figure.
 license: MIT
 compatibility: "Node 18+ (build scripts use ESM .mjs)"
 metadata:
   author: skale-dev
-  version: "1.5.0"
+  version: "1.6.0"
 disable-model-invocation: true
 ---
 
 # figure — hand-drawn architecture figures from a spec
 
 Write a small spec (nodes + edges + badges) → a consistent hand-drawn SVG **and** PNG from
-CC0 icons + the Patrick Hand font. Same spec → identical figure every time. Runs only when
-invoked with `/skill:figure`.
+CC0 icons + the Patrick Hand font. Same spec → same figure. Runs only via `/skill:figure`.
 
 > **Ecosystem:** auto-laid-out technical diagrams (sequence/ER/class, many nodes) → the
 > **`d2`** skill · shareable page/report (cards, timelines, one HTML + URL) → the
@@ -30,14 +29,17 @@ invoked with `/skill:figure`.
 figure my-fig.fig.mjs                      # -> ~/.cache/generated/<name>/{*.svg,*.png}
 figure my-fig.fig.mjs --out docs/figures --watch    # rebuild on every save
 figure my-fig.fig.mjs --steps              # also one PNG per step, for slides
+figure share my-fig.fig.mjs --steps        # upload to skale.dev/throway, link = last line
 figure lint my-fig.fig.mjs                 # check only · figure icons = all icon names
 ```
 
 - **No `figure` command?** Run `./install.sh` in this folder, or call the file `figure` in it directly.
 - **Needs:** Node ≥18. PNG uses `rsvg-convert` (`brew install librsvg`) — no
   Playwright/Chromium; if missing, the build emits only the SVG and says so.
-- **Share the PNG:** the SVG needs Patrick Hand installed. `--outline` adds `<name>.outlined.svg`,
-  which needs no font but has no editable text.
+- **"Share it", "send me a link", "show me online"** → run `figure share` right away and answer with
+  the link; don't ask where to. After changes run it again: same link. Anyone with the link can
+  see the figure, so ask first only if it shows something confidential.
+- **As a file:** send the PNG; the SVG needs Patrick Hand. `--outline` adds an SVG that doesn't.
 - **Always-on lint:** specs that can't be drawn (unknown icon or node, missing position,
   duplicate ids) exit 1. Warnings don't block: text collisions, labels too big for their
   box, arrows through nodes, text on arrows, anything out of bounds. Fix them, then look
@@ -94,6 +96,4 @@ no CC-BY): `LICENSING.md`.
 
 ## Install
 
-Ships in the `skale-skills` pi package: `pi install git:github.com/devskale/skale-skills`,
-then enable `figure` via `pi config`. Standalone symlink:
-`ln -s "$(pwd)/skills/figure" ~/.pi/agent/skills/figure`.
+`pi install git:github.com/devskale/skale-skills`, then enable `figure` via `pi config`.

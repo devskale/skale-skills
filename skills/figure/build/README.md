@@ -12,6 +12,7 @@ matching SVG **and** PNG. Same spec → identical figure, every time.
 - `layout.mjs` — resolves where everything goes, using `grid.mjs` (columns and rows) and
   `route.mjs` (arrows); `font-metrics.mjs` holds the glyph widths.
 - `steps.mjs` — which parts are visible at which step (`--steps`).
+- `share.mjs` — the page behind `figure share`; the upload is `visualize share`.
 - `review_figure.mjs` — the lint. `--strict` also fails on warnings.
 - `raster.mjs` — shared SVG→PNG renderer (`rsvg-convert` / librsvg). Uses the bundled Patrick Hand; no font
   install needed.
@@ -99,6 +100,13 @@ export default {
 `--steps` writes `<name>.step-01.png`, `-02`, …: same size, nothing moves, each adding one badge.
 An arrow brings both its boxes along. Arrows without a badge appear once both ends are there.
 The last image is the full figure.
+
+### Sharing
+
+`figure share a.fig.mjs [b.fig.mjs …] [--steps]` puts the figures on one page on skale.dev/throway.
+The link is `fig-<name>-<hash of the spec paths>`, so sharing again updates the same page and never
+touches someone else's. The spec itself is not uploaded. Pages expire if unused; share again to
+bring one back. `VISUALIZE_THROWAWAY` points to another store.
 
 ### Group fields
 

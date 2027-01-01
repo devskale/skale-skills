@@ -14,6 +14,7 @@ Hand-drawn-style architecture figures from a small spec. Start with `SKILL.md`.
 ```bash
 ./install.sh                     # once: puts `figure` into ~/.local/bin
 figure path/to/my-fig.fig.mjs
+figure share path/to/my-fig.fig.mjs    # upload, print the link
 ```
 
 Needs Node 18+, no npm packages. PNG output needs `rsvg-convert` (`brew install librsvg`).

@@ -14,6 +14,12 @@
   ein zweiter Versuch; nach drei abgelehnten Videos hintereinander stoppt der Lauf, der nächste macht dort weiter.
 - `INDEX.md` zeigt immer die ganze Liste, auch mit `--limit`; offene Videos stehen als `open` drin.
 
+### figure 1.6.0 — Teilen mit einem Befehl
+- `figure share meine.fig.mjs` baut die Figur, lädt sie auf skale.dev/throway und gibt den Link aus.
+  Mit `--steps` klickt man sich durch die Schritte, mehrere Figuren kommen auf eine Seite.
+- Gleiche Datei, gleicher Link. Gleichnamige Figuren aus anderen Ordnern überschreiben sich nicht.
+- Der Skill teilt von selbst, wenn du „teil das“ oder „schick mir einen Link“ sagst.
+
 ### figure 1.5.0 — Bilder Schritt für Schritt, Texte passen sich an, eigener Befehl
 - Neuer Befehl `figure meine.fig.mjs` (`./install.sh` im Skill-Ordner), dazu `figure lint` und `figure icons`.
 - `--steps` schreibt je Schritt-Nummer ein PNG, in dem die Figur wächst. Gleich groß, nichts springt: gut für Folien.

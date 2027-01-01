@@ -4,7 +4,7 @@
 # Gate 2 — review_figure --strict on every example spec: no errors, no warnings.
 # Gate 3 — composeSVG produces a non-empty, well-formed SVG for every example.
 # Gate 4 — the build CLI: output, exit codes, bundled font in the PNG.
-# Gate 5 — the figure command: options, exit codes, --steps, --watch.
+# Gate 5 — the figure command: options, exit codes, --steps, --watch, share (local mock store).
 set -e
 
 cd "$(dirname "${BASH_SOURCE[0]}")/../../skills/figure"
@@ -112,6 +112,39 @@ echo "export default {name:'flow',nodes:[{id:'a',col:1,row:1,label:'Changed'}]}"
 assert "--watch rebuilds after a save" "wait_for Changed '$FIG_TMP/w/flow/flow.svg'"
 kill "$WATCH_PID"
 wait "$WATCH_PID" || true   # loud-ok: we just stopped it
+echo ""
+
+# ── 6. share ────────────────────────────────────────────────────────────
+echo "[6] figure share (mock store)..."
+if command -v python3 >/dev/null && command -v curl >/dev/null && node -e "import('./build/raster.mjs').then(m => process.exit(m.findRsvg() ? 0 : 1))"; then
+    mkdir -p "$FIG_TMP/store"
+    python3 "$FIG_DIR/../../tests/visualize/throway_mock.py" "$FIG_TMP/store" "$FIG_TMP/port" >"$FIG_TMP/mock.log" 2>&1 &
+    MOCK_PID=$!
+    assert "mock store starts" "wait_for '[0-9]' '$FIG_TMP/port'"
+    share() {   # never the live store, never the user's list of shared pages
+        VISUALIZE_THROWAWAY="http://127.0.0.1:$(tr -d ' \n' < "$FIG_TMP/port")/throway" VISUALIZE_SHARES_FILE="$FIG_TMP/shares.tsv" \
+            SLOP_API_URL=http://127.0.0.1:1 ./figure share "$@" --out "$FIG_TMP/s" >"$FIG_TMP/share.out" 2>"$FIG_TMP/share.err"
+    }
+    echo "export default {name:'flow',title:'A & <B>',nodes:[{id:'a',col:1,row:1,label:'A'},{id:'b',col:2,row:1,label:'B'},{id:'c',col:3,row:1,label:'C'}],edges:[{from:'a',to:'b',badge:1},{from:'b',to:'c',badge:2}]}" > "$FIG_TMP/flow.fig.mjs"
+    assert "share succeeds" "share '$FIG_TMP/flow.fig.mjs'"
+    LINK="$(tail -1 "$FIG_TMP/share.out")"
+    curl -s "$LINK" > "$FIG_TMP/page.html"
+    assert "the last line is the link to the page" "grep -q '<title>A &amp; &lt;B&gt;</title>' '$FIG_TMP/page.html'"
+    assert "one image, no step buttons" "[ \$(grep -c '<img ' '$FIG_TMP/page.html') -eq 1 ] && ! grep -q '<button' '$FIG_TMP/page.html'"
+    assert "share again with --steps" "share '$FIG_TMP/flow.fig.mjs' --steps"
+    assert "same spec, same link" "[ '$LINK' = \"\$(tail -1 '$FIG_TMP/share.out')\" ]"
+    curl -s "$LINK" > "$FIG_TMP/page.html"
+    assert "the page now has the steps" "[ \$(grep -c '<img ' '$FIG_TMP/page.html') -eq 2 ] && grep -q '<button' '$FIG_TMP/page.html'"
+    mkdir "$FIG_TMP/other" && cp "$FIG_TMP/flow.fig.mjs" "$FIG_TMP/other/"
+    assert "same name in another folder gets its own link" "share '$FIG_TMP/other/flow.fig.mjs' && [ '$LINK' != \"\$(tail -1 '$FIG_TMP/share.out')\" ]"
+    assert "a broken spec is not shared" "! share '$FIG_TMP/flow.fig.mjs' '$FIG_TMP/badicon.fig.mjs' && ! grep -q http '$FIG_TMP/share.out'"
+    assert "share --watch exits 2" "[ \$(rc fig share '$FIG_TMP/flow.fig.mjs' --watch) -eq 2 ]"
+    kill "$MOCK_PID"
+    wait "$MOCK_PID" || true   # loud-ok: we just stopped it
+    assert "store not reachable: exit 1, no link" "! share '$FIG_TMP/flow.fig.mjs' && ! grep -q http '$FIG_TMP/share.out'"
+else
+    echo "  WARN: python3, curl or rsvg-convert missing — share not tested"
+fi
 echo ""
 
 echo "==============================="
