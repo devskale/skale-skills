@@ -1,0 +1,82 @@
+#!/usr/bin/env bash
+# figure — hand-drawn architecture figures from a small .fig.mjs spec.
+# Commands: see usage() (figure --help). The work happens in build/*.mjs.
+set -uo pipefail
+
+SELF="${BASH_SOURCE[0]}"
+while [ -L "$SELF" ]; do
+    DIR="$(cd "$(dirname "$SELF")" && pwd)"
+    SELF="$(readlink "$SELF")"
+    [[ "$SELF" != /* ]] && SELF="$DIR/$SELF"
+done
+SKILL_DIR="$(cd "$(dirname "$SELF")" && pwd)"
+
+# shellcheck source=../../scripts/lib/launcher.sh
+source "$SKILL_DIR/../../scripts/lib/launcher.sh"
+skale_launcher_init "figure" --version-source skillmd
+
+usage() {
+    cat <<'EOF'
+figure — hand-drawn architecture figures from a small spec
+
+Usage:
+  figure <spec.fig.mjs> …        build SVG + PNG, print where they are
+    --steps                      also one PNG per step, building up badge by badge
+    --outline                    also an SVG that needs no font (text as shapes)
+    --watch                      rebuild whenever the spec is saved
+    --out DIR                    output folder (default ~/.cache/generated, or FIGURE_OUT_DIR)
+  figure lint <spec.fig.mjs>     check only; exit 1 on errors or warnings
+  figure icons                   list the icon names
+  figure --update | --selfcheck  update the skill / show version
+  figure --help
+
+Exit codes: 0 = built, 1 = a spec failed or has lint findings, 2 = wrong usage.
+EOF
+}
+
+skale_launcher_handle_meta "$@"
+
+case "${1:-}" in
+    ""|-h|--help|help) usage; exit 0 ;;
+esac
+if ! command -v node >/dev/null 2>&1; then
+    echo "figure: node not found — install Node 18 or newer" >&2
+    exit 2
+fi
+skale_launcher_autoupdate "$@"
+
+case "$1" in
+    icons)
+        for icon in "$SKILL_DIR"/assets/icons/*.svg; do basename "$icon" .svg; done
+        ;;
+    lint)
+        shift
+        [ $# -gt 0 ] || { echo "figure lint: which spec?" >&2; exit 2; }
+        status=0
+        for spec in "$@"; do
+            [ -f "$spec" ] || { echo "figure: no such file: $spec" >&2; exit 2; }
+            node "$SKILL_DIR/build/review_figure.mjs" --strict "$spec" || status=1
+        done
+        exit "$status"
+        ;;
+    *)
+        specs=0
+        previous=""
+        for arg in "$@"; do
+            if [ "$previous" != "--out" ]; then
+                case "$arg" in
+                    --steps|--outline|--watch|--out|--out=*) ;;
+                    -*) echo "figure: unknown option: $arg (see figure --help)" >&2; exit 2 ;;
+                    *)
+                        [ -f "$arg" ] || { echo "figure: no such file: $arg" >&2; exit 2; }
+                        specs=$((specs + 1))
+                        ;;
+                esac
+            fi
+            previous="$arg"
+        done
+        [ "$previous" != "--out" ] || { echo "figure: --out needs a folder" >&2; exit 2; }
+        [ "$specs" -gt 0 ] || { echo "figure: which spec?" >&2; exit 2; }
+        exec node "$SKILL_DIR/build/build_figures.mjs" "$@"
+        ;;
+esac

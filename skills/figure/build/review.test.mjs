@@ -23,7 +23,7 @@ for (const [what, spec, expected] of [
   ['unknown edge target', { nodes: [A], edges: [{ from: 'a', to: 'zz' }] }, 'BAD-EDGE/error'],
   ['misspelt side', { nodes: [A, B], edges: [{ from: 'a', to: 'b', fromSide: 'botom' }] }, 'BAD-EDGE/error'],
   ['edge through a node', { nodes: [A, M, B], edges: [{ from: 'a', to: 'b', route: 'straight' }] }, 'CROSSING/warning'],
-  ['label wider than its box', { nodes: [{ ...A, label: 'far too long for this little box' }] }, 'LABEL-FIT/warning'],
+  ['label wider than its box', { nodes: [{ ...A, label: 'Donaudampfschifffahrtsgesellschaft' }] }, 'LABEL-FIT/warning'],
   ['edge label over a node', { nodes: [A, B], edges: [{ from: 'a', to: 'b', label: 'hi', labelAt: [90, 160] }] }, 'COVERS/warning'],
   ['path stopping short', { nodes: [A, M], edges: [{ from: 'a', to: 'm', path: [[210, 185], [340, 185]] }] }, 'DETACHED/warning'],
 ]) test(`flags: ${what}`, () => assert.deepEqual(found(spec), [expected]));

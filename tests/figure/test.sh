@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # Figure skill test suite.
-# Gate 1 — unit tests (node:test): geometry, grid, routing, groups, lint rules, strokes.
+# Gate 1 — unit tests (node:test): geometry, grid, routing, groups, steps, lint, strokes.
 # Gate 2 — review_figure --strict on every example spec: no errors, no warnings.
 # Gate 3 — composeSVG produces a non-empty, well-formed SVG for every example.
 # Gate 4 — the build CLI: output, exit codes, bundled font in the PNG.
+# Gate 5 — the figure command: options, exit codes, --steps, --watch.
 set -e
 
 cd "$(dirname "${BASH_SOURCE[0]}")/../../skills/figure"
@@ -30,7 +31,7 @@ echo ""
 
 # ── 1. layout() unit tests ──────────────────────────────────────────────
 echo "[1] unit tests (node:test)..."
-assert "unit tests pass" "node --test build/layout.test.mjs build/review.test.mjs build/route.test.mjs >'$FIG_TMP/unit.log' 2>&1 || { cat '$FIG_TMP/unit.log'; false; }"
+assert "unit tests pass" "node --test build/layout.test.mjs build/review.test.mjs build/route.test.mjs build/steps.test.mjs >'$FIG_TMP/unit.log' 2>&1 || { cat '$FIG_TMP/unit.log'; false; }"
 echo ""
 
 # ── 2. every example spec lints clean (bounds + collisions) ─────────────
@@ -78,6 +79,39 @@ if node -e "import('./build/raster.mjs').then(m => process.exit(m.findRsvg() ? 0
 else
     echo "  WARN: rsvg-convert not installed — PNG checks skipped"
 fi
+echo ""
+
+# ── 5. figure command ───────────────────────────────────────────────────
+echo "[5] figure command..."
+export SKALE_NO_AUTO_UPDATE=1
+fig() { ./figure "$@" >"$FIG_TMP/fig.log" 2>&1; }
+rc() { "$@" && echo 0 || echo $?; }
+echo "export default {name:'flow',nodes:[{id:'a',col:1,row:1,label:'A'},{id:'b',col:2,row:1,label:'B'},{id:'c',col:3,row:1,label:'C'}],edges:[{from:'a',to:'b',badge:1},{from:'b',to:'c',badge:2}]}" > "$FIG_TMP/flow.fig.mjs"
+assert "no arguments shows help" "fig && grep -q 'Usage:' '$FIG_TMP/fig.log'"
+assert "unknown option exits 2" "[ \$(rc fig --nope) -eq 2 ]"
+assert "missing file exits 2" "[ \$(rc fig lint '$FIG_TMP/none.fig.mjs') -eq 2 ]"
+assert "--out without a folder exits 2" "[ \$(rc fig '$FIG_TMP/flow.fig.mjs' --out) -eq 2 ]"
+assert "lint: clean spec passes, bad one fails" "fig lint '$FIG_TMP/flow.fig.mjs' && ! fig lint '$FIG_TMP/badicon.fig.mjs'"
+assert "icons lists names" "fig icons && grep -qx server '$FIG_TMP/fig.log'"
+ln -s "$FIG_DIR/figure" "$FIG_TMP/linked"
+assert "works through a symlink" "'$FIG_TMP/linked' '$FIG_TMP/flow.fig.mjs' --out '$FIG_TMP/o' >/dev/null 2>&1 && [ -s '$FIG_TMP/o/flow/flow.svg' ]"
+if node -e "import('./build/raster.mjs').then(m => process.exit(m.findRsvg() ? 0 : 1))"; then
+    touch "$FIG_TMP/o/flow/flow.step-03.png"
+    assert "--steps: one PNG per badge, leftovers removed" "fig '$FIG_TMP/flow.fig.mjs' --steps --out '$FIG_TMP/o' && [ \$(ls '$FIG_TMP/o/flow' | grep -c step-) -eq 2 ]"
+    assert "--steps: the last image is the full figure" "cmp -s '$FIG_TMP/o/flow/flow.step-02.png' '$FIG_TMP/o/flow/flow.png'"
+fi
+# --watch: a broken save must not end it, the next good one must build
+./figure "$FIG_TMP/flow.fig.mjs" --watch --out "$FIG_TMP/w" >"$FIG_TMP/watch.log" 2>&1 &
+WATCH_PID=$!
+wait_for() { for _ in $(seq 50); do grep -q "$1" "$2" 2>/dev/null && return 0; sleep 0.1; done; return 1; }   # loud-ok: file may not exist yet
+assert "--watch starts" "wait_for watching '$FIG_TMP/watch.log'"
+sleep 0.3
+echo "export default {" > "$FIG_TMP/flow.fig.mjs"
+assert "--watch reports a broken spec" "wait_for '✗' '$FIG_TMP/watch.log'"
+echo "export default {name:'flow',nodes:[{id:'a',col:1,row:1,label:'Changed'}]}" > "$FIG_TMP/flow.fig.mjs"
+assert "--watch rebuilds after a save" "wait_for Changed '$FIG_TMP/w/flow/flow.svg'"
+kill "$WATCH_PID"
+wait "$WATCH_PID" || true   # loud-ok: we just stopped it
 echo ""
 
 echo "==============================="

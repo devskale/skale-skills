@@ -13,11 +13,11 @@ export default {
     { id: 'answer', col: 2, row: 1, icon: 'doc-lines-success', color: 'green', label: 'Answer\n+ citations' },
 
     { id: 'query',  col: 1, row: 2, icon: 'doc-envelope',      color: 'tan',   label: 'Query\n(criterion)' },
-    { id: 'think',  col: 2, row: 2, icon: 'llm-agent-brain',   agent: true,    label: 'Thought:\nenough\nevidence?', labelSize: 17 },
-    { id: 'act',    col: 3, row: 2, icon: 'llm-agent-brain',   agent: true,    label: 'Action:\ncall retrieval\ntool', labelSize: 17 },
+    { id: 'think',  col: 2, row: 2, icon: 'llm-agent-brain',   agent: true,    label: 'Thought:\nenough evidence?' },
+    { id: 'act',    col: 3, row: 2, icon: 'llm-agent-brain',   agent: true,    label: 'Action:\ncall retrieval tool' },
     { id: 'rtool',  col: 4, row: 2, icon: 'code-tools',        color: 'green', label: 'Retrieval\ntool' },
 
-    { id: 'obs',    col: 3, row: 3, icon: 'doc-lines',         color: 'lilac', label: 'Observation:\nretrieved\npassages', labelSize: 17 },
+    { id: 'obs',    col: 3, row: 3, icon: 'doc-lines',         color: 'lilac', label: 'Observation:\nretrieved passages' },
   ],
 
   edges: [

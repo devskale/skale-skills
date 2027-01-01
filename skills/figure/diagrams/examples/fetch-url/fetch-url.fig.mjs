@@ -13,7 +13,7 @@ export default {
     { id: 'call',   col: 1, row: 2, icon: 'doc-envelope',      color: 'tan',   label: 'fetch-url\n"URL"' },
     { id: 'select', col: 2, row: 2, icon: 'llm-agent-brain',   agent: true,    label: 'Which tool\nfits best?' },
     { id: 'w3m',    col: 3, row: 1, icon: 'code-tools',        color: 'green', label: 'w3m / lynx\nfree · local' },
-    { id: 'jina',   col: 3, row: 2, icon: 'code-tools',        color: 'blue',  label: 'jina / markdown\nfree API', labelSize: 18 },
+    { id: 'jina',   col: 3, row: 2, icon: 'code-tools',        color: 'blue',  label: 'jina / markdown\nfree API' },
     { id: 'chrome', col: 3, row: 3, icon: 'browser',           color: 'amber', label: 'Chrome\nfor JS sites' },
     { id: 'fetch',  col: 4, row: 2, icon: 'globe-internet',    color: 'blue',  label: 'Fetch page,\nextract text' },
     { id: 'out',    col: 5, row: 2, icon: 'doc-lines-success', color: 'green', label: 'Clean text' },

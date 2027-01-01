@@ -85,6 +85,42 @@ export function textBox(text, size) {
   };
 }
 
+// Break `text` into the fewest lines that fit `width`, as evenly as possible. Breaks the
+// author made stay; a single word is never split.
+function wrap(text, size, width) {
+  const fill = (words, max) => words.reduce((lines, w) => {
+    const joined = lines.length ? `${lines.at(-1)} ${w}` : w;
+    if (lines.length && textWidth(joined, size) <= max) lines[lines.length - 1] = joined;
+    else lines.push(w);
+    return lines;
+  }, []);
+  return String(text).split('\n').map((line) => {
+    if (textWidth(line, size) <= width) return line;
+    const words = line.split(' ');
+    let best = fill(words, width);
+    for (let max = width - 4; max > 0; max -= 4) {
+      const next = fill(words, max);
+      if (next.length > best.length || next.some((l) => textWidth(l, size) > max)) break;
+      best = next;
+    }
+    return best.join('\n');
+  }).join('\n');
+}
+
+const LABEL_SIZE = 20, LABEL_MIN = 14;
+
+// Wrap a node's label and, unless the spec fixes the size, shrink it until it fits the box.
+function fitLabel(n, b) {
+  const pos = [b.cx, n.icon ? b.y + b.h * 0.78 : b.cy];
+  const halfMax = Math.min(pos[1] - b.y, b.y + b.h - pos[1]) - 3;
+  let out;
+  for (let size = n.labelSize ?? LABEL_SIZE; ; size--) {
+    const text = n.plain ? String(n.label) : wrap(n.label, size, b.w - 24);
+    out = { pos, text, size, ...textBox(text, size) };
+    if (n.plain || n.labelSize || size <= LABEL_MIN || (out.halfH <= halfMax && 2 * out.halfW <= b.w)) return out;
+  }
+}
+
 const BADGE_HALF = 16;
 
 // Distance to push a text box off the line along the unit normal so its whole rect clears
@@ -159,11 +195,7 @@ export function layout(spec) {
       const b = boxOf(n);
       // resolve the node's own label onto the box (pos + dims) — single source for both
       // compose's emission and review's collision check.
-      if (n.label != null && n.label !== '') {
-        const size = n.labelSize ?? 20;
-        const ly = n.icon ? b.y + b.h * 0.78 : b.cy;
-        b.label = { pos: [b.cx, ly], text: n.label, size, ...textBox(n.label, size) };
-      }
+      if (n.label != null && n.label !== '') b.label = fitLabel(n, b);
       return [n.id, b];
     }));
     return { boxes, groups: (spec.groups ?? []).map((g) => groupBox(g, boxes)) };

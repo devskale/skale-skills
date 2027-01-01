@@ -14,6 +14,14 @@
   ein zweiter Versuch; nach drei abgelehnten Videos hintereinander stoppt der Lauf, der nächste macht dort weiter.
 - `INDEX.md` zeigt immer die ganze Liste, auch mit `--limit`; offene Videos stehen als `open` drin.
 
+### figure 1.5.0 — Bilder Schritt für Schritt, Texte passen sich an, eigener Befehl
+- Neuer Befehl `figure meine.fig.mjs` (`./install.sh` im Skill-Ordner), dazu `figure lint` und `figure icons`.
+- `--steps` schreibt je Schritt-Nummer ein PNG, in dem die Figur wächst. Gleich groß, nichts springt: gut für Folien.
+- `--watch` baut bei jedem Speichern neu, `--out` bestimmt den Ordner.
+- Texte in Kästen brechen selbst um und werden bei Bedarf kleiner (20 bis 14px). Eigene Umbrüche und
+  `labelSize` gelten weiter.
+- Die Figuren in README und `docs/images` sind neu gebaut.
+
 ### figure 1.4.0 — Raster statt Koordinaten, Pfeile finden ihren Weg
 - Knoten stehen mit `col` / `row` auf einem Raster; Spalten, Abstände und Bildgröße ergeben sich. `x` / `y` geht weiter.
 - Pfeile laufen gerade oder rechtwinklig um Kästen herum, mit wenig Knicken und Kreuzungen. Nummern und

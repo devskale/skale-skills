@@ -7,3 +7,6 @@ _scratch/
 
 # npm
 npm-debug.log*
+
+# launcher stamp
+.last-update

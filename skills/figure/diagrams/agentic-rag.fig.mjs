@@ -1,5 +1,5 @@
 // Example figure spec — an Agentic-RAG flow assembled from the CC0 icon set.
-// Build:  node build/build_figures.mjs diagrams/agentic-rag.fig.mjs
+// Build:  figure diagrams/agentic-rag.fig.mjs
 // Edit the numbers, rebuild, and the SVG + PNG regenerate identically every time.
 
 export default {
@@ -9,10 +9,10 @@ export default {
   nodes: [
     // top row: the query-refinement loop
     { id: 'query',   col: 1, row: 1, icon: 'doc-envelope',    color: 'tan',   label: 'Query' },
-    { id: 'rewrite', col: 2, row: 1, icon: 'llm-agent-brain', agent: true,    label: 'Rewrite the\ninitial query' },
+    { id: 'rewrite', col: 2, row: 1, icon: 'llm-agent-brain', agent: true,    label: 'Rewrite the initial query' },
     { id: 'updated', col: 3, row: 1, icon: 'doc-envelope',    color: 'lilac', label: 'Updated query' },
-    { id: 'need',    col: 4, row: 1, icon: 'llm-agent-brain', agent: true,    label: 'Need more\ndetails?' },
-    { id: 'which',   col: 5, row: 1, icon: 'llm-agent-brain', agent: true,    label: 'Which source\nwill help?' },
+    { id: 'need',    col: 4, row: 1, icon: 'llm-agent-brain', agent: true,    label: 'Need more details?' },
+    { id: 'which',   col: 5, row: 1, icon: 'llm-agent-brain', agent: true,    label: 'Which source will help?' },
 
     // sources
     { id: 'db',    col: 5, row: 2, icon: 'vector-db-cylinder', color: 'tan',   label: 'Vector DB' },
@@ -20,9 +20,9 @@ export default {
     { id: 'web',   col: 4, row: 3, icon: 'globe-internet',     color: 'blue',  label: 'Internet' },
 
     // generation path (right to left)
-    { id: 'ctx',  col: 3, row: 2, icon: 'doc-lines',         color: 'lilac', label: 'Retrieved\ncontext' },
+    { id: 'ctx',  col: 3, row: 2, icon: 'doc-lines',         color: 'lilac', label: 'Retrieved context' },
     { id: 'llm',  col: 2, row: 2, icon: 'llm-brain',         color: 'amber', label: 'LLM' },
-    { id: 'resp', col: 1, row: 2, icon: 'doc-lines-success', color: 'green', label: 'Final\nresponse' },
+    { id: 'resp', col: 1, row: 2, icon: 'doc-lines-success', color: 'green', label: 'Final response' },
   ],
 
   edges: [

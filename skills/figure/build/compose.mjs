@@ -123,7 +123,8 @@ function sketchBox(box, radius, fill, stroke, width, seed) {
 <path d="${roundedRectPath(box, radius, jit)}" fill="none" stroke="${stroke}" stroke-width="${width * 0.5}" stroke-linejoin="round"/>`;
 }
 
-export function composeSVG(spec) {
+// `show` (from steps.mjs) limits what is drawn; positions always come from the whole figure.
+export function composeSVG(spec, show = null) {
   const model = layout(spec);
   const W = model.width, H = model.height;
   const parts = [];
@@ -143,6 +144,7 @@ export function composeSVG(spec) {
 
   // groups: a light panel behind everything else
   for (const [i, g] of model.groups.entries()) {
+    if (show && !show.groups.has(i)) continue;
     const color = spec.groups[i].color;
     parts.push(`<g opacity="0.45">${sketchBox(g, 20, SOFT[color] ?? '#F4F6F8', 'none', 0, `group:${i}`)}</g>`);
     parts.push(sketchBox(g, 20, 'none', color ? col(color) : PALETTE.muted, 1.6, `group:${i}`));
@@ -158,6 +160,7 @@ export function composeSVG(spec) {
 
   // edges: lines under nodes; badges/labels collected as overlays (drawn on top)
   for (const [i, me] of model.edges.entries()) {
+    if (show && !show.edges.has(i)) continue;
     const d = sketchPath(me.pts, `edge:${i}:${me.from}:${me.to}`);
     const dash = me.dashed ? ' stroke-dasharray="7 6"' : '';
     parts.push(`<path d="${d}" fill="none" stroke="${PALETTE.ink}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"${dash} marker-end="url(#arrow)"/>`);
@@ -176,6 +179,7 @@ export function composeSVG(spec) {
 
   // nodes (drawn over edge lines, under overlays) — styling from spec, geometry from model
   for (const n of spec.nodes ?? []) {
+    if (show && !show.nodes.has(n.id)) continue;
     const b = model.boxes[n.id];
     const stroke = n.agent ? PALETTE.ink : col(n.color);
     const fill = n.fill ? col(n.fill) : (n.agent ? '#FFFFFF' : (SOFT[n.color] || '#FFFFFF'));

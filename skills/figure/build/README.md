@@ -11,6 +11,7 @@ matching SVG **and** PNG. Same spec → identical figure, every time.
   palette, boxes, arrows, badges, frame and the seeded hand-drawn wobble.
 - `layout.mjs` — resolves where everything goes, using `grid.mjs` (columns and rows) and
   `route.mjs` (arrows); `font-metrics.mjs` holds the glyph widths.
+- `steps.mjs` — which parts are visible at which step (`--steps`).
 - `review_figure.mjs` — the lint. `--strict` also fails on warnings.
 - `raster.mjs` — shared SVG→PNG renderer (`rsvg-convert` / librsvg). Uses the bundled Patrick Hand; no font
   install needed.
@@ -28,10 +29,10 @@ brew install librsvg
 sudo apt install librsvg2-bin      # or: sudo dnf install librsvg2-tools
 ```
 
-Nothing to install from npm. From this skill's folder:
+Nothing to install from npm. `figure x.fig.mjs` runs `build_figures.mjs`; `figure --help` lists the
+options. From this skill's folder:
 
 ```
-node build/build_figures.mjs path/to/x.fig.mjs   # one figure
 npm run figures        # build all diagrams
 npm run icons          # re-render assets/**/*.svg -> matching *.png
 npm run build          # both
@@ -85,12 +86,19 @@ export default {
 | `x, y` | top-left in pixels; overrides `col` / `row` for that axis |
 | `w, h` | size (default 150×150) |
 | `icon` | icon basename from `../assets/icons/` (e.g. `llm-brain`) |
-| `label` | text under the icon (`\n` for line breaks) |
+| `label` | text under the icon; wraps and shrinks (20 → 14px) to fit, `\n` forces a break |
 | `color` | semantic stroke colour: `red amber green lilac blue tan maroon` (or a hex) |
 | `fill` | override the soft background fill |
 | `agent` | `true` → white box + ink border (the "LLM Agent" convention) |
 | `plain` | `true` → draw icon/label with no box |
-| `iconSize`, `labelSize` | fine-tuning |
+| `iconSize`, `labelSize` | fine-tuning; a fixed `labelSize` never shrinks |
+| `step` | show from this step on, instead of with its first arrow (`--steps`) |
+
+### Step images
+
+`--steps` writes `<name>.step-01.png`, `-02`, …: same size, nothing moves, each adding one badge.
+An arrow brings both its boxes along. Arrows without a badge appear once both ends are there.
+The last image is the full figure.
 
 ### Group fields
 
@@ -111,7 +119,8 @@ A labelled panel behind related nodes, e.g. "Data sources".
 | `route` | `'straight'` → direct line, diagonal if need be |
 | `path` | explicit polyline `[[x,y],…]` (overrides routing) |
 | `dashed` | default `true`; set `false` for a solid arrow |
-| `badge` | step number in the cream/orange-dashed badge |
+| `badge` | step number in the cream/orange-dashed badge; also the order for `--steps` |
+| `step` | the same order without showing a number |
 | `badgeT` / `badgeAt` | override badge position: fraction along the path, or absolute `[x,y]` |
 | `label` | edge label; `labelT` / `labelAt` / `labelOffset` override its position |
 | `branch` | `'yes'` (green) or `'no'` (red); `branchT` / `branchAt` / `branchOffset` override |

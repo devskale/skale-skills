@@ -143,7 +143,7 @@ export function reviewSpec(spec) {
     if (over > 0)
       issues.push({ type: 'LABEL-FIT', severity: 'warning', id: `node "${id}"`,
         detail: `label touches or crosses the box edge (${Math.ceil(over)}px over)`,
-        fix: 'enlarge the box (w/h), lower labelSize, or shorten the label' });
+        fix: 'shorten the label, enlarge the box (w/h), or drop labelSize so the text can shrink' });
   }
 
   // ── WARNINGS: text rect out of bounds ──

@@ -5,7 +5,7 @@ license: MIT
 compatibility: "Node 18+ (build scripts use ESM .mjs)"
 metadata:
   author: skale-dev
-  version: "1.4.0"
+  version: "1.5.0"
 disable-model-invocation: true
 ---
 
@@ -20,20 +20,20 @@ invoked with `/skill:figure`.
 > **`visualize`** skill · `figure` = hand-drawn, durable presentation figures, at its
 > best with 5–12 boxes.
 
-> **Provenance:** vendored from the [`figure/` toolchain](https://github.com/skale-dev/rag-eval/tree/main/figure)
-> in skale-dev/rag-eval (commit `d9fd6424`, 2026-07-28). Compositor, icons, font, house
-> style are CC0/OFL — see `LICENSING.md`; third-party reference images were **not**
-> copied (`styleguide/reference/NOTICE.md`).
+> **Provenance:** vendored from [skale-dev/rag-eval](https://github.com/skale-dev/rag-eval/tree/main/figure)
+> (commit `d9fd6424`, 2026-07-28). Everything is CC0/OFL, see `LICENSING.md`; third-party
+> reference images were **not** copied (`styleguide/reference/NOTICE.md`).
 
 ## Quick start
 
 ```bash
-# <skill> = this skill's folder; run from your own project
-node <skill>/build/build_figures.mjs my-fig.fig.mjs    # -> ~/.cache/generated/<name>/{*.svg,*.png}
-FIGURE_OUT_DIR=docs/figures node <skill>/build/build_figures.mjs my-fig.fig.mjs
+figure my-fig.fig.mjs                      # -> ~/.cache/generated/<name>/{*.svg,*.png}
+figure my-fig.fig.mjs --out docs/figures --watch    # rebuild on every save
+figure my-fig.fig.mjs --steps              # also one PNG per step, for slides
+figure lint my-fig.fig.mjs                 # check only · figure icons = all icon names
 ```
 
-- **Output:** `$XDG_CACHE_HOME/generated` (default `~/.cache/generated/`); override with `FIGURE_OUT_DIR`.
+- **No `figure` command?** Run `./install.sh` in this folder, or call the file `figure` in it directly.
 - **Needs:** Node ≥18. PNG uses `rsvg-convert` (`brew install librsvg`) — no
   Playwright/Chromium; if missing, the build emits only the SVG and says so.
 - **Share the PNG:** the SVG needs Patrick Hand installed. `--outline` adds `<name>.outlined.svg`,
@@ -41,14 +41,14 @@ FIGURE_OUT_DIR=docs/figures node <skill>/build/build_figures.mjs my-fig.fig.mjs
 - **Always-on lint:** specs that can't be drawn (unknown icon or node, missing position,
   duplicate ids) exit 1. Warnings don't block: text collisions, labels too big for their
   box, arrows through nodes, text on arrows, anything out of bounds. Fix them, then look
-  at the PNG. Lint only: `node <skill>/build/review_figure.mjs --strict x.fig.mjs`.
+  at the PNG.
 
 ## Authoring
 
 Keep `<name>.fig.mjs` (a default-exported spec) in the project the figure belongs to, not in
 this skill's folder: a package update can replace it. Place nodes by `col` / `row` (from 1;
-`1.5` = in between). Arrows, labels and canvas size are automatic, so add `path` or `labelT`
-only if the result needs it. All fields: `build/README.md`. Worked example:
+`1.5` = in between). Arrows, line breaks, text and canvas size are automatic, so add `path`,
+`labelT` or `labelSize` only if the result needs it. `--steps` follows the badge numbers. All fields: `build/README.md`. Worked example:
 `diagrams/examples/web-search/web-search.fig.mjs`.
 
 ```js
