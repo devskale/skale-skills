@@ -22,19 +22,15 @@ in [../references/scaffolds.md](../references/scaffolds.md).
 | [`cheatsheet.html`](cheatsheet.html) | Inline CSS, monospace commands | Dense CLI / tool reference | Command chips + one-line descriptions, topic groups with hue dots |
 | [`barchart.html`](barchart.html) | Inline CSS, **zero JS** | Data comparison | Pure CSS bars — width ∝ value, one accent bar, values as text |
 | [`blockdiagram.html`](blockdiagram.html) | Inline CSS, editorial | Architecture blocks & connections | Labeled boxes + arrows for module/system structure — the inline-SVG answer when Mermaid is overkill |
+| [`impact-graph.html`](impact-graph.html) | Inline CSS + vanilla JS | **"What breaks if…?"** | Clickable dependency graph: fill a list of parts, layout and simulation are built in ([../references/impact-graph.md](../references/impact-graph.md)) |
 | [`module-diff.html`](module-diff.html) | Inline CSS, editorial | Before/after of a module refactor | Two-column −/+ delta per module — the architecture-review companion (see [../dev/architecture-log.md](../dev/architecture-log.md)) |
 | [`skin.html`](skin.html) | Inline CSS, **4 flavors** | The base to build inside | Not a page template: tokens + components + `data-skin="paper\|swiss\|terminal\|blueprint"` — copy this, build inside it ([../references/html-patterns.md](../references/html-patterns.md)) |
 | [`workflow-animated.html`](workflow-animated.html) | Inline CSS + vanilla JS | **Animated workflows** (opt-in) | Step-wave reveal: boxes pop, edges draw left→right, loops wipe last; ends in the full static frame (print/reduced-motion/no-JS) · authoring: [../references/animation.md](../references/animation.md) |
 
 ## Not here: the comment layer
 
-The comment client is a module of the store (throway ≥ 1.69.0, `assets/comments.js`), not a
-template. `visualize share --update --comments` adds one `<script>` tag to the uploaded copy
-(`scripts/inject_comments.py`).
-
-| Where | Role |
-|------|------|
-| throway `assets/comments.js` (+ `.css`) | The cursor is the marker, click = pin + a small composer at the pin (Enter sends), drag = frame, a list with done / reopen / delete and a cooldown queue — anchored as W3C-style element + percent geometry, read back with `visualize comments <file>`. Anchoring + authoring rules (stable `data-cmt` ids): [../references/output.md](../references/output.md) → Commentable pages · worked example: [../examples/comments-demo.html](../examples/comments-demo.html) |
+The store adds it to shared pages ([../references/output.md](../references/output.md) → Comments).
+Worked example with stable `data-cmt` ids: [../examples/comments-demo.html](../examples/comments-demo.html).
 
 ## Two style families
 

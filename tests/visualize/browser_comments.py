@@ -5,7 +5,7 @@ usage: browser_comments.py [<cases.json>]
 
 node --check cannot see a duplicate function name, a swallowed click or a frame
 that drifts when the dock opens — only a real browser can. This driver runs the
-injected demo page in a real Chrome (rodney, named session) against the local
+demo page in a real Chrome (rodney, named session) against the local
 throway stand-in (throway_mock.py) and walks a case list:
 
     tests/visualize/fixtures/comments/browser/cases.json   the flow (config, not code)
@@ -34,7 +34,7 @@ HERE = Path(__file__).resolve().parent
 REPO = HERE.parent.parent
 CASES = HERE / "fixtures" / "comments" / "browser" / "cases.json"
 PAGE = REPO / "skills" / "visualize" / "examples" / "comments-demo.html"
-INJECT = REPO / "skills" / "visualize" / "scripts" / "inject_comments.py"
+CLIENT = '<script src="../../assets/comments.js" defer></script>'   # the store adds this itself
 MOCK = HERE / "throway_mock.py"
 # The client is a module of the store (throway >= 1.69.0, throway/static/comments.{js,css}).
 # This flow drives the checkout under .links/throway (or $THROWAY_STATIC) — without one it
@@ -113,10 +113,7 @@ def main(argv: list[str]) -> int:
     state = tmp / "state"
     (state / "files" / "cmt-demo").mkdir(parents=True)
     page = state / "files" / "cmt-demo" / "cmt-demo.html"
-    inject = subprocess.run([sys.executable, str(INJECT), str(PAGE), str(page)], capture_output=True, text=True)
-    if inject.returncode != 0:
-        say("FAIL", "inject the demo page", inject.stderr.strip())
-        return 0
+    page.write_text(PAGE.read_text(encoding="utf-8").replace("</body>", CLIENT + "</body>"), encoding="utf-8")
     port_file = tmp / "port"
     mock = subprocess.Popen([sys.executable, str(MOCK), str(state), str(port_file), str(STATIC)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     started = False

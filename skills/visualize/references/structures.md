@@ -23,6 +23,7 @@ is genuinely two-sided (e.g. before/after comparison).
 | A sequence of steps, a process, a roadmap | `timeline` |
 | A curated list with rank/annotations | `list` |
 | Dependencies, call graph, flow between things | `flow` |
+| Consequences: "what breaks if…?" | [impact graph](impact-graph.md) |
 | Parent/child, nesting, containment | `hierarchy` |
 | Two or more options side by side | `comparison` |
 | Multi-repo / multi-service orchestration, a platform, a fleet | `system-map` |

@@ -17,8 +17,8 @@ deliverable, or no single inline form fits.
 for a small graph embedded in a page. But some challenges are **better served by `d2`
 (auto-laid-out technical diagrams) or `figure` (hand-drawn presentation figures)**. Both
 are manual-only (`/skill:d2` / `/skill:figure`), so `visualize` **recommends and stops** —
-don't build a weak inline version. Decide **live per request**, re-reading the
-`d2`/`figure` descriptions (in the system-prompt catalog) each time.
+don't build a weak inline version. Neither shows up in
+the agent's skill list, so name them to the user; `figure share` also gives a link.
 
 ## Decision
 
@@ -30,6 +30,8 @@ don't build a weak inline version. Decide **live per request**, re-reading the
   deliverable (committed `.svg`/`.png`/`.pdf`), not just one element in a throwaway page.
 - **→ `figure`** — hand-drawn presentation figures: sketchy Excalidraw-style explainers,
   polished figures for a slide / report / deck.
+- **→ impact graph** — the reader wants to *try* it: what breaks without this part, what slips with
+  this task? Many nodes are fine here, the template lays them out ([impact-graph.md](impact-graph.md)).
 - **→ inline** — the diagram is simple (a few nodes), *one element among many*, and the
   user wants a quick shareable page. Don't bounce trivial graphs to d2/figure.
 

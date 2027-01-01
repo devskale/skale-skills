@@ -13,8 +13,8 @@ Checks (each reports PASS-style evidence, FAIL blocks, WARN advises):
                     draws bars from a non-zero floor (or a log scale it never
                     says) is the classic lie
   log-unlabeled     a log scale in the markup, never stated in the visible text
-  process-note      chart text addressed to the user ("TODO", "confirm",
-                    "inferred") or a data file name standing in for a source
+  process-note      chart text addressed to the user ("TODO", "verify this",
+                    "confirm with …") or a data file name standing in for a source
   missing-source    no "Source:"/"Data:" line naming a publisher + dataset
   value-and-axis    value labels on marks while a numeric value axis is also
                     present (says the number twice)
@@ -76,14 +76,14 @@ class Page(HTMLParser):
 # 2026-10-15: a P1 agent run quoted the issues command and the gate failed on it).
 PROCESS_NOTE = re.compile(
     r"\b(?-i:TODO|FIXME|XXX)\b"
-    r"|\b(?i:confirm|verify this|check this|inferred|implied|placeholder|"
-    r"note to self|don'?t forget)\b"
+    r"|\b(?i:verify this|check this|note to self|don'?t forget to|"
+    r"to be confirmed|(?:please )?confirm (?:with|this (?:number|value|figure|source)))\b"
 )
 # a bare file name standing in for a publisher/dataset
 FILE_SOURCE = re.compile(r"\b\w+\.(csv|tsv|xlsx?|json|parquet|py|r)\b", re.I)
 # a source note anywhere in the visible text (evident-charts: "no text
 # contains 'Source:'") - not only at line start, a note may read "value - source: X"
-SOURCE_LINE = re.compile(r"\b(?:source|data)\s*[:|]", re.I)
+SOURCE_LINE = re.compile(r"\b(?:sources?|data|quellen?|datenquellen?|daten)\s*[:|]", re.I)
 LOG_MENTION = re.compile(r"\blog\s*\(?\s*(scale|axis|skala|achse)", re.I)
 
 
@@ -180,13 +180,18 @@ def check_legend_labels(p: Page, raw: str) -> list[Block]:
 # inline svg is a drawing without a data series, and demanding a publisher for
 # it would be noise. Marks = value-encoded bars/lines/points or a chart lib.
 CHART_MARK = re.compile(
-    r"class=\"[^\"]*\b(?:bar|bars|bar-row|chart|plot|sparkline|histogram|"
+    r"class=\"[^\"]*\b(?:bar-row|chart|plot|sparkline|histogram|"
     r"heat ?map|bubble|scatter|series|dataviz|data-?bar)\b|"
     r"<svg[^>]*class=\"[^\"]*(?:chart|plot|figure|graph)|"
     r"data-(?:value|measure|series|bar|axis)|"
     r"\b(?:Chart|Plotly|vega|echarts|d3)\.(?:js|min)?\b",
     re.I,
 )
+
+# "bar" alone is also a toolbar, so it only counts on an element whose size is a value.
+SIZED_BAR = re.compile(
+    r"<(?=[^>]*\bclass=\"[^\"]*(?<![\w-])bars?(?![\w-]))"
+    r"(?=[^>]*\bstyle=\"[^\"]*(?:width|height)\s*:\s*(?:[\d.]+|calc))[^>]*>", re.I)
 
 CHECKS = (check_bar_baseline, check_log_scale, check_process_notes,
           check_source, check_value_and_axis, check_3d, check_legend_labels)
@@ -201,7 +206,7 @@ def run(path: str) -> int:
     raw = re.sub(r"\{\{.*?\}\}", " ", raw)
     p = Page()
     p.feed(raw)
-    is_chart = bool(CHART_MARK.search(raw))
+    is_chart = bool(CHART_MARK.search(raw) or SIZED_BAR.search(raw))
     blocks: list[Block] = []
     for fn in CHECKS:
         if not is_chart and fn is not check_process_notes:

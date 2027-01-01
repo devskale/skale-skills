@@ -30,6 +30,7 @@ import os
 import re
 import subprocess
 import sys
+import urllib.error
 import urllib.request
 
 API_DEFAULT = "https://amd.skale.dev/api/slop/lint"
@@ -54,11 +55,13 @@ def resolve_token() -> str:
 
 # ── API call ────────────────────────────────────────────────────────────────
 
-def api_lint(html: str):
-    """POST the page; returns the report dict or None (unreachable/no auth)."""
+def api_lint(html: str) -> "tuple[dict | None, str]":
+    """POST the page; returns (report, "") or (None, why there is no report)."""
     tok = resolve_token()
     if not tok:
-        return None
+        return None, "no token (SLOP_TOKEN or credgoo FETCH_URL_BEARER)"
+    # Embedded images and fonts say nothing about style, but push a page over the API's limit.
+    html = re.sub(r"(data:[\w/+.-]+(?:;[\w=-]+)*;base64,)[A-Za-z0-9+/=]+", r"\1", html)
     url = os.environ.get("SLOP_API_URL", API_DEFAULT)
     body = json.dumps({"html": html}).encode()
     req = urllib.request.Request(
@@ -67,9 +70,11 @@ def api_lint(html: str):
                  "Content-Type": "application/json"})
     try:
         with urllib.request.urlopen(req, timeout=TIMEOUT_S) as resp:
-            return json.load(resp)
-    except Exception:
-        return None
+            return json.load(resp), ""
+    except urllib.error.HTTPError as e:
+        return None, f"HTTP {e.code} {e.read(200).decode('utf-8', 'replace')}".strip()
+    except Exception as e:
+        return None, f"API not reachable: {e}"
 
 
 # ── offline hard-ban subset (the SKILL.md bans, mirrored) ──────────────────
@@ -233,9 +238,10 @@ def main() -> int:
         print(f'slop_client: cannot read {args.file}: {e}', file=sys.stderr)
         return 3
 
-    d = api_lint(html)
+    d, why = api_lint(html)
     if d is None:
         d = offline_lint(html)
+        d['mode'] += f': {why}'
 
     findings = d.get('findings', [])
     if args.human:

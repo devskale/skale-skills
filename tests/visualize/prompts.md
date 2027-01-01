@@ -29,6 +29,7 @@ base, no inline-duplicated styles).
 | P14 | "Show this year's release history as a timeline with phases." | visualize · sequence · **`timeline.html`** | spine + type dots matching the legend; one `now` marker |
 | P15 | "Show before vs after the migration — removed, added, and which rules now pass." | visualize · change · **`before-after.html`** | −/+ deltas with symbols AND hues; paired trace marks first divergence |
 | P16 | "Make me a cheatsheet for the visualize CLI." | visualize · reference · **`cheatsheet.html`** | command chips + one-line descriptions; topics grouped with hue dots |
+| P21 | "Which of our services go down if one server fails? I want to click through it." | visualize · consequences · **`impact-graph.html`** | relations read from real config, only `DATA`/`TEXT`/header/footer changed; headline states the finding; footer names the source |
 | P17 | "Compare test suite sizes across the skills as a bar chart." | visualize · data · **`barchart.html`** | pure CSS bars, width ∝ value, ONE accent bar, values as text |
 
 ## Module composition (no matching template — must compose from the modules.md base)

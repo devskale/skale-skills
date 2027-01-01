@@ -129,6 +129,11 @@ no build. CDN track: needs network at view time.
 - Fill: one box per module/system, arrows carry the connection's meaning (label on
   the edge), nesting shows containment. Best ≤ 12 boxes; beyond that → `d2`.
 
+## impact-graph.html — "what breaks if…?"
+
+- Clickable dependency graph in columns; fill only the `DATA` block, `TEXT`, header and footer.
+  Rules and data format: [impact-graph.md](impact-graph.md).
+
 ## module-diff.html — before/after for architecture reviews
 
 - Two-column −/+ delta per module (KANDIDAT cards), vocabulary from codebase-design

@@ -21,6 +21,23 @@
   ein zweiter Versuch; nach drei abgelehnten Videos hintereinander stoppt der Lauf, der nächste macht dort weiter.
 - `INDEX.md` zeigt immer die ganze Liste, auch mit `--limit`; offene Videos stehen als `open` drin.
 
+### visualize 1.18.0 — sicher teilen, throway erklärt sich selbst
+- Gleichnamige Dateien überschrieben sich auf throway gegenseitig. Neue Links bekommen ein zufälliges Ende,
+  geteilte Seiten behalten ihren Link. `--name` wählt den Namen selbst.
+- Kaputte Seiten (fehlende Dateien, offene Platzhalter, JS-Fehler) gehen nicht mehr raus; `--force` erzwingt es.
+- `share --update` gibt den Link zur Seite aus, nicht mehr den Ordner. Der Skill teilt von selbst, wenn du
+  „teil das“ sagst.
+- Grenzen, Ablauf und Kommentare kommen zur Laufzeit von throway statt aus Code und Doku. Den
+  Kommentar-Knopf bringt der Store mit, `--no-comments` schaltet ihn jetzt wirklich ab.
+- `validate` findet auch lokale Dateien in `src='…'`, `srcset`, `poster` und `<object>` und ignoriert
+  Kommentare und Codebeispiele. `chartcheck` stolpert nicht mehr über „confirm“ oder eine Werkzeugleiste.
+- Neue Vorlage `impact-graph.html` („Was fällt aus, wenn …?“): Teile und Abhängigkeiten eintragen, fertig ist ein
+  anklickbarer Graph, der zeigt, was ausfällt und welches Teil am meisten schadet.
+- Der Stil-Check läuft auch bei Seiten mit großen Bildern online und nennt sonst den Grund.
+
+### figure 1.6.1
+- `figure share` nutzt den Link, den `visualize` ausgibt.
+
 ### figure 1.6.0 — Teilen mit einem Befehl
 - `figure share meine.fig.mjs` baut die Figur, lädt sie auf skale.dev/throway und gibt den Link aus.
   Mit `--steps` klickt man sich durch die Schritte, mehrere Figuren kommen auf eine Seite.

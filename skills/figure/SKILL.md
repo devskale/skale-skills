@@ -5,7 +5,7 @@ license: MIT
 compatibility: "Node 18+ (build scripts use ESM .mjs)"
 metadata:
   author: skale-dev
-  version: "1.6.0"
+  version: "1.6.1"
 disable-model-invocation: true
 ---
 

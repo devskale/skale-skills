@@ -51,7 +51,7 @@ grep -q 'GIT_ROOT/.git' scripts/lib/launcher.sh && ok || bad "auto-update guard 
 # SKILL.md convention: under 100 lines (routing depth lives in references/)
 [ "$(wc -l < "$SKILL/SKILL.md" | tr -d ' ')" -le 99 ] && ok || bad "SKILL.md over 99 lines — disclose detail to references/ (progressive disclosure), don't compress"
 # delivery default (user mandate 2026-12-11): throway + commentable, not opt-in
-grep -q 'share --update --comments' "$SKILL/SKILL.md" && ok || bad "SKILL.md: delivery default (share --update --comments) not named"
+grep -q 'visualize share --update' "$SKILL/SKILL.md" && ok || bad "SKILL.md: delivery default (share --update) not named"
 
 # modules.md — class-based catalog (instantiate blocks, don't hand-roll inline CSS)
 grep -q 'class="card"' "$SKILL/references/modules.md" && ok || bad "modules.md card pattern is class-based"
@@ -75,7 +75,7 @@ fi
 PROMPTS="tests/visualize/prompts.md"
 [ -f "$PROMPTS" ] && ok || bad "prompts.md missing"
 if [ -f "$PROMPTS" ]; then
-    for t in cards repo-tree system-map report mermaid timeline before-after cheatsheet barchart; do
+    for t in cards repo-tree system-map report mermaid timeline before-after cheatsheet barchart impact-graph; do
         grep -q "$t\.html" "$PROMPTS" && ok || bad "no test prompt covering template $t.html"
     done
     for m in header legend card-grid tree flow table section exec-summary recommendations mermaid footer; do
@@ -158,6 +158,18 @@ grep -q 'function distribute' "$SKILL/templates/workflow-animated.html" \
     && ok || bad "workflow-animated template lost the distribute engine"
 ! grep -q 'data-distribute' "$SKILL/examples/workflow-animated.html" \
     && ok || bad "mock should stay hand-composed (no data-distribute) — fan layout"
+
+# impact graph: the shipped engine, run on small graphs — outcome by outcome
+while IFS= read -r line; do
+    case "$line" in
+        PASS*) ok ;;
+        *) bad "impact-graph: $line" ;;
+    esac
+done < <(node tests/visualize/impact_graph.mjs 2>&1 || echo "node exited with an error")
+# the example must carry the template's engine, unchanged
+engine() { sed -n '/ENGINE — leave as it is/,$p' "$1"; }
+[ "$(engine "$SKILL/templates/impact-graph.html")" = "$(engine "$SKILL/examples/impact-graph.html")" ] \
+    && ok || bad "impact-graph example and template have different engines"
 
 # pyproject is required for Python skills (CODING_RULES) and its version must match SKILL.md
 [ -f "$SKILL/pyproject.toml" ] && ok || bad "pyproject.toml missing"
@@ -473,6 +485,20 @@ check "chartcheck: quoted 'todo' subcommand is content, not a process note" 0 "$
 MAXPAGE="$TMP/max-note.html"
 printf '<!doctype html><html><body><p>Sales by region</p><p>max = 120</p>\n<p>Source: Internal ledger, 2025</p><div class="bar" style="width:90%%"></div></body></html>' > "$MAXPAGE"
 check "chartcheck: 'max = N' is a denominator, not an axis floor" 0 "$SCRIPT" chartcheck "$MAXPAGE"
+# ordinary words and a toolbar are not chart findings; a real bar still is
+for body in '<p>Please confirm your email. The placeholder text is grey.</p>' '<div class="bar"><button>Next</button></div>' '<div class="chart">Quelle: Statistik Austria</div>'; do
+    printf '<!doctype html><html><body>%s</body></html>' "$body" > "$TMP/cc-ok.html"
+    check "chartcheck: no false alarm on $body" 0 "$SCRIPT" chartcheck "$TMP/cc-ok.html"
+done
+# validate: every way a page can load a local file, and what only looks like one
+for body in "<img src='x.png'>" '<img src=x.png>' '<IMG SRC="x.png">' '<img srcset="x.png 2x">' '<video poster="x.png"></video>' '<object data="x.svg"></object>' '<div style="background:url(x.png)"></div>' '<code>{{command}}</code>'; do
+    printf '<!doctype html><html><body>%s</body></html>' "$body" > "$TMP/v-bad.html"
+    check "validate catches $body" 1 "$SCRIPT" validate "$TMP/v-bad.html"
+done
+for body in '<!-- <img src="x.png"> -->' '<pre>&lt;img src="x.png"&gt;</pre>' '<code>{{ user.name }}</code>' '<img srcset="data:image/png;base64,AAAA 1x, https://unpkg.com/a.png 2x">'; do
+    printf '<!doctype html><html><body>%s</body></html>' "$body" > "$TMP/v-ok.html"
+    check "validate accepts $body" 0 "$SCRIPT" validate "$TMP/v-ok.html"
+done
 # own templates must stay clean — the gate is a gate, not noise
 for tpl in "$SKILL"/templates/*.html; do
     out="$("$SCRIPT" chartcheck "$tpl" 2>&1)"
@@ -799,10 +825,9 @@ else
     warn "slop-gate live share tests skipped (no SLOP_TOKEN / credgoo)"
 fi
 
-# ── comments: inject · read · resolve (mock throway — config-driven) ──────
-# Issue visualize-commentable — der Kommentar-Loop: `share --update --comments`
-# injiziert das Layer in eine KOPIE (die Quelle bleibt sauber), `comments <file>`
-# liest zurueck, `--resolve` PATCHt. Faelle + Erwartungen stehen in
+# ── comments: share · read · resolve (mock throway — config-driven) ──────
+# Issue visualize-commentable — der Kommentar-Loop: `share --update`, der Store
+# bringt die Kommentare mit, `comments <file>` liest zurueck, `--resolve` PATCHt. Faelle + Erwartungen stehen in
 # fixtures/comments/cases.json (Fixture = eingefangene Server-Antwort, Gold =
 # erwartetes stdout) — hier steht nur die Engine. Der Mock (throway_mock.py) ist
 # ein lokaler throway-Stand-in: kein Netz, nie der Live-Store. Eine Fixture mit
@@ -811,11 +836,9 @@ fi
 CMTC=tests/visualize/fixtures/comments
 CMTR=$'\t'
 CMTCASE='|'   # case-stream separator: a tab is IFS whitespace, empty fields would collapse
-[ -f "$SKILL/scripts/inject_comments.py" ] && ok || bad "comments: scripts/inject_comments.py missing"
 [ -f "$CMTC/cases.json" ] && ok || bad "comments: fixtures/comments/cases.json missing"
 [ -f tests/visualize/throway_mock.py ] && ok || bad "comments: tests/visualize/throway_mock.py missing"
-# The client is a module of the store since throway 1.69.0 (assets/comments.js): visualize
-# injects ONE tag and ships no copy — one source, next to the contract it speaks.
+# The comment client belongs to the store, which adds it to shared pages: no copy here.
 for f in templates/comments.js templates/comments.css; do
     if [ -e "$SKILL/$f" ]; then bad "comments: $f is back — the client lives in throway (assets/comments.js), not here"; else ok; fi
 done
@@ -835,33 +858,7 @@ page = page.replace("<footer>", block + "  <footer>", 1)
 open(sys.argv[2], "w", encoding="utf-8").write(page)
 PY
 cp "$CMT_PAGE" "$CMDIR/source.html"
-INJ="$SKILL/scripts/inject_comments.py"
-if command -v python3 >/dev/null 2>&1; then
-    # injection: once, idempotent, source untouched, fragment-safe
-    out="$(python3 "$INJ" "$CMT_PAGE" "$CMDIR/inj1.html" 2>&1)"; rc=$?
-    if [ $rc -eq 0 ]; then ok; else bad "inject_comments: first injection failed (rc=$rc: $out)"; fi
-    out="$(python3 "$INJ" "$CMDIR/inj1.html" "$CMDIR/inj2.html" 2>&1)"; rc=$?
-    if [ $rc -eq 0 ]; then ok; else bad "inject_comments: second injection failed (rc=$rc: $out)"; fi
-    cmp -s "$CMDIR/inj1.html" "$CMDIR/inj2.html" && ok || bad "injection is not idempotent (2x != 1x)"
-    cmp -s "$CMT_PAGE" "$CMDIR/source.html" && ok || bad "injection modified the source file"
-    n="$(grep -c '<!-- visualize:comments v1 -->' "$CMDIR/inj1.html")"
-    if [ "$n" -eq 1 ]; then ok; else bad "marker not exactly once after injection (found $n)"; fi
-    n="$(grep -c '<script src="../../assets/comments.js" defer></script>' "$CMDIR/inj1.html")"
-    if [ "$n" -eq 1 ]; then ok; else bad "injected page: the client tag not exactly once (found $n)"; fi
-    if [ "$(( $(wc -c < "$CMDIR/inj1.html") - $(wc -c < "$CMT_PAGE") ))" -lt 200 ]; then ok; else bad "injection grew the page by more than one tag — is the client inlined again?"; fi
-    printf '<!doctype html><html><head><title>frag</title></head><body><p>no closing tags' > "$CMDIR/frag.html"
-    python3 "$INJ" "$CMDIR/frag.html" "$CMDIR/frag.out" && ok || bad "inject_comments: fragment without </body> failed"
-    tail -1 "$CMDIR/frag.out" | grep -q 'assets/comments.js' && ok || bad "fragment without </body>: client tag not appended"
-    grep -q 'no closing tags' "$CMDIR/frag.out" && ok || bad "fragment: original content lost"
-    # The injected copy is upload-only: its one tag points at the store (../../assets/…), so
-    # `validate` (one self-contained file) is a gate for the SOURCE, not for the copy. What the
-    # launcher runs on the copy — jscheck-clean markup and the slop lint — must still pass.
-    check "comments: jscheck injected page → exit 0" 0 "$SCRIPT" jscheck "$CMDIR/inj1.html"
-    check "comments: lint injected page (offline) → exit 0" 0 env SLOP_API_URL=http://127.0.0.1:1 "$SCRIPT" lint "$CMDIR/inj1.html"
-    check "comments: gate SOURCE page (offline slop) → exit 0" 0 env SLOP_API_URL=http://127.0.0.1:1 "$SCRIPT" gate "$CMT_PAGE"
-else
-    warn "python3 not installed — comments injection checks skipped"
-fi
+check "comments: gate SOURCE page (offline slop) → exit 0" 0 env SLOP_API_URL=http://127.0.0.1:1 "$SCRIPT" gate "$CMT_PAGE"
 
 # mock throway + run-private pin ledger (never touches ~/.config, never the live store)
 if command -v python3 >/dev/null 2>&1 && command -v curl >/dev/null 2>&1; then
@@ -973,27 +970,40 @@ for c in json.load(open(sys.argv[1], encoding="utf-8")):
         printf '%s\thttp://127.0.0.1:1/throway/d/d/r.html\n' "$CMT_RP" >> "$CMDIR/shares.tsv"
         check "comments upstream unreachable → exit 3" 3 "${CMT_ENV[@]}" "$SCRIPT" comments "$CMT_PAGE"
 
-        # share --update --comments: the UPLOADED COPY carries the layer, the source stays clean; sticky
+        # share --update: the page goes up as it is, comments are the store's switch
         : > "$CMDIR/shares.tsv"
-        check "share --update --comments → exit 0" 0 "${CMT_ENV[@]}" "$SCRIPT" share --update --comments "$CMT_PAGE"
-        grep -qx "$CMT_BASE/d/cmt-demo" "$OUT" && ok || bad "share --update --comments did not print the mock URL"
-        grep -q "page: $CMT_BASE/d/cmt-demo/cmt-demo.html" "$OUT" && ok || bad "share --update must report direct page URL on stderr"
-        n="$(grep -c '<!-- visualize:comments v1 -->' "$CMDIR/state/files/cmt-demo/cmt-demo.html" 2>/dev/null)"; n="${n:-0}"
-        if [ "$n" -eq 1 ]; then ok; else bad "uploaded copy carries the layer not exactly once (found $n)"; fi
-        grep -q 'comments on' "$OUT" && ok || bad "share --update --comments: no 'comments on' note on stderr"
-        cmp -s "$CMT_PAGE" "$CMDIR/source.html" && ok || bad "--comments must not inject into the source file"
-        grep -qx "$CMT_RP${CMTR}$CMT_BASE/d/cmt-demo/cmt-demo.html${CMTR}comments" "$CMDIR/shares.tsv" && ok || bad "pin ledger: 3rd column 'comments' missing after --comments"
-        # the rebuild step of the loop is a bare `share --update` — the layer is sticky
-        check "share --update (rebuild step) → exit 0" 0 "${CMT_ENV[@]}" "$SCRIPT" share --update "$CMT_PAGE"
-        n="$(grep -c '<!-- visualize:comments v1 -->' "$CMDIR/state/files/cmt-demo/cmt-demo.html" 2>/dev/null)"; n="${n:-0}"
-        if [ "$n" -eq 1 ]; then ok; else bad "sticky: a bare --update dropped the comment layer (found $n)"; fi
-        grep -q 'sticky' "$OUT" && ok || bad "sticky --update: no 'sticky' note on stderr"
-        [ "$(env "VISUALIZE_SHARES_FILE=$CMDIR/shares.tsv" "$SCRIPT" _pin_flags "$CMT_RP" 2>/dev/null)" = "comments" ] && ok || bad "_pin_flags: 'comments' not readable"
+        CMT_LINK="$CMT_BASE/d/cmt-demo/cmt-demo.html"; CMT_OFF="$CMDIR/state/cmt-demo.comments_off"
+        check "share --update --name → exit 0" 0 "${CMT_ENV[@]}" "$SCRIPT" share --update --name cmt-demo "$CMT_PAGE"
+        [ "$("${CMT_ENV[@]}" "$SCRIPT" share --update "$CMT_PAGE" 2>/dev/null)" = "$CMT_LINK" ] && ok || bad "share --update: stdout must be the page link, and the same one on repeat"
+        cmp -s "$CMT_PAGE" "$CMDIR/state/files/cmt-demo/cmt-demo.html" && ok || bad "the uploaded page must be the local file, unchanged"
+        grep -q 'expires 2031-02-03T04:05:06Z' "$OUT" && ok || bad "share --update: expiry must come from the store's answer"
+        grep -q 'comments on' "$OUT" && ok || bad "share --update: comment state must come from the store's answer"
         check "share --update --no-comments → exit 0" 0 "${CMT_ENV[@]}" "$SCRIPT" share --update --no-comments "$CMT_PAGE"
-        n="$(grep -c 'visualize:comments v1' "$CMDIR/state/files/cmt-demo/cmt-demo.html" 2>/dev/null)"; n="${n:-0}"
-        if [ "$n" -eq 0 ]; then ok; else bad "--no-comments: uploaded copy still carries the layer (found $n)"; fi
-        grep -q 'comments off' "$OUT" && ok || bad "--no-comments: no 'comments off' note on stderr"
-        [ -z "$(env "VISUALIZE_SHARES_FILE=$CMDIR/shares.tsv" "$SCRIPT" _pin_flags "$CMT_RP" 2>/dev/null)" ] && ok || bad "--no-comments: sticky flag not dropped"
+        [ -f "$CMT_OFF" ] && grep -q 'comments off' "$OUT" && ok || bad "--no-comments did not switch the store's comments off"
+        rm -rf "$CMDIR/state/files/cmt-demo" "$CMT_OFF"   # as if the page had expired
+        check "share --update after expiry → exit 0" 0 "${CMT_ENV[@]}" "$SCRIPT" share --update "$CMT_PAGE"
+        [ -f "$CMT_OFF" ] && grep -qF "$CMT_LINK" "$OUT" && ok || bad "after expiry: same link and --no-comments must still hold"
+        check "share --update --comments → exit 0" 0 "${CMT_ENV[@]}" "$SCRIPT" share --update --comments "$CMT_PAGE"
+        [ ! -e "$CMT_OFF" ] && ok || bad "--comments did not switch the store's comments on again"
+        check "--name the store refuses → exit 1" 1 "${CMT_ENV[@]}" "$SCRIPT" share --update --name abc "$CMT_PAGE"
+        grep -q 'invalid dir name — 5-32 chars' "$OUT" && ok || bad "a refusal must carry the store's own words"
+        # names are global on the store: equal file names must not replace each other
+        mkdir -p "$CMDIR/a" "$CMDIR/b"; cp "$CMT_PAGE" "$CMDIR/a/report.html"; cp "$CMT_PAGE" "$CMDIR/b/report.html"
+        l1="$("${CMT_ENV[@]}" "$SCRIPT" share --update "$CMDIR/a/report.html" 2>/dev/null)"
+        l2="$("${CMT_ENV[@]}" "$SCRIPT" share --update "$CMDIR/b/report.html" 2>/dev/null)"
+        [ -n "$l1" ] && [ -n "$l2" ] && [ "$l1" != "$l2" ] && ok || bad "two report.html share one link ($l1 / $l2)"
+        l3="$("${CMT_ENV[@]}" "$SCRIPT" share --update --fresh "$CMDIR/a/report.html" 2>/dev/null)"
+        [ -n "$l3" ] && [ "$l3" != "$l1" ] && ok || bad "--update --fresh must make a new link"
+        for pair in "Übersicht v1.2.html=uebersicht-v1-2" "2026.html=page-2026" "_A very long file name for a page.html=a-very-long-file-name"; do
+            cp "$CMT_PAGE" "$CMDIR/a/${pair%%=*}"
+            l1="$("${CMT_ENV[@]}" "$SCRIPT" share --update "$CMDIR/a/${pair%%=*}" 2>/dev/null)"
+            printf '%s' "$l1" | grep -qE "/d/${pair#*=}-[0-9a-f]{8}/" && ok || bad "link name for '${pair%%=*}': $l1"
+        done
+        # a broken page stays here, unless forced
+        printf '<!doctype html><html><body>{{title}}<img src=local.png></body></html>' > "$CMDIR/broken.html"
+        check "share a broken page → exit 1" 1 "${CMT_ENV[@]}" "$SCRIPT" share --update "$CMDIR/broken.html"
+        grep -q 'not uploaded' "$OUT" && ! grep -q 'http://127' "$OUT" && ok || bad "broken page: must say so and print no link"
+        check "share --force a broken page → exit 0" 0 "${CMT_ENV[@]}" "$SCRIPT" share --update --force "$CMDIR/broken.html"
         # flag hygiene
         check "share --comments without --update → exit 2" 2 "${CMT_ENV[@]}" "$SCRIPT" share --comments "$CMT_PAGE"
         check "share --no-comments without --update → exit 2" 2 "${CMT_ENV[@]}" "$SCRIPT" share --no-comments "$CMT_PAGE"

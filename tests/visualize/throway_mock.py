@@ -15,7 +15,8 @@ State lives in <state_dir> and is seeded by the test, never by this file:
 
 Routes (throway contract, 1.66.0 comments module):
     GET    <prefix>/api                       {"max_file_bytes": 5000000}
-    POST   <prefix>/?name=<n>&share=<slug>    create-or-get dir → JSON with "url"
+    POST   <prefix>/?name=<n>&share=<slug>    create-or-get dir → JSON with files[].url, expiry, comment state
+    POST   <prefix>/d/<key>?comments=0|1      switch the comments of a dir
     PUT    <prefix>/d/<key>/<file>            replace → 200 JSON
     GET    <prefix>/d/<key>/<file>            the uploaded page (text/html) — browser tests
     GET    <prefix>/d/<key>/comments          list + strong ETag
@@ -255,18 +256,30 @@ class Handler(BaseHTTPRequestHandler):
             })
             self.save(key, cs)
             return self.send_json(201, self.listing(key))
+        m = re.search(r"/d/([^/]+)$", parts.path)
+        if m and "comments" in q:   # the switch on an existing dir
+            if not self.exists(m.group(1)):
+                return self.err(404, "not found")
+            off = STATE / f"{m.group(1)}.comments_off"
+            off.touch() if q["comments"] == ["0"] else off.unlink(missing_ok=True)
+            return self.send_json(200, {"id": m.group(1), "comments_enabled": not off.exists()})
         if "share" in q and "name" in q:
             key = q["share"][0]
             if not re.fullmatch(r"[a-z0-9-]{5,32}", key):
-                return self.err(400, "invalid dir name")
+                return self.err(400, "invalid dir name", "5-32 chars")
             d = STATE / "files" / key
             first = not d.exists()
+            if first and q.get("comments") == ["0"]:   # flags only count on creation
+                (STATE / f"{key}.comments_off").touch()
             d.mkdir(parents=True, exist_ok=True)
             (d / q["name"][0]).write_bytes(raw)
             payload = {
                 "id": key, "url": self.dir_url(key), "dir": True, "editable": False,
                 "writable": True,
-                "files": [{"name": p.name, "size": p.stat().st_size} for p in sorted(d.iterdir())],
+                "files": [{"name": p.name, "url": f"{self.dir_url(key)}/{p.name}", "size": p.stat().st_size}
+                          for p in sorted(d.iterdir())],
+                "persistence": {"type": "dir", "expires_at": "2031-02-03T04:05:06Z"},
+                "comments_enabled": not (STATE / f"{key}.comments_off").exists(),
             }
             return self.send_json(201 if first else 200, payload)
         return self.err(404, "not found", "POST /?name=<n>&share=<slug> or /d/<key>/comments")

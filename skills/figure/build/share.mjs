@@ -3,7 +3,7 @@
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
-import { basename, dirname, join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { esc } from './compose.mjs';
 
@@ -67,12 +67,12 @@ export function share(figures, specPaths) {
   const slug = shareSlug(figures[0].name, specPaths);
   const page = join(dirname(figures[0].images[0]), `${slug}.html`);
   writeFileSync(page, sharePage(figures));
-  const run = spawnSync(VISUALIZE, ['share', '--update', '--comments', page], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
-  const url = run.stdout?.trim();
+  const run = spawnSync(VISUALIZE, ['share', '--update', '--name', slug, page], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+  const url = run.stdout?.trim();   // the page's link
   // A link together with a non-zero exit means: uploaded, but the page lint has remarks.
   if (run.error || run.status !== 0) process.stderr.write(run.error ? `${run.error.message}\n` : run.stderr);
   if (!url) { process.stderr.write('✗ share failed — nothing was uploaded\n'); return false; }
   console.log(`comments: visualize comments ${page}`);
-  console.log(`${url}/${basename(page)}`);
+  console.log(url);
   return true;
 }

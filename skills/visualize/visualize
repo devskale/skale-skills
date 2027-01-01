@@ -87,6 +87,41 @@ _cmt_call() {
     fi
     return 0
 }
+# _store <METHOD> <url> <file|""> → answer in STORE_BODY. On an error the store's own words
+# go to stderr (bad name, too large, write-protected, rate limit …): its rules are not copied here.
+STORE_BODY=""
+_store() {
+    local out code tmp
+    out="$(curl -sS -m 120 -X "$1" -H 'Accept: application/json' ${s_auth[@]+"${s_auth[@]}"} ${3:+--data-binary @"$3"} -w '\n%{http_code}' "$2")" \
+        || { echo "visualize: store not reachable: $2" >&2; return 1; }
+    code="${out##*$'\n'}"; STORE_BODY="${out%$'\n'*}"
+    case "$code" in 2??) return 0 ;; esac
+    tmp="$(mktemp)" || return 1
+    printf '%s' "$STORE_BODY" > "$tmp"
+    echo "visualize: the store refused (HTTP $code) — $(_cmt_err "$tmp")" >&2
+    rm -f "$tmp"
+    return 1
+}
+# _answer <json> page <file>|expires|comments — one fact from the store's answer, empty if it has none
+_answer() {
+    python3 -c 'import json, sys
+try: d = json.loads(sys.argv[1])
+except ValueError: sys.exit(0)
+k = sys.argv[2]
+if k == "page":
+    urls = [f.get("url") for f in d.get("files") or [] if f.get("name") == sys.argv[3]]
+    print((urls and urls[0]) or (d["url"] + "/" + sys.argv[3] if d.get("url") else ""))
+elif k == "expires":
+    print((d.get("persistence") or {}).get("expires_at") or d.get("expires_at") or "")
+elif k == "comments":
+    print({True: "1", False: "0"}.get(d.get("comments_enabled"), ""))' "$@"
+}
+_expiry() {  # <json> → ", expires <date>", empty when the store names none
+    local at
+    command -v python3 >/dev/null 2>&1 || return 0
+    at="$(_answer "$1" expires)"
+    if [ -n "$at" ]; then printf ', expires %s' "$at"; fi
+}
 _cmt_err() {  # <body-file> → Fehlerzeile aus dem throway-Body (error + hint); leer ohne JSON
     python3 -c 'import sys,json
 try:
@@ -128,6 +163,38 @@ _slop_check() {
     python3 "$SKILL_DIR/scripts/lib/slop_client.py" lint "$1" --human
 }
 
+# _preflight <file> <force> — a broken page must not go out. Only the two gates that prove
+# breakage block (missing files and placeholders, JS syntax); the taste and chart gates do not.
+_preflight() {
+    local out rc=0
+    case "$1" in *.html|*.htm|*.HTML|*.HTM) ;; *) return 0 ;; esac
+    out="$("$SELF" validate "$1" 2>&1)" || { rc=1; printf '%s\n' "$out" >&2; }
+    out="$("$SELF" jscheck "$1" 2>&1)" || { rc=1; printf '%s\n' "$out" >&2; }
+    [ "$rc" -eq 0 ] && return 0
+    if [ -n "$2" ]; then echo "visualize share: uploading anyway (--force)" >&2; return 0; fi
+    echo "visualize share: not uploaded — fix the page, or upload it as it is with --force" >&2
+    return 1
+}
+
+# _new_slug <file> — readable name plus 8 random hex digits, e.g.
+# "Übersicht v1.2.html" → uebersicht-v1-2-3fa9c01b
+_new_slug() {
+    local base rand
+    base="$(basename "$1")"; base="${base%.[hH][tT][mM][lL]}"; base="${base%.[hH][tT][mM]}"
+    if command -v python3 >/dev/null 2>&1; then
+        base="$(python3 -c 'import sys, unicodedata as u
+s = u.normalize("NFC", sys.argv[1]).lower()
+for a, b in (("ä", "ae"), ("ö", "oe"), ("ü", "ue"), ("ß", "ss")): s = s.replace(a, b)
+print(u.normalize("NFKD", s).encode("ascii", "ignore").decode())' "$base")" || return 1
+    fi
+    base="$(printf '%s' "$base" | LC_ALL=C tr '[:upper:]' '[:lower:]' | LC_ALL=C tr -cs 'a-z0-9' '-')"
+    base="${base:0:23}"; base="${base#-}"; base="${base%-}"
+    case "$base" in *[a-z]*) ;; *) base="page${base:+-$base}" ;; esac
+    rand="$(od -An -N4 -tx1 /dev/urandom | tr -d ' \n')"
+    [ "${#rand}" -eq 8 ] || return 1
+    printf '%s-%s' "$base" "$rand"
+}
+
 # ── Auto-update check (non-blocking, 1h backoff on failure) ──
 skale_launcher_autoupdate "$@"
 
@@ -137,11 +204,11 @@ visualize — render a set of things as ONE self-contained HTML document.
 
 Usage:
   visualize open [--shared] <file.html>  # open local HTML, or (--shared) its pinned throway page URL
-  visualize share <file.html>     # upload to the throwaway store, print the URL, slop-lint (findings → exit 1)
-  visualize share --update <file> # share under a stable name (create-or-get) — same URL on repeat
-  visualize share --update --comments <file>  # same, + the comment layer: viewers pin comments to blocks
-  visualize share --update <file>             # rebuild step of the loop: the layer is sticky (see --no-comments)
-  visualize share --update --no-comments <file> # share WITHOUT the layer and drop the sticky flag
+  visualize share <file.html>     # upload, print the URL (short-lived), slop-lint (findings → exit 1)
+  visualize share --update <file> # lasting link, the same on repeat
+        --comments | --no-comments #  switch the store's comments on or off (remembered; default: the store's)
+        --name <slug>             #   choose the link name; a taken name is overwritten
+        --force                   #   upload although validate or jscheck failed
   visualize comments <file>      # comments on a shared page: open ones as TSV + text (exit 1 = none open)
   visualize comments --all <file># open + done · --json = the server's JSON, raw
   visualize comments --resolve <file> <id>…   # ack handled comments (→ done), then rebuild + share --update
@@ -221,18 +288,18 @@ case "$cmd" in
         # Edit-Loop: der zweite share derselben Datei = PUT in place (pin
         # ledger, realpath → url). --fresh erzwingt einen neuen Upload,
         # --update eine stabile /d/<slug>-URL (create-or-get), --dir ein
-        # ganzes Verzeichnis. --comments (nur bei --update) injiziert das
-        # Kommentar-Layer in die hochgeladene Kopie — sticky: ein spaeteres
-        # nacktes `share --update` (der Umbau-Schritt des Loops) haelt es,
-        # --no-comments nimmt es raus. Slop-Gate läuft in allen Pfaden nach dem
+        # ganzes Verzeichnis. --comments/--no-comments (nur bei --update) schalten
+        # die Kommentare des Stores — der Wunsch steht im Ledger und gilt weiter. Slop-Gate läuft in allen Pfaden nach dem
         # Upload (URL zuerst, Befund danach; exit 0/1/3 durchgereicht).
         # Flags ueberall im Aufruf erlaubt; was bleibt, ist der Modus.
         # Bash 3.2: "${arr[@]}" auf einem leeren Feld ist unter set -u ein
         # Fehler → ${arr[@]+"${arr[@]}"}.
-        fresh=""; cmts=""; nocmts=""; sticky=""; sargs=()
+        fresh=""; cmts=""; nocmts=""; sticky=""; force=""; want=""; sargs=()
         while [ $# -gt 0 ]; do
             case "$1" in
                 --fresh) fresh=1 ;;
+                --force) force=1 ;;
+                --name) want="${2:-}"; [ -n "$want" ] || { echo "visualize share: --name needs a value" >&2; exit 2; }; shift ;;
                 --comments) cmts=1 ;;
                 --no-comments) nocmts=1 ;;
                 *) sargs+=("$1") ;;
@@ -248,6 +315,13 @@ case "$cmd" in
         if [ -n "$cmts" ] && [ -n "$nocmts" ]; then
             echo "visualize share: --comments and --no-comments exclude each other" >&2
             exit 2
+        fi
+        if [ -n "$want" ]; then
+            if [ "${1:-}" != "--update" ]; then
+                echo "visualize share: --name belongs to 'share --update <file>'" >&2; exit 2
+            fi
+            # which names are allowed is the store's call; only keep the URL intact here
+            case "$want" in *[!A-Za-z0-9_-]*) echo "visualize share: --name: letters, digits and - only" >&2; exit 2 ;; esac
         fi
         # Write-token auth header (optional; NEVER sent in query string)
         s_auth=()
@@ -319,75 +393,65 @@ case "$cmd" in
             [ "$failed" -eq 0 ] || echo "visualize: $failed file(s) failed to upload — dir is incomplete" >&2
             [ -n "${rdp:-}" ] && _pin_set "$rdp" "$dirurl"
             echo "$dirurl"
-            echo "visualize: shared dir '$d' -> $dirurl  ($n files, expires ~4h after last add)" >&2
+            echo "visualize: shared dir '$d' -> $dirurl  ($n files$(_store GET "$dirurl" "" && _expiry "$STORE_BODY"))" >&2
             if [ "$slop_bad" -gt 0 ]; then exit 1; fi
             exit 0
         fi
         # --update: share under a STABLE name, then edit in place. Uses throway's own
         # &share=<slug> (create-or-get, sliding lifetime) + PUT to replace the file, so the
-        # URL never changes and the edit history grows. Slug = base name sanitised to
-        # [a-z0-9-], 5-32 chars, >=1 letter.
+        # URL never changes and the edit history grows. Names are global on the store and
+        # sharing a taken one replaces that page, so a new link gets a random end
+        # (_new_slug); after that the pin ledger knows the page.
         if [ "${1:-}" = "--update" ]; then
             f="${2:-}"; [ -n "$f" ] && [ -f "$f" ] || { echo "visualize share --update: expected a file" >&2; exit 2; }
-            base="$(basename "$f")"; base="${base%%.*}"
-            slug="$(printf '%s' "$base" | tr '[:upper:]' '[:lower:]' | tr -c 'a-z0-9' '-' | sed 's/^-\+//; s/-\+$//')"
-            [ -n "$slug" ] || slug="page"
-            while [ "${#slug}" -lt 5 ]; do slug="$slug-p"; done
-            slug="${slug:0:32}"
-            # sticky: eine Seite, die schon mit --comments geteilt wurde, bleibt
-            # kommentierbar — es sei denn, --no-comments hebt das auf.
-            if [ -z "$cmts$nocmts" ]; then
-                case "$(_pin_flags "$rp")" in *comments*) cmts=1; sticky=1 ;; esac
+            _preflight "$f" "$force" || exit 1
+            slug=""; page=""
+            pinned="$(_pin_get "$rp")"
+            case "$pinned" in
+                "$THROWAWAY"/d/*/*) page="${pinned##*/}"; slug="${pinned%/*}"; slug="${slug##*/}" ;;
+            esac
+            if [ -n "$want" ] && [ "$want" != "$slug" ]; then slug="$want"; page="$slug.html"
+            elif [ -z "$slug" ] || [ -n "$fresh" ]; then
+                slug="$(_new_slug "$f")" || { echo "visualize share --update: could not make a link name" >&2; exit 1; }
+                page="$slug.html"
             fi
-            # --comments: das Kommentar-Layer ist genau EIN Tag auf den Klienten des
-            # Stores (assets/comments.js) — der landet in einer KOPIE, die lokale
-            # Datei bleibt die saubere Quelle (validate/gate pruefen die Quelle,
-            # nicht den injizierten Upload).
-            # Idempotent: ein zweiter --update --comments stapelt nichts.
-            up="$f"; updir=""
-            if [ -n "$cmts" ]; then
-                if ! command -v python3 >/dev/null 2>&1; then
-                    echo "visualize share --update --comments: python3 is required to inject the comment layer" >&2
-                    exit 2
-                fi
-                updir="$(mktemp -d)" || { echo "visualize share --update --comments: mktemp failed" >&2; exit 1; }
-                up="$updir/page.html"
-                python3 "$SKILL_DIR/scripts/inject_comments.py" "$f" "$up" \
-                    || { rm -f "$up"; rmdir "$updir"; echo "visualize share --update --comments: injection failed" >&2; exit 1; }
-            fi
-            # First call: &share= creates the named dir + file (idempotent).
+            # Comments are the store's: its default, its client, its switch. We only pass on
+            # a wish, remember it with the pin, and report the state the store answers with.
+            flag="$(_pin_flags "$rp")"
+            if [ -n "$cmts" ]; then flag=comments; elif [ -n "$nocmts" ]; then flag=nocomments; fi
+            case "$flag" in comments) wish=1 ;; nocomments) wish=0 ;; *) wish="" ;; esac
             maxb="$(throway_max_bytes)"
             [ -n "$maxb" ] || echo "visualize: (couldn't read throway contract; proceeding)" >&2
             if _too_big "$f" "$maxb"; then
                 echo "visualize share --update: $f is over the store's max_file_bytes ($maxb) — shrink the page (e.g. drop inline data)" >&2
                 exit 1
             fi
-            resp="$(curl -sf -X POST ${s_auth[@]+"${s_auth[@]}"} "$THROWAWAY/?name=$slug.html&share=$slug" --data-binary @"$up")" \
-                || { echo "visualize share --update: upload failed" >&2; exit 1; }
-            dirurl="$(printf '%s' "$resp" | python3 -c 'import sys,json; print(json.load(sys.stdin)["url"])' 2>/dev/null)"
-            [ -n "${dirurl:-}" ] || dirurl="$THROWAWAY/d/$slug"
-            # Flags: --comments setzt das Sticky-Flag, --no-comments loescht es,
-            # ein nacktes --update laesst es stehen (kein 3. Argument).
-            if [ -n "$cmts" ]; then _pin_set "$rp" "$dirurl/$slug.html" comments
-            elif [ -n "$nocmts" ]; then _pin_set "$rp" "$dirurl/$slug.html" ""
-            else _pin_set "$rp" "$dirurl/$slug.html"; fi
-            # PUT replaces the file in place (edit, not re-upload) — history grows, URL stable.
-            curl -sf -X PUT ${s_auth[@]+"${s_auth[@]}"} "$THROWAWAY/d/$slug/$slug.html" --data-binary @"$up" >/dev/null 2>&1 \
-                || { echo "visualize share --update: edit failed" >&2; exit 1; }
-            echo "$dirurl"
-            if [ -n "$sticky" ]; then cnote="; comments on (sticky — drop with --no-comments)"
-            elif [ -n "$cmts" ]; then cnote="; comments on"
-            elif [ -n "$nocmts" ]; then cnote="; comments off"
-            else cnote=""; fi
-            echo "visualize: shared (update) $f -> $dirurl  (page: $dirurl/$slug.html; stable URL$cnote)" >&2
-            # Slop-Gate auf dem, was der Viewer bekommt (bei --comments: die Kopie).
-            _slop_check "$up"
-            rc=$?; [ -n "$updir" ] && rm -rf "$updir"
+            # &share= creates the named dir + file (idempotent); PUT then replaces the file
+            # in place, so the history grows and the URL stays.
+            _store POST "$THROWAWAY/?name=$(urlencode "$page")&share=$slug${wish:+&comments=$wish}" "$f" || exit 1
+            resp="$STORE_BODY"
+            url="$(_answer "$resp" page "$page")"
+            [ -n "$url" ] || { echo "visualize share --update: no page URL in the store's answer: $resp" >&2; exit 1; }
+            _store PUT "$url" "$f" || exit 1
+            _pin_set "$rp" "$url" "$flag"
+            state="$(_answer "$resp" comments)"
+            if [ -n "$wish" ] && [ "$state" != "$wish" ]; then
+                # flags only count when the dir is created — an existing one has a switch
+                _store POST "${url%/*}?comments=$wish" "" \
+                    || { echo "visualize share --update: the page is up ($url), but its comments could not be switched" >&2; exit 1; }
+                state="$wish"
+            fi
+            echo "$url"
+            case "$state" in 1) cnote="; comments on" ;; 0) cnote="; comments off" ;; *) cnote="" ;; esac
+            echo "visualize: shared (update) $f -> $url  (same link on repeat$(_expiry "$resp")$cnote)" >&2
+            _slop_check "$f"
+            rc=$?
             if [ $rc -ne 0 ]; then exit $rc; fi
             exit 0
         fi
         [ $# -eq 1 ] || { echo "visualize share: expected one file" >&2; exit 2; }
         f="$1"; [ -f "$f" ] || { echo "visualize share: not a file: $f" >&2; exit 2; }
+        _preflight "$f" "$force" || exit 1
         name="$(basename "$f")"
         enc="$(urlencode "$name")"
         # Read the /api contract first (per the service's own instructions) —
@@ -414,8 +478,8 @@ case "$cmd" in
                 echo "visualize: pin stale ($pinned) — re-uploading fresh" >&2
             fi
         fi
-        resp="$(curl -sf -X POST ${s_auth[@]+"${s_auth[@]}"} "$THROWAWAY/?name=$enc" --data-binary @"$f")" \
-            || { echo "visualize share: upload failed" >&2; exit 1; }
+        _store POST "$THROWAWAY/?name=$enc" "$f" || exit 1
+        resp="$STORE_BODY"
         # Extract the url field. Prefer python3 (json) for correctness.
         if command -v python3 >/dev/null 2>&1; then
             url="$(printf '%s' "$resp" | python3 -c 'import sys,json; print(json.load(sys.stdin)["url"])' 2>/dev/null)"
@@ -424,7 +488,7 @@ case "$cmd" in
         [ -n "${url:-}" ] || { echo "visualize share: could not parse URL from response: $resp" >&2; exit 1; }
         _pin_set "$rp" "$url"
         echo "$url"
-        echo "visualize: shared $name -> $url  (expires in ~4h; re-share updates in place, --fresh für neue URL)" >&2
+        echo "visualize: shared $name -> $url  (re-share updates in place, --fresh makes a new URL$(_expiry "$resp"))" >&2
         _slop_check "$f"
         rc=$?
         if [ "$rc" -ne 0 ]; then exit "$rc"; fi
@@ -633,88 +697,8 @@ PYEOF
         # img/iframe, CSS @import/url(), JS imports) must be inline or point at a
         # popular public CDN; plain <a href> is navigation and never counts.
         if command -v python3 >/dev/null 2>&1; then
-            python3 - "$f" <<'PYEOF'
-import sys, re
-path = sys.argv[1]
-src = open(path, encoding='utf-8', errors='replace').read()
-
-KNOWN_CDNS = ('cdn.tailwindcss.com', 'cdn.jsdelivr.net', 'unpkg.com',
-              'cdnjs.cloudflare.com', 'esm.sh', 'cdn.skypack.dev',
-              'fonts.googleapis.com', 'fonts.gstatic.com', 'cdn.plot.ly')
-
-bad = []
-
-def is_known(url):
-    m = re.match(r'https?://([^/]+)', url)
-    if not m:
-        return False
-    host = m.group(1).lower()
-    return any(host == c or host.endswith('.' + c) for c in KNOWN_CDNS)
-
-def check(kind, ref):
-    ref = ref.strip()
-    if not ref or ref.startswith(('#', 'data:', 'blob:')):
-        return
-    if ref.startswith(('http://', 'https://')):
-        if not is_known(ref):
-            bad.append(f'unknown external {kind}: {ref}')
-    else:
-        bad.append(f'local file reference in {kind} (breaks the single file): {ref}')
-
-# 1. Dependency attributes — a plain <a href> is navigation, not a dependency.
-for m in re.finditer(r'<(?:script|img|source|iframe|audio|video|embed|track)\b[^>]*?\ssrc="([^"]*)"', src):
-    check('src', m.group(1))
-for m in re.finditer(r'<link\b[^>]*?\shref="([^"]*)"', src):
-    check('link href', m.group(1))
-
-# 2. CSS @import and url() — <style> blocks and inline style attrs included.
-#    SVG fragment refs (url(#id)) and data: URIs pass.
-for m in re.finditer(r'@import\s+(?:url\(\s*)?["\']?([^)"\';\s]+)', src):
-    check('css @import', m.group(1))
-for m in re.finditer(r'url\(\s*["\']?([^"\')]+)["\']?\s*\)', src):
-    check('css url()', m.group(1))
-
-# 3. JS module imports from URLs (the mermaid-via-CDN pattern).
-#    Only real <script> content counts: an `import ... from './x'` shown as prose inside
-#    <code>/<pre> is *documentation of* an import, not a dependency the page loads.
-#    Scanning the whole file flagged such snippets and made `validate` reject valid pages.
-SCRIPTS = ' '.join(re.findall(r'<script\b[^>]*>(.*?)</script>', src, re.S | re.I))
-for m in re.finditer(r'\bimport\s*["\']([^"\']+)["\']', SCRIPTS):
-    check('js import', m.group(1))
-for m in re.finditer(r'\bimport\s+[^"\';]*?\bfrom\s*["\']([^"\']+)["\']', SCRIPTS):
-    check('js import', m.group(1))
-for m in re.finditer(r'\bimport\s*\(\s*["\']([^"\']+)["\']', SCRIPTS):
-    check('js import', m.group(1))
-
-# 4. Unfilled placeholders — a shipped page with {{title}} or {{source}} is the
-#    most embarrassing failure mode of this skill, and nothing else catches it
-#    (chartcheck strips {{...}} so templates lint clean — correct there, but
-#    that means the shipped case is unchecked). Templates under templates/ are
-#    the one place {{...}} is legitimate: they are the source of placeholders.
-in_templates = '/templates/' in path.replace('\\', '/')
-if not in_templates:
-    ph = re.findall(r'\{\{[^}]{1,80}\}\}', src)
-    if ph:
-        bad.append('unfilled template placeholder(s): ' + ', '.join(dict.fromkeys(ph[:5])))
-
-if bad:
-    print('visualize validate: NOT a single file — dependency references found:')
-    for line in dict.fromkeys(bad):
-        print('  - ' + line)
-    print('Popular CDNs are fine (' + ', '.join(KNOWN_CDNS[:5]) + ', ...).')
-    print('Everything else: inline it or use a popular CDN; local sibling files always fail.')
-    print('Placeholders: fill every {{...}} with real content before sharing (templates/ are exempt).')
-    sys.exit(1)
-else:
-    print(f'visualize validate: OK — one file ({len(src)} bytes; content inline, CDN deps allowed)')
-PYEOF
-            # Propagate the gate's verdict EXPLICITLY. The old form
-            # `[ $? -ne 0 ] && exit 1` returns status 1 on the success path
-            # too (the test itself fails) — for a year the jscheck chain
-            # that followed masked it back to 0. An `if` is the only form
-            # that is 0 on success and 1 on failure without a masking crutch.
-            vrc=$?
-            if [ "$vrc" -ne 0 ]; then exit 1; fi
+            python3 "$SKILL_DIR/scripts/validate.py" "$f"
+            exit $?
         else
             # python3-less fallback: basic grep for local + non-allowlisted deps
             KNOWNS='https?://(cdn\.tailwindcss\.com|cdn\.jsdelivr\.net|unpkg\.com|cdnjs\.cloudflare\.com|esm\.sh|cdn\.skypack\.dev|fonts\.googleapis\.com|fonts\.gstatic\.com|cdn\.plot\.ly)'
@@ -761,7 +745,12 @@ PYEOF
         for g in validate:$vrc slop:$src chartcheck:$crc jscheck:$jrc boxcheck:$brc; do
             gname="${g%%:*}"; grc="${g##*:}"
             if [ "$grc" -eq 0 ]; then
-                [ "$g_json" -eq 0 ] && echo "gate $gname: OK" >&2
+                if [ "$g_json" -eq 0 ]; then
+                    gnote=""
+                    # passed on the small offline rule set: say so, and why
+                    if [ "$gname" = slop ]; then gnote="$(sed -n 's/.*· \(offline.*\)/ — \1/p' "$tmpd/slop.out" | head -1)"; fi
+                    echo "gate $gname: OK$gnote" >&2
+                fi
             else
                 fails=$((fails+1))
                 if [ "$g_json" -eq 0 ]; then

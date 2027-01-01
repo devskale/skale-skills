@@ -12,7 +12,7 @@ a **page**. So the split is:
 |---|---|
 | bars imply a zero origin, a declared floor breaks it | does the total equal the sum of its parts |
 | a log scale the copy never mentions | duplicate rows, sentinel codes (0/888/999) |
-| text addressed to you ("TODO", "confirm", "inferred") | preliminary months, partial periods |
+| text addressed to you ("TODO", "verify this", "confirm with …") | preliminary months, partial periods |
 | a file name standing in for a publisher | per-capita normalization, weighting |
 | a legend *and* direct labels on the same marks | whether the takeaway survives a longer window |
 | 3D/perspective on 1D data | a one-period swing that reverses (method change) |
@@ -37,8 +37,8 @@ dots/points, where a non-zero origin is legitimate.
 A log axis changes the meaning of every distance on the page; it must be
 labelled. Fix: "log scale" in the axis label, and real-value ticks (1, 10, 100).
 
-**process-note** — chart text addressed to the user (`TODO`, `confirm`,
-`inferred`, `placeholder`) or a data file name (`sales_2022.csv`) standing in
+**process-note** — chart text addressed to the user (`TODO`, `verify this`,
+`confirm with …`) or a data file name (`sales_2022.csv`) standing in
 for a source. Fix: move the note into your reply; cite the publisher.
 
 **missing-source** — no `Source:`/`Data:` line. Name the **publisher and

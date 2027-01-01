@@ -1,11 +1,11 @@
 ---
 disable-model-invocation: true
 name: visualize
-description: "Explain or present with the smallest view that makes the point — inline code forms or one self-contained HTML page with a shareable URL. Use when the user wants to visualize, compare, explain, or turn data/code into a page, diagram, or report."
+description: "Explain or present with the smallest view that makes the point — inline code forms or one self-contained HTML page with a shareable URL. Use when the user wants to visualize, compare, explain, or turn data/code into a page, diagram, or report, or wants one shared as a link."
 license: MIT
 compatibility: "python3 for the full gate suite; curl for share"
 metadata:
-  version: "1.17.0"
+  version: "1.18.0"
 ---
 
 # visualize — one self-contained HTML for any set of things
@@ -29,19 +29,20 @@ matched-shape diff often answers better and smaller ([code-forms.md](references/
    inside it (tokens, type scale, card/legend/table patterns are already right — never
    blank CSS). Animated workflow diagrams are opt-in from
    `templates/workflow-animated.html` ([animation.md](references/animation.md) —
-   step-wave model; ends in the full static frame). Then set the output target, compose,
+   step-wave model; ends in the full static frame). "What breaks if…?" → `templates/impact-graph.html`
+   ([impact-graph.md](references/impact-graph.md)): fill in the parts, the page does the rest. Then set the output target, compose,
    and run `visualize gate [--json] <file>` — one command, all gates parallel (validate + slop +
    chartcheck + jscheck + boxcheck; exit 1 if any fails).
    ([output.md](references/output.md) · [modules.md](references/modules.md) ·
    [html-patterns.md](references/html-patterns.md))
-3. **Deliver** — default is `visualize share --update --comments <file>`: skale.dev/throway,
-   stable URL, commentable — unless the user or the content says otherwise (then `open` locally).
-   Open the **shared page URL** (`visualize open --shared <file>` or `<dir url>/<file>`), not the local file.
-   ([output.md](references/output.md) → Sharing, → Defaults)
-4. **Comment loop (on by default)** — viewers click anywhere (Enter sends) or drag a
-   frame; give the main blocks stable `data-cmt` ids, read back with
-   `visualize comments <file>`, rebuild, `share --update`, `comments --resolve`.
-   ([output.md](references/output.md) → Commentable pages)
+3. **Deliver** — run `visualize share --update <file>` and answer with the link it prints
+   (skale.dev/throway; run it again after changes → same link). "Share it" or "send me a link"
+   means exactly this: don't ask where to. Local only (`visualize open`) if the user says so;
+   ask first if the page shows something confidential. Limits, lifetimes and comments are the
+   store's: read `https://skale.dev/throway/api`, don't assume. ([output.md](references/output.md) → Sharing)
+4. **Comment loop** — viewers can comment on the shared page. Give the main blocks stable
+   `data-cmt` ids, read back with `visualize comments <file>`, rebuild, `share --update`,
+   `comments --resolve`. ([output.md](references/output.md) → Comments)
 
 ## Design principles
 
@@ -82,7 +83,7 @@ For a global `visualize` command, run this skill's `./install.sh` (Linux/macOS) 
 ## References
 
 - **Decide:** [routing.md](references/routing.md) (d2/figure vs. inline) · [code-forms.md](references/code-forms.md) (smallest view first)
-- **Examples:** [examples/pele-gallery.html](examples/pele-gallery.html) — six Mermaid types rendered by pele, house-themed (filled, real content)
+- **Examples:** [examples/pele-gallery.html](examples/pele-gallery.html) — six Mermaid types rendered by pele, house-themed (filled, real content) · [examples/impact-graph.html](examples/impact-graph.html) — click a part, see what breaks
 - **Design:** [structures.md](references/structures.md) (intents → stacks) · [patterns.md](references/patterns.md) (semantic patterns) · [modules.md](references/modules.md) (page modules) · [report.md](references/report.md) (report mode)
 - **Architektur:** [architecture-log.md](dev/architecture-log.md) — Review-Kandidaten, Entscheidungen, Verworfenes (dauerhafte Spur; Maintainer-Log in `dev/`)
 - **Polish:** [promptlib.md](references/promptlib.md) (design moves) · [inspirations.md](references/inspirations.md) (visual references) · [animation.md](references/animation.md) (step-wave workflows, opt-in)

@@ -129,3 +129,18 @@ verstreute Einzelbefehle.
 
 (Vorlage: Ausgangslage, Kandidaten-Tabelle mit Empfehlung+Status, Entscheidungen
 mit Begründung, Verworfenenes mit Grund.)
+
+## Comments: make or buy (moved from output.md, 2027-01)
+
+**Make or buy (2026-12).** Checked before building on: the battle-hardened open-source
+modules are text/image annotation frameworks — Hypothesis (BSD, text, own server + accounts),
+Annotator.js (MIT/GPL, text selections), Recogito/Annotorious (BSD, text/images). The one
+matching product, Annotate.js (MIT: pin, rectangle, hover-plus, text-quote re-anchoring), is
+young (first release 2026-06, ~77 stars, single author) and syncs only through its own
+review-server protocol or a send-only JSON POST — not through `{target, text, author, status}`.
+Hence a ~750-line own layer fitted to the contract; the proven *ideas* are adopted (W3C
+selectors, quote as fallback signal, graceful orphans). Revisit the buy option when Annotate.js
+grows a pluggable storage adapter or throway an anchor field.
+
+**2027-01:** the client has moved into throway for good; the store adds it to shared pages itself.
+`scripts/inject_comments.py` is gone, and store rules are read at runtime instead of copied here.
