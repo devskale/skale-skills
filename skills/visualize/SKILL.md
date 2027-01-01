@@ -5,7 +5,7 @@ description: "Explain or present with the smallest view that makes the point —
 license: MIT
 compatibility: "python3 for the full gate suite; curl for share"
 metadata:
-  version: "1.18.0"
+  version: "1.19.0"
 ---
 
 # visualize — one self-contained HTML for any set of things
@@ -23,16 +23,19 @@ matched-shape diff often answers better and smaller ([code-forms.md](references/
 1. **Understand** — does this need a page? If so, is it a *report* or a *visualize*? Then
    name the semantic pattern, then the structure. ([report.md](references/report.md) ·
    [patterns.md](references/patterns.md) · [structures.md](references/structures.md))
-2. **Build** — start from the skin: copy `templates/skin.html`, pick a flavor via
+2. **Build** — first choice: describe the page as JSON and run `visualize build <page.json>`. The views
+   (`flow`, `impact` "what breaks if…?", `mindmap`, `orgchart`, `mermaid`, `html`) bring layout, phone version and
+   interaction; `visualize views <name>` prints a data format ([views.md](references/views.md)).
+   By hand only if no view fits — start from the skin: copy `templates/skin.html`, pick a flavor via
    `<body data-skin="paper|swiss|terminal|blueprint">` (paper = Editorial-Default,
    swiss = Stats/Vergleiche, terminal = Infra/CLI, blueprint = Architektur) and build
    inside it (tokens, type scale, card/legend/table patterns are already right — never
    blank CSS). Animated workflow diagrams are opt-in from
    `templates/workflow-animated.html` ([animation.md](references/animation.md) —
-   step-wave model; ends in the full static frame). "What breaks if…?" → `templates/impact-graph.html`
-   ([impact-graph.md](references/impact-graph.md)): fill in the parts, the page does the rest. Then set the output target, compose,
+   step-wave model; ends in the full static frame). Then set the output target, compose,
    and run `visualize gate [--json] <file>` — one command, all gates parallel (validate + slop +
-   chartcheck + jscheck + boxcheck; exit 1 if any fails).
+   chartcheck + jscheck + boxcheck; exit 1 if any fails). Then `visualize look <file>` and **open its
+   pictures**: no gate sees what a reader sees.
    ([output.md](references/output.md) · [modules.md](references/modules.md) ·
    [html-patterns.md](references/html-patterns.md))
 3. **Deliver** — run `visualize share --update <file>` and answer with the link it prints
@@ -83,7 +86,7 @@ For a global `visualize` command, run this skill's `./install.sh` (Linux/macOS) 
 ## References
 
 - **Decide:** [routing.md](references/routing.md) (d2/figure vs. inline) · [code-forms.md](references/code-forms.md) (smallest view first)
-- **Examples:** [examples/pele-gallery.html](examples/pele-gallery.html) — six Mermaid types rendered by pele, house-themed (filled, real content) · [examples/impact-graph.html](examples/impact-graph.html) — click a part, see what breaks
+- **Examples:** [examples/pele-gallery.html](examples/pele-gallery.html) — six Mermaid types rendered by pele, house-themed (filled, real content) · page descriptions: [flow](examples/flow.json), [impact](examples/impact.json), [organigram](examples/orgchart.json), [mermaid](examples/mermaid.json)
 - **Design:** [structures.md](references/structures.md) (intents → stacks) · [patterns.md](references/patterns.md) (semantic patterns) · [modules.md](references/modules.md) (page modules) · [report.md](references/report.md) (report mode)
 - **Architektur:** [architecture-log.md](dev/architecture-log.md) — Review-Kandidaten, Entscheidungen, Verworfenes (dauerhafte Spur; Maintainer-Log in `dev/`)
 - **Polish:** [promptlib.md](references/promptlib.md) (design moves) · [inspirations.md](references/inspirations.md) (visual references) · [animation.md](references/animation.md) (step-wave workflows, opt-in)

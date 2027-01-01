@@ -1,0 +1,29 @@
+/* The shared look of every built page. Views use these tokens and classes and bring only what is theirs. */
+:root{ color-scheme:light; --paper:#f5f6f8; --panel:#fff; --soft:#edf0f4; --ink:#1a1a1a; --muted:#5b6472; --line:#dfe3ea; --detail:#414955; --edge:#98a2b1;
+  --blue:#2563eb; --blue-bg:#e6eeff; --teal:#0f8a7e; --teal-bg:#dcf5f0; --orange:#d9570b; --orange-bg:#ffeadb; --pink:#cf2a6f; --pink-bg:#ffe5ef;
+  --green:#218739; --green-bg:#e0f6e3; --gray:#6a7382; --gray-bg:#edf0f4; --bad:#c42b1c; --bad-bg:#ffe1dc; --warn:#8f5200; --warn-bg:#ffedc2 }
+/* @dark: the build puts these tokens in for "theme": "dark" or "auto" */
+.dark-tokens{ color-scheme:dark; --paper:#0f1216; --panel:#171b21; --soft:#262c35; --ink:#f0f2f5; --muted:#9aa4b2; --line:#2f3641; --detail:#c3cad4; --edge:#717c8c;
+  --blue:#7aa7ff; --blue-bg:#1b2a4a; --teal:#4fd1c0; --teal-bg:#123a37; --orange:#ff9d5c; --orange-bg:#47290f; --pink:#ff86b3; --pink-bg:#4a1a30;
+  --green:#6fd585; --green-bg:#173a20; --gray:#97a1af; --gray-bg:#262c35; --bad:#ff8674; --bad-bg:#57231c; --warn:#f7c35f; --warn-bg:#4a3817 }
+/* @end */
+*{ box-sizing:border-box }
+html{ -webkit-text-size-adjust:100%; --font:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif }
+body{ margin:0; background:var(--paper); color:var(--ink); font:17px/1.5 var(--font) }
+main{ max-width:1240px; margin:0 auto; padding:56px 28px 64px }
+h1{ font-size:clamp(32px,5vw,52px); line-height:1.05; letter-spacing:-.03em; font-weight:700; margin:0 0 12px; text-wrap:balance }
+.lead{ margin:0; color:var(--muted); font-size:19px; max-width:60ch; text-wrap:pretty }
+#blocks{ display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:44px 28px; margin-top:44px }
+.block{ grid-column:1/-1; min-width:0; display:flex; flex-direction:column } .block.half{ grid-column:span 1 } .half>.panel{ flex:1 } .head{ display:flex; justify-content:space-between; align-items:end; gap:20px; margin-bottom:16px } .head:empty{ display:none }
+h2{ font-size:24px; letter-spacing:-.015em; line-height:1.2; font-weight:650; margin:0 } h3{ font-size:21px; letter-spacing:-.01em; line-height:1.25; font-weight:650; margin:0 0 10px }
+.head p{ margin:4px 0 0; color:var(--muted); max-width:64ch }
+button{ font:inherit; font-size:15px; font-weight:550; color:var(--ink); background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:8px 16px; min-height:40px; cursor:pointer; white-space:nowrap }
+button:hover{ border-color:var(--muted) } :focus-visible{ outline:3px solid var(--blue); outline-offset:2px }
+.panel{ background:var(--panel); border-radius:20px; padding:32px; box-shadow:0 1px 2px rgba(20,25,40,.05),0 12px 32px -12px rgba(20,25,40,.1) }
+.blue{ --c:var(--blue); --bg:var(--blue-bg) } .teal{ --c:var(--teal); --bg:var(--teal-bg) } .orange{ --c:var(--orange); --bg:var(--orange-bg) }
+.pink{ --c:var(--pink); --bg:var(--pink-bg) } .green{ --c:var(--green); --bg:var(--green-bg) } .gray{ --c:var(--gray); --bg:var(--gray-bg) }
+footer{ margin-top:44px; color:var(--muted); font-size:14.5px; max-width:80ch } a{ color:inherit }
+@media (max-width:1000px){ #blocks .block{ grid-column:1/-1 } }
+@media (max-width:700px){ main{ padding:32px 16px 48px } #blocks{ margin-top:36px; gap:36px } .panel{ padding:22px 16px; border-radius:16px } .head{ align-items:start } }
+@media (prefers-reduced-motion:reduce){ *{ transition:none !important; animation:none !important } }
+@media print{ body{ background:#fff } .panel{ box-shadow:none; border:1px solid var(--line) } button{ display:none } }

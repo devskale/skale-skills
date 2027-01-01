@@ -1,0 +1,6 @@
+/* mermaid: pele reads its colours from these properties */
+.v-mermaid .panel{ overflow-x:auto; display:flex; align-items:center; justify-content:safe center;
+  --pele-bg:var(--panel); --pele-fg:var(--ink); --pele-muted:var(--muted); --pele-line:var(--blue); --pele-surface:var(--blue-bg); --pele-surface-alt:var(--soft); --pele-border:color-mix(in srgb,var(--blue) 30%,var(--panel));
+  --pele-accent:var(--blue); --pele-radius:10px; --pele-font:var(--font); --pele-series-1:var(--blue); --pele-series-2:var(--teal); --pele-series-3:var(--orange); --pele-series-4:var(--pink); --pele-series-5:var(--green); --pele-series-6:var(--gray) }
+.v-mermaid .panel svg{ flex:none; max-width:none !important }
+@media (min-width:1001px){ .v-mermaid .panel svg{ flex:0 1 auto; max-width:100% !important; height:auto } }

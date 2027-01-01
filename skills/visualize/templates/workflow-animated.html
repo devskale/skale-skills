@@ -28,11 +28,11 @@
 -->
 <style>
   :root, body[data-skin="blueprint"]{
-    --paper:#f1f3f2; --card:#fbfcfc; --soft:#e6eae8;
-    --ink:#1e2b28;   --muted:#5f7370; --line:#c9d4d0;
+    --paper:#f5f6f8; --card:#fff; --soft:#edf0f4;
+    --ink:#1a1a1a;   --muted:#5b6472; --line:#dfe3ea;
     --cat-1:#0e7490; --cat-2:#155e75; --cat-3:#b45309;
     --ok:#1a7f4b; --warn:#b45309; --bad:#c0262d;
-    --radius:2px;  --shadow:none;
+    --radius:12px;  --shadow:none;
     /* ── animation tokens (step-wave engine) ─────────────────────── */
     --ease-out: cubic-bezier(0.23, 1, 0.32, 1);   /* entrances */
     --ease-flow: cubic-bezier(0.65, 0, 0.35, 1);  /* line draw */
@@ -69,6 +69,7 @@
   figure{ margin:14px 0 0 }
   figcaption{ font-size:12.5px; color:var(--muted); margin-top:10px }
   svg{ width:100%; height:auto; display:block }
+  @media (max-width:700px){ figure{ overflow-x:auto } figure svg{ min-width:860px } }
 
   .controls{ display:flex; align-items:center; gap:14px; margin-top:16px }
   .btn{
@@ -82,8 +83,8 @@
   .btn:active{ transform:scale(.97) }
 
   /* ── svg block-diagram vocabulary (blueprint) ──────────────────── */
-  .blk{ fill:var(--card); stroke:#b7c6c0; stroke-width:1.2; stroke-dasharray:5 3 }
-  .blk-solid{ fill:var(--card); stroke:#b7c6c0; stroke-width:1.2 }
+  .blk{ fill:var(--card); stroke:#c9d2de; stroke-width:1.3; rx:10px }
+  .blk-solid{ fill:var(--card); stroke:#98a2b1; stroke-width:1.3; rx:10px }
   .lab{ font-family:ui-monospace, Menlo, monospace; font-size:12px; font-weight:700;
         letter-spacing:.06em }
   .sm{ font-family:ui-monospace, Menlo, monospace; font-size:10.5px; fill:var(--muted) }

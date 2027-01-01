@@ -10,8 +10,8 @@ Copy the base, stack the modules that fit, fill the placeholders. Instantiating 
 ```html
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport"
 content="width=device-width, initial-scale=1"><title>{{TITLE}}</title><style>
-:root{--ink:#1a1a1a;--paper:#fafaf9;--paper-2:#f4f4f5;--muted:#6b7280;--soft:#a1a1aa;--line:#e5e5e5;
-      --accent:#10b981;--cat-1:#5e7a9b;--cat-2:#7c8f6f;--cat-3:#b8915a;
+:root{--ink:#1a1a1a;--paper:#f5f6f8;--paper-2:#edf0f4;--muted:#5b6472;--soft:#98a2b1;--line:#dfe3ea;
+      --accent:#0f8a7e;--cat-1:#5e7a9b;--cat-2:#7c8f6f;--cat-3:#b8915a;
       --ok:#15803d;--warn:#b45309;--bad:#b91c1c}
 *{box-sizing:border-box}
 body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;

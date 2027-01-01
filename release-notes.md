@@ -34,6 +34,17 @@
   ein zweiter Versuch; nach drei abgelehnten Videos hintereinander stoppt der Lauf, der nächste macht dort weiter.
 - `INDEX.md` zeigt immer die ganze Liste, auch mit `--limit`; offene Videos stehen als `open` drin.
 
+### visualize 1.19.0 — neue Optik, Baukasten, und ein Blick auf die fertige Seite
+- Neu: `visualize build seite.json` macht aus einer kurzen Beschreibung die fertige Seite. Ansichten: `flow` (Abläufe,
+  animiert), `impact` („Was fällt aus, wenn …?“), `mindmap`, `orgchart` (Organigramm
+  mit Stabsstellen, offenen Stellen und einklappbaren Teams), `mermaid` und `html`, auch gemischt auf einer Seite.
+  `visualize views` zeigt sie mit Datenformat. Eine neue Ansicht ist ein neuer Ordner in `views/`.
+- Neu: `visualize look` öffnet die Seite unsichtbar in Chrome, am Rechner und in Handygröße, drückt die Knöpfe, meldet
+  Fehler, abgeschnittene oder überlappende Texte und seitliches Scrollen und speichert Bilder.
+- Neue Optik: größere Schrift, ruhige Farbflächen statt gestrichelter Kästen, hell, dunkel oder automatisch.
+  Diagramme aus `flow` stellen sich auf dem Handy senkrecht. Die Vorlagen nutzen dieselben Farben.
+- Die Vorlage `impact-graph.html` aus 1.18.0 ist jetzt die Ansicht `impact`.
+
 ### visualize 1.18.0 — sicher teilen, throway erklärt sich selbst
 - Gleichnamige Dateien überschrieben sich auf throway gegenseitig. Neue Links bekommen ein zufälliges Ende,
   geteilte Seiten behalten ihren Link. `--name` wählt den Namen selbst.

@@ -1,0 +1,33 @@
+{
+  "title": "How a page gets made",
+  "lead": "From a request to a link you can send. Every page passes its checks first, and sharing it again keeps the same link.",
+  "source": "Source: the visualize skill in [devskale/skale-skills](https://github.com/devskale/skale-skills), 1 January 2027.",
+  "blocks": [
+    {
+      "view": "flow",
+      "title": "From request to link",
+      "text": "The checks run at the same time. If one fails, the page goes back to be fixed.",
+      "kinds": {"you": ["pink", "You"], "make": ["blue", "Making the page"], "check": ["orange", "Checks"], "out": ["green", "Online"]},
+      "steps": {
+        "ask": ["you", "You ask", "for a page, a diagram or a report"],
+        "build": ["make", "Build", "one file, with everything inside"],
+        "code": ["check", "Code", "one file, no broken scripts"],
+        "style": ["check", "Style", "no clichés, honest charts"],
+        "fit": ["check", "Fit", "labels stay in their boxes"],
+        "share": ["out", "Share", "uploaded to throway"],
+        "link": ["out", "Your link", "open to comments"]
+      },
+      "lines": [
+        ["ask", "build"],
+        ["build", "code"],
+        ["build", "style"],
+        ["build", "fit"],
+        ["code", "share"],
+        ["style", "share"],
+        ["fit", "share"],
+        ["share", "link"],
+        ["link", "build", "change it, same link"]
+      ]
+    }
+  ]
+}

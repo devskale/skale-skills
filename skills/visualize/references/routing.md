@@ -30,8 +30,8 @@ the agent's skill list, so name them to the user; `figure share` also gives a li
   deliverable (committed `.svg`/`.png`/`.pdf`), not just one element in a throwaway page.
 - **→ `figure`** — hand-drawn presentation figures: sketchy Excalidraw-style explainers,
   polished figures for a slide / report / deck.
-- **→ impact graph** — the reader wants to *try* it: what breaks without this part, what slips with
-  this task? Many nodes are fine here, the template lays them out ([impact-graph.md](impact-graph.md)).
+- **→ `impact` view** — the reader wants to *try* it: what breaks without this part, what slips with
+  this task? Many nodes are fine here, the view lays them out (view `impact`, [views.md](views.md)).
 - **→ inline** — the diagram is simple (a few nodes), *one element among many*, and the
   user wants a quick shareable page. Don't bounce trivial graphs to d2/figure.
 

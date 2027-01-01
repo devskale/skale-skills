@@ -1,0 +1,29 @@
+{
+  "title": "Four teams, one open position",
+  "lead": "Who reports to whom at a made-up bicycle maker. Click a box to fold or unfold the team below it.",
+  "source": "Source: made-up example.",
+  "blocks": [
+    {
+      "view": "orgchart",
+      "kinds": { "lead": ["gray", "Management"], "build": ["blue", "Development"], "make": ["orange", "Workshop"], "sell": ["green", "Sales"], "money": ["pink", "Finance"] },
+      "people": {
+        "mara": { "name": "Mara Lind", "role": "Managing director", "kind": "lead" },
+        "ben": { "name": "Ben Roth", "role": "Assistant", "under": "mara", "staff": true },
+        "tom": { "name": "Tom Berg", "role": "Head of development", "under": "mara", "kind": "build" },
+        "ada": { "name": "Ada Kern", "role": "Frames", "under": "tom" },
+        "luc": { "name": "Luc Moser", "role": "Electronics", "under": "tom" },
+        "test": { "role": "Test engineer", "under": "tom", "open": true },
+        "ines": { "name": "Ines Falk", "role": "Head of workshop", "under": "mara", "kind": "make" },
+        "per": { "name": "Per Holm", "role": "Assembly lead", "under": "ines" },
+        "zoe": { "name": "Zoe Brandt", "role": "Mechanic", "under": "per" },
+        "ali": { "name": "Ali Demir", "role": "Mechanic", "under": "per" },
+        "kim": { "name": "Kim Vogel", "role": "Quality", "under": "ines", "also": ["tom"] },
+        "nora": { "name": "Nora Weiss", "role": "Head of sales", "under": "mara", "kind": "sell" },
+        "jan": { "name": "Jan Ott", "role": "Dealers", "under": "nora" },
+        "eva": { "name": "Eva Lang", "role": "Online shop", "under": "nora" },
+        "otto": { "name": "Otto Graf", "role": "Head of finance", "under": "mara", "kind": "money" },
+        "lia": { "name": "Lia Sommer", "role": "Accounting", "under": "otto" }
+      }
+    }
+  ]
+}

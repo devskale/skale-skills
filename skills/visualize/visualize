@@ -214,6 +214,9 @@ Usage:
   visualize comments --resolve <file> <id>…   # ack handled comments (→ done), then rebuild + share --update
   visualize share --dir <dir>     # upload a dir (recursively; nested files flattened)
   visualize gate [--json] <file.html> # ALL gates parallel: validate + slop + chartcheck + jscheck + boxcheck → exit 1 if any fails
+  visualize views [<name>]        # the ready-made views; with a name: its data format
+  visualize build <page.json> [out.html]  # page description + views → one HTML file (prints its path)
+  visualize look [--json] <file.html>  # open it in a hidden Chrome (desktop + phone), press its buttons, save pictures
   visualize validate <file.html>  # verify it's one file: local refs fail, popular CDNs ok
   visualize lint <file.html>      # style taste-gate: flag decorative AI-tells
   visualize chartcheck <file.html> # dataviz integrity gate: bar baseline, log scale, process notes, source
@@ -221,7 +224,7 @@ Usage:
   visualize boxcheck <file.html>  # svg text-in-box gate: labels must stay inside their shape/viewBox
   visualize --help                # this help
 
-The agent builds the HTML (see SKILL.md). This launcher opens, shares, reads comments, validates, lints, chartchecks.
+The agent describes or writes the page (see SKILL.md). This launcher builds, checks, opens, shares and reads comments.
 EOF
 }
 
@@ -720,6 +723,14 @@ PYEOF
             echo "visualize validate: OK — one file (basic check — install python3 for the full gate)"
         fi
         ;;
+
+    build|views|look)
+        command -v node >/dev/null 2>&1 || { echo "visualize $cmd: needs node (not found)" >&2; exit 3; }
+        case "$cmd" in
+            build) exec node "$SKILL_DIR/scripts/build.mjs" "$@" ;;
+            views) exec node "$SKILL_DIR/scripts/build.mjs" --views "$@" ;;
+            look)  exec node "$SKILL_DIR/scripts/look.mjs" "$@" ;;
+        esac ;;
 
     gate)
         # Eine Interface über alle Gates — parallel innen (jeder Check liest

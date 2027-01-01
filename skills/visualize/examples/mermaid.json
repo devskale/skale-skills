@@ -1,0 +1,41 @@
+{
+  "title": "Six diagrams from plain text",
+  "lead": "Each one is a few lines of Mermaid text. The page draws them in its own colours.",
+  "source": "Drawn with [pele](https://github.com/obsidianmd/pele). The schedule and the versions are examples.",
+  "blocks": [
+    {
+      "view": "mermaid",
+      "title": "Flowchart",
+      "code": "flowchart LR\n  A[You ask] --> B[Build the page]\n  B --> C{Checks pass?}\n  C -->|yes| D[Share]\n  C -->|no| B\n  D --> E[Your link]"
+    },
+    {
+      "view": "mermaid",
+      "title": "Conversation",
+      "half": true,
+      "code": "sequenceDiagram\n  participant Y as You\n  participant V as visualize\n  participant T as throway\n  Y->>V: make me a page\n  V->>V: build and check\n  V->>T: upload\n  T-->>V: link\n  V-->>Y: here it is"
+    },
+    {
+      "view": "mermaid",
+      "title": "Mind map",
+      "half": true,
+      "code": "mindmap\n  root((Skills))\n    Find\n      web-search\n      youtube\n    Read\n      fetch-url\n      pdf2mark\n    Draw\n      visualize\n      figure"
+    },
+    {
+      "view": "mermaid",
+      "title": "Versions",
+      "half": true,
+      "code": "gitGraph\n  commit id: \"1.17\"\n  branch new-look\n  commit id: \"flow\"\n  commit id: \"look\"\n  checkout main\n  commit id: \"1.18\"\n  merge new-look"
+    },
+    {
+      "view": "mermaid",
+      "title": "Shares",
+      "half": true,
+      "code": "pie title What the 16 skills are for\n  \"Organize\" : 4\n  \"Find\" : 3\n  \"Read\" : 3\n  \"Use a browser\" : 3\n  \"Draw\" : 3"
+    },
+    {
+      "view": "mermaid",
+      "title": "Schedule",
+      "code": "gantt\n  title An example week\n  dateFormat YYYY-MM-DD\n  section Plan\n  Collect ideas :a, 2027-01-04, 1d\n  Sketch :b, after a, 1d\n  section Build\n  First version :c, after b, 2d\n  Fix details :d, after c, 1d\n  section Share\n  Send the link :milestone, after d, 0d"
+    }
+  ]
+}

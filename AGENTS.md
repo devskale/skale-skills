@@ -39,7 +39,7 @@ image-slim, image-normalize, xmodel, skillbert, ladybird, stale-deps, model-upda
 | rodney | `rodney start/open/stop` | Headless Chrome. **Binary: Go fork at `~/code/clones/rodney` (branch `skale`) — build/test/release only on request** |
 | surf | `surf open/click/read` | Drive your real Chrome (macOS AppleScript) |
 | chrome-autoallow | `chrome-autoallow run --autoConnect …` | MCP entrypoint that auto-clicks Chrome's "Allow remote debugging?" dialog (macOS) |
-| visualize | `visualize open/share/gate` | One self-contained HTML + share URL |
+| visualize | `visualize build/look/share` | One self-contained HTML + share URL; ready-made views in `views/` |
 | model-sync | `/model-sync plan\|apply` (pi extension) | pi-native model catalog, modelupdater parity — opt-in via `~/.pi/agent/model-updater.json`; plan + log: [extensions/model-updater.md](extensions/model-updater.md) |
 | d2 | `d2 validate/render` | Diagrams as code — knowledge skill |
 | figure | `figure [share] <spec.fig.mjs> [--steps]` | Hand-drawn architecture figures |

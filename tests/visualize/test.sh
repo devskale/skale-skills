@@ -75,7 +75,7 @@ fi
 PROMPTS="tests/visualize/prompts.md"
 [ -f "$PROMPTS" ] && ok || bad "prompts.md missing"
 if [ -f "$PROMPTS" ]; then
-    for t in cards repo-tree system-map report mermaid timeline before-after cheatsheet barchart impact-graph; do
+    for t in cards repo-tree system-map report mermaid timeline before-after cheatsheet barchart; do
         grep -q "$t\.html" "$PROMPTS" && ok || bad "no test prompt covering template $t.html"
     done
     for m in header legend card-grid tree flow table section exec-summary recommendations mermaid footer; do
@@ -159,17 +159,47 @@ grep -q 'function distribute' "$SKILL/templates/workflow-animated.html" \
 ! grep -q 'data-distribute' "$SKILL/examples/workflow-animated.html" \
     && ok || bad "mock should stay hand-composed (no data-distribute) — fan layout"
 
-# impact graph: the shipped engine, run on small graphs — outcome by outcome
+# views: data checks, engines and builder, outcome by outcome (no browser)
 while IFS= read -r line; do
     case "$line" in
         PASS*) ok ;;
-        *) bad "impact-graph: $line" ;;
+        *) bad "views: $line" ;;
     esac
-done < <(node tests/visualize/impact_graph.mjs 2>&1 || echo "node exited with an error")
-# the example must carry the template's engine, unchanged
-engine() { sed -n '/ENGINE — leave as it is/,$p' "$1"; }
-[ "$(engine "$SKILL/templates/impact-graph.html")" = "$(engine "$SKILL/examples/impact-graph.html")" ] \
-    && ok || bad "impact-graph example and template have different engines"
+done < <(node tests/visualize/views.mjs 2>&1 || echo "node exited with an error")
+VIEWDIR="$(mktemp -d)"
+for ex in "$SKILL"/examples/*.json; do
+    e="$(basename "$ex" .json)"
+    check "build example $e.json → exit 0" 0 "$SCRIPT" build "$ex" "$VIEWDIR/$e.html"
+    check "gate built example $e → exit 0" 0 env SLOP_API_URL=http://127.0.0.1:1 "$SCRIPT" gate "$VIEWDIR/$e.html"
+done
+printf '{"title":"x","lead":"y","source":"z","blocks":[{"view":"flow","steps":{"a":["nope","A"]},"lines":[["a","b"]]}]}' > "$VIEWDIR/bad.json"
+out="$("$SCRIPT" build "$VIEWDIR/bad.json" 2>&1)"; rc=$?
+[ $rc -eq 1 ] && [ ! -e "$VIEWDIR/bad.html" ] && ok || bad "build: mistakes must exit 1 and write nothing (rc=$rc)"
+case "$out" in *'unknown kind "nope"'*'unknown step "b"'*) ok ;; *) bad "build: not every mistake is listed: $out" ;; esac
+
+# look: a page with known faults, a sound page, and no Chrome
+cat > "$VIEWDIR/faults.html" <<'HTML'
+<!doctype html><html><head><meta name="viewport" content="width=device-width"><style>.c{width:80px;overflow:hidden;white-space:nowrap}.o{position:absolute;top:300px;left:20px}</style></head><body>
+<p class="c">This sentence is far too long for its box</p><p class="o">First label here</p><p class="o">Second label here</p>
+<div style="width:700px">wide</div><img src="nope.png" alt="Logo"><svg style="display:block" width="90" height="20"><text x="0" y="-40">lost label</text></svg>
+<button onclick="boom()">Go</button><script>window.open('about:blank')</script></body></html>
+HTML
+out="$(XDG_CACHE_HOME="$VIEWDIR" "$SCRIPT" look "$VIEWDIR/faults.html" 2>&1)"; rc=$?
+if [ $rc -eq 3 ]; then
+    warn "look: not run here — $out"
+else
+    [ $rc -eq 1 ] && ok || bad "look: faulty page must exit 1 (rc=$rc)"
+    for want in 'text cut off: “This sentence' '“First label here” and “Second label here”' 'scrolls sideways' 'picture missing: Logo' 'pressing “Go” causes an error' 'outside the drawing' 'boom is not defined'; do
+        case "$out" in *"$want"*) ok ;; *) bad "look: missed: $want" ;; esac
+    done
+    case "$(printf '%s\n' "$out" | sed -n '/^look desktop/,/^look phone/p')" in *sideways*) bad "look: desktop does not scroll sideways" ;; *) ok ;; esac
+    out="$(XDG_CACHE_HOME="$VIEWDIR" "$SCRIPT" look "$VIEWDIR/flow.html" 2>&1)"; rc=$?
+    [ $rc -eq 0 ] && ok || bad "look: sound page must exit 0 (rc=$rc: $out)"
+    [ -s "$VIEWDIR/generated/look/flow/desktop.png" ] && [ -s "$VIEWDIR/generated/look/flow/phone.png" ] && ok || bad "look: pictures missing"
+fi
+out="$(VISUALIZE_CHROME=/nonexistent "$SCRIPT" look "$VIEWDIR/flow.html" 2>&1)"; rc=$?
+[ $rc -eq 3 ] && case "$out" in *"NOT looked at"*) true ;; *) false ;; esac && ok || bad "look: without Chrome it must say so and exit 3 (rc=$rc: $out)"
+rm -rf "$VIEWDIR"
 
 # pyproject is required for Python skills (CODING_RULES) and its version must match SKILL.md
 [ -f "$SKILL/pyproject.toml" ] && ok || bad "pyproject.toml missing"

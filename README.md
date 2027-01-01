@@ -136,12 +136,15 @@ Turn any set of things into **one self-contained HTML page** — report, compari
   <img src="docs/diagrams/visualize-showcase.png" alt="visualize — every pattern on one page" width="560">
 </p>
 
+- **Ready-made views** — `flow`, `impact` ("what breaks if…?"), `mindmap`, `orgchart`, `mermaid`, `html`: describe the page as JSON, `visualize build` does layout, phone version and interaction ([how](skills/visualize/references/views.md)).
 - **House skin v3, four flavors** — `paper` (editorial), `swiss` (poster stats), `terminal` (infra/CLI), `blueprint` (architecture). Style by construction: start from the skin, not blank CSS.
 - **`visualize gate`** — all quality gates in parallel behind one command (self-contained check, slop lint, dataviz integrity, JS syntax); exit 1 if any fails.
 - **AI-slop lint, fail-closed** — card-edge accents and violet fills fail the share (`exit 1`). No API or no token? The gate degrades to a local hard-ban subset (the same three bans, still `exit 1` on a hit) and reports the mode — it never silently skips. `exit 3` is the residual "could not check at all".
 - **Templates** — block diagram (SVG arrows, blueprint flavor), before/after, module diff, timeline, report, cards, cheatsheet, barchart.
 
 ```bash
+visualize build page.json     # page description + ready-made views → page.html
+visualize look page.html      # see it in a hidden Chrome, desktop + phone
 visualize gate page.html      # all gates parallel: validate + slop + chartcheck + jscheck
 visualize share page.html     # → URL; re-share = same URL (PUT in place)
 ```

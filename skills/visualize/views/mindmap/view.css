@@ -1,0 +1,4 @@
+/* mindmap: a tree to fold */
+.v-mindmap .panel{ padding:20px }
+.v-mindmap svg{ display:block; width:100%; height:min(78vh,820px); min-height:460px; color:var(--ink) }
+.v-mindmap svg.markmap{ --markmap-font:550 17px/23px var(--font); --markmap-text-color:var(--ink); --markmap-circle-open-bg:var(--panel); --markmap-a-color:var(--blue) }

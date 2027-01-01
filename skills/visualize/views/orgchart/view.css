@@ -1,0 +1,31 @@
+/* orgchart: who reports to whom */
+.v-orgchart .panel{ --w:184px; --in:24px; --gap:9px; --l:2px solid var(--edge); padding:28px 24px } .v-orgchart .tight{ --w:144px; --in:16px; --gap:6px }
+.v-orgchart .chart,.v-orgchart .chart ul{ list-style:none; margin:0; padding:0 }
+.v-orgchart .chart{ display:flex; justify-content:safe center; overflow:hidden; padding:3px }
+.v-orgchart .chart li{ --mid:50%; position:relative; display:flex; flex-direction:column; align-items:center }
+.v-orgchart .card{ width:var(--w); min-height:0; text-align:left; white-space:normal; background:var(--bg); border:1.5px solid transparent; border-radius:14px; padding:11px 14px 12px; font:inherit; color:var(--ink); overflow-wrap:break-word; hyphens:auto }
+.v-orgchart button.card:hover{ border-color:var(--c) }
+.v-orgchart .card b{ display:block; font-size:16.5px; line-height:1.25; font-weight:650; letter-spacing:-.005em }
+.v-orgchart .card span{ display:block; margin-top:2px; font-size:14.5px; line-height:1.35; color:var(--detail) }
+.v-orgchart .card .below{ margin-top:7px; font-weight:600 }
+.v-orgchart .card .below::before{ content:""; display:inline-block; width:7px; height:7px; margin-right:9px; border:solid var(--c); border-width:0 2px 2px 0; transform:translateY(-3px) rotate(45deg) }
+.v-orgchart .card[aria-expanded=false] .below::before{ transform:translateY(-1px) rotate(-45deg) }
+.v-orgchart .card.open{ background:var(--panel); border-color:var(--c) } .v-orgchart .card.open span{ font-weight:600 }
+.v-orgchart .row{ display:flex; position:relative }
+.v-orgchart .chart .row{ padding-top:22px }
+.v-orgchart .row::before{ content:""; position:absolute; top:0; left:calc(50% - 1px); height:22px; border-left:var(--l) }
+.v-orgchart .row>li{ padding:22px var(--gap) 0 } .v-orgchart .chart li.down{ align-items:start; --mid:calc(var(--gap) + var(--w)/2) }
+.v-orgchart .row>li::before{ content:""; position:absolute; top:0; left:0; right:0; border-top:var(--l) }
+.v-orgchart .row>li:first-child::before{ left:calc(var(--mid,50%) - 1px) } .v-orgchart .row>li:last-child::before{ right:calc(100% - var(--mid,50%) - 1px) } .v-orgchart .row>li:only-child::before{ right:calc(50% - 1px) }
+.v-orgchart .row>li::after{ content:""; position:absolute; top:0; left:calc(var(--mid,50%) - 1px); height:22px; border-left:var(--l) }
+.v-orgchart .chart .staff{ position:relative; display:grid; grid-template-columns:1fr 1fr; gap:12px 0; padding-top:20px }
+.v-orgchart .staff::before{ content:""; position:absolute; top:0; bottom:0; left:calc(50% - 1px); border-left:var(--l) }
+.v-orgchart .staff>li{ grid-column:2; align-items:start; padding-left:26px }
+.v-orgchart .staff>li::before{ content:""; position:absolute; left:0; top:26px; width:26px; border-top:var(--l) }
+.v-orgchart .stack>li{ align-items:start; padding:12px 0 0 var(--in) }
+.v-orgchart .stack>li::before{ content:""; position:absolute; left:10px; top:0; width:calc(var(--in) - 10px); height:38px; border:solid var(--edge); border-width:0 0 2px 2px; border-bottom-left-radius:8px }
+.v-orgchart .stack>li:not(:last-child)::after{ content:""; position:absolute; left:10px; top:0; bottom:0; border-left:var(--l) }
+.v-orgchart .chart.list,.v-orgchart .list .stack{ display:block } .v-orgchart .chart.list li,.v-orgchart .chart.list li.down{ align-items:stretch } .v-orgchart .chart:not(.list)>li:not(.down)>.card{ width:230px } .v-orgchart .list .card{ width:100%; max-width:440px }
+.v-orgchart .kinds{ display:flex; flex-wrap:wrap; gap:8px 22px; margin:18px 0 0; padding:0; list-style:none; font-size:15px; color:var(--muted) }
+.v-orgchart .kinds i{ display:inline-block; width:14px; height:14px; border-radius:4px; background:var(--c); margin-right:8px; vertical-align:-2px }
+@media (max-width:700px){ .v-orgchart .stack>li{ padding-left:18px } .v-orgchart .stack>li::before{ left:6px; width:12px } .v-orgchart .stack>li:not(:last-child)::after{ left:6px } }

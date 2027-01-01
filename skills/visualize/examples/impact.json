@@ -1,0 +1,76 @@
+{
+  "title": "One missing program stops six skills",
+  "lead": "This is everything the 16 Skale Skills depend on. Click any box to switch it off and watch what breaks. Point at a box to see only its connections.",
+  "theme": "dark",
+  "source": "Source: program code and instructions in [devskale/skale-skills](https://github.com/devskale/skale-skills), read on 1 January 2027. Left out: automatic updates, installation and small standard tools.",
+  "blocks": [
+    {
+      "view": "impact",
+      "things": ["skill", "skills"],
+      "columns": ["Skills", "On your computer", "Online"],
+      "parts": {
+        "web-search": {"col": 0, "needs": ["uv"], "oneOf": ["duck", "searxng", "exa", "brave", "tavily"]},
+        "fetch-url": {"col": 0, "needs": ["uv", "site"], "oneOf": ["node", "w3m", "chrome", "jina", "mdnew"], "uses": {"amd": "its own server as a source"}},
+        "youtube": {"col": 0, "needs": ["uv", "yt"], "oneOf": ["invidious", "ytdlp"]},
+        "video-transcript-downloader": {
+          "col": 0,
+          "needs": ["node"],
+          "oneOf": ["yt",["ytdlp", "site"]],
+          "uses": {"ytdlp": "downloads and other video sites", "yt": "YouTube videos", "ffmpeg": "audio files", "speech": ["videos without captions", "ffmpeg"]}
+        },
+        "pdf2mark": {"col": 0, "needs": ["uv"], "uses": {"amd": "scanned PDFs"}},
+        "peep": {"col": 0, "needs": ["x"]},
+        "surf": {"col": 0, "needs": ["chrome", "applescript"], "uses": {"python3": "listing and searching tabs"}},
+        "rodney": {"col": 0, "needs": ["chrome"]},
+        "chrome-autoallow": {"col": 0, "needs": ["chrome", "applescript", "node"]},
+        "visualize": {
+          "col": 0,
+          "uses": {"throway": "sharing", "curl": "sharing", "python3": "sharing and most checks", "node": "the JavaScript check", "amd": "the full style check"}
+        },
+        "figure": {"col": 0, "needs": ["node"], "uses": {"rsvg": "PNG and step images", "visualize": ["sharing", "throway", "curl", "python3", "rsvg"]}},
+        "d2": {"col": 0, "needs": ["d2cli"], "uses": {"rsvg": "PNG images"}},
+        "improve-ux": {"col": 0, "uses": {"web-search": "finding new sites", "peep": "ideas from X", "python3": "ratings and findings", "curl": "adding sites"}},
+        "tts-prep": {"col": 0, "oneOf": ["fetch-url", "web-search", "youtube"], "uses": {"speak": "reading aloud", "fetch-url": "news and articles"}},
+        "issues": {
+          "col": 0,
+          "uses": {
+            "throway": ["syncing through throway", "python3"],
+            "python3": "syncing through throway",
+            "syncthing": "syncing through Syncthing",
+            "visualize": ["the board as a web page", "throway", "curl", "python3"]
+          }
+        },
+        "skillbert": {"col": 0, "needs": ["uv"]},
+        "uv": {"col": 1},
+        "python3": {"col": 1, "name": "Python"},
+        "node": {"col": 1, "name": "Node.js"},
+        "curl": {"col": 1},
+        "chrome": {"col": 1, "name": "Chrome"},
+        "applescript": {"col": 1, "name": "AppleScript"},
+        "ytdlp": {"col": 1, "name": "yt-dlp"},
+        "ffmpeg": {"col": 1},
+        "w3m": {"col": 1, "name": "w3m / lynx"},
+        "rsvg": {"col": 1, "name": "rsvg-convert"},
+        "d2cli": {"col": 1, "name": "D2"},
+        "credgoo": {"col": 1, "name": "credgoo (API keys)"},
+        "syncthing": {"col": 1, "name": "Syncthing"},
+        "speak": {"col": 1, "name": "speak.sh"},
+        "site": {"col": 2, "name": "the website itself"},
+        "searxng": {"col": 2, "name": "SearXNG"},
+        "jina": {"col": 2, "name": "Jina Reader"},
+        "mdnew": {"col": 2, "name": "markdown.new"},
+        "throway": {"col": 2},
+        "yt": {"col": 2, "name": "YouTube"},
+        "x": {"col": 2, "name": "X"},
+        "invidious": {"col": 2, "name": "Invidious", "needs": ["yt"]},
+        "duck": {"col": 2, "name": "own search server", "needs": ["credgoo"]},
+        "exa": {"col": 2, "name": "Exa", "needs": ["credgoo"]},
+        "brave": {"col": 2, "name": "Brave Search", "needs": ["credgoo"]},
+        "tavily": {"col": 2, "name": "Tavily", "needs": ["credgoo"]},
+        "amd": {"col": 2, "name": "amd.skale.dev", "needs": ["credgoo"]},
+        "speech": {"col": 2, "name": "speech server", "needs": ["credgoo"]}
+      },
+      "presets": [{"label": "uv", "off": ["uv"]},{"label": "all API keys", "off": ["credgoo"]},{"label": "Chrome", "off": ["chrome"]},{"label": "the internet", "col": 2}]
+    }
+  ]
+}
